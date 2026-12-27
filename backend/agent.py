@@ -119,7 +119,7 @@ async def search_prices(
     offset: Position = 0,
     group_by_pack: bool = False,
 ) -> dict[str, Any]:
-    """Search Danish names or a barcode. Use flavour Original for Pepsi Max. With group_by_pack the cheapest single pack represents verified duplicates. See pack_group.stores and listing_ids in ascending price order. For quantity discounts use compare_prices."""
+    """Search Danish names or a barcode. hidden_member_count gives extra offers behind the optional member filter. Only include member prices on request. Use flavour Original for Pepsi Max. With group_by_pack the cheapest single pack represents verified duplicates. See pack_group.stores and listing_ids in ascending price order. For quantity discounts use compare_prices."""
     return await request(
         "search",
         filters,

@@ -29,6 +29,9 @@ try {
   const search = "search?q=monster+ultra+vice+guava&stores=fotex";
   const regularOffers = await api(search);
   assert.equal(regularOffers.items.length, 1);
+  assert.equal(regularOffers.hidden_member_count, 1);
+  assert.equal((await api(search + "&member=true")).hidden_member_count, 0);
+  assert.equal((await api(search + "&channel=online")).hidden_member_count, 0);
   const row = regularOffers.items[0];
   assert.equal(row.id, regular);
   assert.deepEqual(
@@ -68,6 +71,13 @@ try {
   assert.match(await result.innerText(), /Føtex Plus · 14,00 kr/);
   assert.equal(await p.locator('article a[href*="' + plus + '"]').count(), 0);
   await fits(320);
+  const toggle = p.locator(".member-toggle");
+  assert.match(await toggle.innerText(), /Vis 1 medlemspris/);
+  await toggle.click();
+  await p.locator('article a[href*="' + plus + '"]').waitFor();
+  assert.match(await toggle.innerText(), /Skjul 1 medlemspris/);
+  await toggle.click();
+  assert.equal(await p.locator('article a[href*="' + plus + '"]').count(), 0);
   if (process.env.PS_CAPTURE)
     await p.screenshot({ path: "/tmp/ps2/guava-search.png" });
   await result.click();
@@ -77,6 +87,7 @@ try {
     (info.shareOrigin || base) + row.product_path,
   );
   assert.match(await popup.innerText(), /16,00 kr\./);
+  await popup.getByText(/Gælder ikke i føtex Go eller føtex City/).waitFor();
   const choices = popup.getByLabel("Varianter i tilbuddet");
   assert.equal(await choices.locator("option").count(), 7);
   for (const w of [320, 375, 430, 820, 1440, 375]) await fits(w);
@@ -102,6 +113,12 @@ try {
     ),
     1,
   );
+  await popup.getByLabel("Luk", { exact: true }).click();
+  await p.locator("nav button").last().click();
+  await p
+    .locator("main")
+    .getByText(/Gælder ikke i føtex Go eller føtex City/)
+    .waitFor();
   await p.goto(base + "/?q=" + code);
   const ad = p.getByRole("region", { name: "Tilbud på varianten" });
   await ad.getByText(new RegExp(guava)).waitFor();
@@ -116,6 +133,30 @@ try {
     .getByRole("button", { name: "Tilføj til kurv" })
     .first()
     .waitFor();
+  const potatoes = (
+    await api("search?q=babykartofler&stores=fotex&member=true")
+  ).items;
+  const bag = potatoes.find((r) => r.memberOffer);
+  assert.deepEqual(
+    [bag.price, bag.qty, bag.printedRate, bag.memberOffer.price],
+    [1800, 700, 2571, 1600],
+  );
+  assert.equal(
+    potatoes.find((r) => r.id === bag.memberOffer.id).printedRate,
+    2286,
+  );
+  await p.goto(base + bag.product_path);
+  await popup.getByRole("link", { name: /Se side 16/ }).waitFor();
+  await popup.getByRole("button", { name: /Føtex Plus · 16,00/ }).click();
+  await popup.getByText(/Kræver Føtex Plus/).waitFor();
+  assert.match(await popup.innerText(), /22,86 kr.\/kg/);
+  const dessert = (await api("search?q=creme+brûlée&stores=bilka")).items.find(
+    (r) => r.source === "salling-flyer",
+  );
+  assert.equal(dessert.flyerPage, 34);
+  await p.goto(base + dessert.product_path);
+  await popup.getByRole("link", { name: /Se side 34/ }).waitFor();
+  assert.match(await popup.innerText(), /2 × 100 g/);
   assert.deepEqual(errors, []);
   console.log(
     "Guava flyer, public and Plus prices, seven variants, basket, scans and links passed",

@@ -27,13 +27,13 @@ A phone opening a shared link can fetch one read-only summary from the local ite
 
 ## Coverage on 27 December 2026
 
-The 13:13 Copenhagen build contained **97,606 current price listings** and **135 dated upcoming offers**. It had 34,405 listings with a barcode, 53,202 with at least two recorded prices and 1,250,097 stored change points. The earliest point was 29 October 2023. Only a subset of products goes back that far.
+The updated Copenhagen build contained **97,609 current price listings** and **135 dated upcoming offers**. It had 34,405 listings with a barcode, 53,202 with at least two recorded prices and 1,250,097 stored change points. The earliest point was 29 October 2023. Only a subset of products goes back that far.
 
 There were 40 nationwide seller or channel entries and 36 regional entries in 21 areas. A price listing can represent one SKU, an online offer, a flyer or several named variants. Duplicate evidence is collapsed in some comparisons. Counts describe the imported records. Several can represent the same product. Availability and store inventory are unverified. The current [stores endpoint](http://127.0.0.1:8765/api/v1/stores) tracks changes.
 
 | Retailers | Imported listings | Evidence and limits |
 | --- | ---: | --- |
-| Netto, Føtex, BilkaToGo | 6,257 / 16,932 / 30,468 | [Daglige Priser](https://dagligepriser.dk/) history, [Madpris](https://madpris.gratis.dk/api-dokumentation) code and SKU evidence, plus selected promotions. The larger feeds include non-food. BilkaToGo is an online channel. |
+| Netto, Føtex, BilkaToGo | 6,257 / 16,935 / 30,468 | [Daglige Priser](https://dagligepriser.dk/) history, [Madpris](https://madpris.gratis.dk/api-dokumentation) code and SKU evidence, plus selected promotions. The larger feeds include non-food. BilkaToGo is an online channel. |
 | REMA 1000 | 4,397 | [Store catalogue](https://shop.rema1000.dk/), barcodes, caps, pant and future terms, plus historical SKU matches. Most kiosk items are excluded. |
 | MENY, SPAR, Min Købmand | 4,510 / 3,382 / 1,649 | Historical catalogues and flyers. Product codes and declared units still require validation. |
 | Kvickly, SuperBrugsen, 365discount, Brugsen | 774 / 619 / 525 / 73 | Chain front pages and selected dated promotions from [Tilbudsugen](https://www.tilbudsugen.dk/partner), previously cached [MineTilbud](https://minetilbud.dk/tilbudsavis/brugsen/) pages, Madpris and [Hverdag](https://github.com/mmelkersen/hverdag). These are partial, with limited barcode evidence. |
@@ -148,6 +148,8 @@ The browser and offline file show these observations under **Open Prices** for a
 
 ## Direct flyer evidence
 
-`backend/sources/salling_flyers.py` follows the weekly food editions linked by [Føtex](https://www.foetex.dk/foetex-avis/) and [Bilka](https://www.bilka.dk/bilkaavisen/). It reads published page text, checks printed dates, and accepts selected beverage offers when the pack volume and litre rate corroborate the amount. It retains offer facts and page references. Other offers still rely on secondary sources, including Tilbudsugen and Hverdag.
+`backend/sources/salling_flyers.py` follows the weekly food editions linked by [Føtex](https://www.foetex.dk/foetex-avis/) and [Bilka](https://www.bilka.dk/bilkaavisen/). It reads published page text, checks printed dates, and accepts fixed packs when the printed weight or volume and the kg or litre price corroborate the amount. The reader skips ambiguous labels, ranges and conflicting rates. A Plus badge can precede or follow a regular price. The reader requires its own compatible unit rate and a single eligible neighbour. It retains offer facts and page references. Other offers still rely on secondary sources, including Tilbudsugen and Hverdag.
 
 For the 27–31 December 2026 [Føtex offer on page 28](https://avis.foetex.dk/naeste-uges-avis/uge-53/?page=28), the flyer supports 16 kr. and 14 kr. with Føtex Plus for 50 cl Monster, excluding pant. The app screenshots supplied for this issue identified seven flavours. The reviewed choices in `shared/dk-flyer-choices.json` apply only to the same edition, dates, page, amounts and pack. Guava and White have separate Plus evidence. A generic offer never assigns a barcode to a flavour.
+
+This issue yielded **82 regular ads** across the two chains, 45 at Føtex and 37 at Bilka. The importer keeps an existing Hverdag listing ID when the matching ad is already indexed and uses the printed Danish validity dates. A direct source can therefore improve an existing result without increasing search counts. Separate choices and conditional prices are additional records. Exclusions printed on the cover follow the linked listings into product details and the basket.

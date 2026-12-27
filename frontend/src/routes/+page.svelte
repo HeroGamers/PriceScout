@@ -675,6 +675,24 @@
   const results = $derived(
     filterFacets(currentMatches, activeFlavour, activeSize),
   );
+  const members = $derived(items.filter((row) => row.member));
+  const memberCount = $derived.by(() => {
+    if (page !== "Søg" || q.trim().length < 2) return 0;
+    const includeMember = { ...criteria, member: true };
+    const pool = showUpcoming ? later.filter((row) => row.member) : members;
+    const offers = lookup(
+      pool.filter((row) => eligible(row, includeMember)),
+      q,
+      sort,
+      sellerSet,
+      beef ? fat : 0,
+    );
+    return filterFacets(
+      showUpcoming ? offers : displayOffers(offers),
+      activeFlavour,
+      activeSize,
+    ).length;
+  });
   // Count individual offers before grouping identical packs. Include unchecked
   // shops so shoppers can tell which filter is hiding a useful result.
   const shopHits = $derived.by(() => {
@@ -1348,6 +1366,11 @@
                 {money(group.reduce((sum, i) => sum + cost(i, cart[i.id]), 0))} kr.
               </strong>
             </div>
+            {#each [...new Set(group
+                  .map((row) => row.storeNotice)
+                  .filter(Boolean))] as notice}
+              <p class="notice">{notice}</p>
+            {/each}
             {#each group as i}<div class="line">
                 <button
                   class={["box", { checked: done.includes(i.id) }]}
@@ -1516,6 +1539,21 @@
               </select>
             {/if}
           </div>
+        {/if}
+        {#if memberCount}
+          <button
+            class="member-toggle"
+            aria-pressed={settings.member}
+            onclick={() => {
+              settings.member = !settings.member;
+              max = 40;
+            }}
+          >
+            <span>{settings.member ? "−" : "+"}</span>
+            {settings.member ? "Skjul" : "Vis"}
+            {memberCount}
+            {memberCount === 1 ? "medlemspris" : "medlemspriser"}
+          </button>
         {/if}
         {#if spec.kind === "beer-free"}
           <p class="caption">
@@ -2240,6 +2278,7 @@
           </p>{:else if coop.includes(i.store)}<p>
             Udvalgt tilbud. Kontrollér varianter, betingelser og dato i avisen.
           </p>{/if}
+        {#if i.storeNotice}<p class="notice">{i.storeNotice}</p>{/if}
         {#if i.machineRead}<small>
             Automatisk aflæst fra avisen. Kontrollér pris og vilkår på side {i.flyerPage}.
           </small>{/if}

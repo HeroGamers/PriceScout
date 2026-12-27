@@ -840,3 +840,30 @@ def test_caffeine_claim_on_an_incompatible_gtin_is_searchable_but_not_substitute
         assert quote_basket(m, body)["best"]["total"] == 1800
     body = Basket.model_validate({"lines": [{"id": "soda", "item_id": "b0"}]})
     assert quote_basket(m, body)["best"] is None
+
+
+def test_search_member_count_is_scoped_before_pagination(monkeypatch, database):
+    import main
+
+    index = Market(database)
+    monkeypatch.setattr(main, "current", lambda: index)
+    for grouped in (False, True):
+        params = main.SearchOptions(q="Pepsi Max", limit=1, group_by_pack=grouped)
+        result = main.search(params)
+        assert result["hidden_member_count"] == 1 and not result["items"][0].get(
+            "member"
+        )
+        assert (
+            main.search(params.model_copy(update={"member": True}))[
+                "hidden_member_count"
+            ]
+            == 0
+        )
+        assert (
+            main.search(params.model_copy(update={"stores": ["a"]}))[
+                "hidden_member_count"
+            ]
+            == 0
+        )
+        members = main.search(params.model_copy(update={"stores": ["e"]}))
+        assert members["total"] == 0 and members["hidden_member_count"] == 1

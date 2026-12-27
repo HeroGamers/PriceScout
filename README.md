@@ -38,6 +38,8 @@ For example, the 27 December snapshot priced eight 1.5 l Pepsi Max bottles at 64
 
 Load [the app](http://127.0.0.1:8765/) on the host. On the same Wi-Fi use the private address printed by the launcher, or scan the QR code in **DK → Åbn PriceScout på telefonen** on desktop. Keep the computer awake.
 
+A **Vis medlemspriser** button with a count appears when a search has matching member offers. This changes the same saved preference as **Butikker → Vis også medlemspriser**. Tap the button again to hide them. For linked regular and Plus prices, open the item to switch between the two and check the retailer’s flyer page and any store exceptions.
+
 Open an item and press **Del**. The browser shares or copies a direct link such as [Pepsi Max at REMA 1000](http://127.0.0.1:8765/?vare=rema1000-213942). The desktop QR button opens that item on a phone. With the Windows bridge running, **Del** and QR codes use the home-network address even on localhost. The link contains the listing ID. If you enter a quantity in **Hvad koster flere?**, sharing with the comparison expanded includes the count. Close the comparison for a plain product link. The recipient keeps their own filters and basket. Recently removed offers retain a label and a route back to search for 180 days.
 
 After following an offer to another shop or a flyer, use **Tilbage** or the browser’s Back button to return to the last comparison. **Luk** closes the product view and returns to your results.

@@ -7,6 +7,7 @@ import json
 import logging
 import sys
 from contextlib import asynccontextmanager, suppress
+from dataclasses import replace
 from datetime import datetime
 from functools import lru_cache
 from threading import Lock
@@ -333,7 +334,7 @@ def search(params: Annotated[SearchOptions, Query()]):
     index = current()
     rows = index.search(
         params.q,
-        params.scope(),
+        replace(params.scope(), member=True),
         sort=params.sort,
         max_fat=params.max_fat_percent,
         upcoming=params.upcoming,
@@ -341,12 +342,16 @@ def search(params: Annotated[SearchOptions, Query()]):
         qty=params.qty,
         unit=params.unit,
     )
+    # Report individual conditional listings before grouping and pagination.
+    # The public result set and its order stay independent of opt-in prices.
+    member_count = sum(bool(r.get("member")) for r in rows)
+    if not params.member:
+        rows = [r for r in rows if not r.get("member")]
+    result = paged(index, index.grouped(rows) if params.group_by_pack else rows, params)
+    result["hidden_member_count"] = 0 if params.member else member_count
     if params.group_by_pack:
-        return {
-            **paged(index, index.grouped(rows), params),
-            "listing_total": len(rows),
-        }
-    return paged(index, rows, params)
+        result["listing_total"] = len(rows)
+    return result
 
 
 @app.get("/api/v1/upcoming", operation_id="list_upcoming_offers")

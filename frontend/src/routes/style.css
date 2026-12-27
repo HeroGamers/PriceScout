@@ -1337,3 +1337,27 @@ dialog .membership {
   line-height: 1.55;
   font-size: 14px;
 }
+
+.member-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 2px;
+  margin: 0 0 8px;
+}
+.member-toggle span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #dff4e9;
+  font-size: 16px;
+}
+.member-toggle:hover {
+  text-decoration: underline;
+}

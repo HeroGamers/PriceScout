@@ -60,6 +60,13 @@ async def run():
             "barcode_prices", code="5056784919958", filters={"stores": ["fotex"]}
         )
         if guava["snapshot_day"] == "2026-12-27" and guava["day"] <= "2026-12-31":
+            off = await call(
+                "search_prices",
+                q="Monster Ultra Vice Guava",
+                filters={"stores": ["fotex"]},
+            )
+            assert off["hidden_member_count"] == 1 and off["items"][0]["price"] == 1600
+            assert "føtex City" in off["items"][0]["storeNotice"]
             assert not guava["items"]
             ad = next(
                 i

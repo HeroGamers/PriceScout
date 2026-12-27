@@ -43,9 +43,13 @@ curl -fsSG "$api/upcoming" --data-urlencode 'q=Pepsi Max'
 
 The default filters include nationwide physical and online listings, excluding member-only prices. `channel=store` and `channel=online` narrow the channel. Repeat `stores` to select up to 128 sellers, use `member=true` to include membership prices and `only_offers=true` to require a marked sale. Read the `areas` map in `GET /stores` for the currently stocked cities and branch IDs. Set one key, such as `area=kobenhavn` or `area=herning`, to include that area's local online prices alongside nationwide listings. Delivery and collection depend on the shop and address. Direct item links can identify a listing outside the selected area.
 
+The search endpoint and `search_prices` report `hidden_member_count` before grouping and pagination. The count respects the other filters. A positive count with `total=0` means that matching prices require membership. Include those prices with `member=true` or MCP `filters.member=true` only when applicable. Counts describe offers, so two offers can represent one product.
+
 ### Stores and flyer matches
 
 `GET /api/v1/branches` and `find_branches` accept a postcode or city prefix in `place`, an optional `store`, `limit` and `offset`. The `stores` field includes every matching chain across pages. Addresses come from [Fødevarestyrelsen](https://www.findsmiley.dk/om-smiley/statistik-og-data/hent-smileydata). Do not infer branch stock or prices from an address. The browser searches the embedded directory locally.
+
+For directly checked grocery ads, `printedRate` (when present) is the printed price in øre per kg or litre. `flyerLink` opens the retailer page and `storeNotice` reports known format exclusions. Carry those restrictions into any shopping recommendation. Missing restrictions do not guarantee availability.
 
 A barcode response separates `flyer_matches` from `items`. A named flyer variant can match the size and flavour without printing a GTIN. Report its source, dates and any membership terms separately. A `memberOffer` points to a conditional price. Its `publicOffer` counterpart links back to the regular listing.
 

@@ -1,4 +1,4 @@
-"""Published weekly grocery flyers. Two public HTML pages per chain.
+"""Published weekly grocery flyers. Read one landing page and up to three editions.
 
 Read the cover dates and printed offers, then discard the page text. Only
 validated offer facts and references to the retailer's own pages are cached.
@@ -166,20 +166,151 @@ def drinks(text):
         yield sale
 
 
+# The text reader sometimes interleaves columns. Accept a complete, contiguous
+# block with a bounded title, one fixed pack size and a matching unit price.
+# In particular, "Pr. kg max." is not an exact unit price for a range.
+METRIC = re.compile(
+    r"(?<![\w/.,-])(?:(?P<count>[1-9]\d?)\s*[x×]\s*)?"
+    r"(?P<amount>\d{1,5}(?:[.,]\d{1,3})?) (?P<unit>g|kg|ml|cl|liter)\. "
+    r"(?P<terms>(?:(?![0-9]|Pr\. (?:kg|liter)).){0,92}?)"
+    rf"Pr\. (?P<basis>kg|liter) (?P<rate>{CURRENCY}) "
+    r"(?:\d{6,12} )?(?:(?:FRIT VALG|Pr\. (?:pose|pakke|flaske|stk|bakke|dåse|kasse|bæger)\.) )?"
+    r"(?P<cap>Max\. \d+ \w+\.? til denne pris )?"
+    rf"(?P<price>{CURRENCY})(?P<after> Max\. \d+ \w+\.? til denne pris)?(?= |$)",
+    re.IGNORECASE,
+)
+BOUNDARY = re.compile(
+    rf"\b(?:{CURRENCY}|\d{{6,12}}|til denne pris|plus appen|\d+ (?:kg|g|liter|ml|cl)) ",
+    re.IGNORECASE,
+)
+APP = re.compile(
+    rf"(?P<price>{CURRENCY}) Pr\. (?P<basis>kg|liter) (?:max\. )?(?P<rate>{CURRENCY}) Gælder kun med føtex plus appen",
+    re.IGNORECASE,
+)
+RESTRICTED = re.compile(
+    r"\b(?:plus|appen|medlem\w*|ved køb|v/merkøb|max|kun|fra|pr\.|priser?|spar|tilbud|"
+    r"\w+dag\w*|gælder|bestil|afhent\w*|op til|udvalgte|frit valg|nye? år|årets|xxl)\b",
+    re.IGNORECASE,
+)
+FACTORS = {"kg": 1000, "g": 1, "liter": 1000, "cl": 10, "ml": 1}
+
+
+def metric_ads(text, store):
+    matches = []
+    for m in METRIC.finditer(text):
+        # A long prefix is usually ad copy. Do not truncate to its last few
+        # words, which might drop an important qualifier such as "alkoholfri".
+        prefix = text[: m.start()]
+        title = BOUNDARY.split(prefix)[-1].strip()
+        terms = m["terms"].strip()
+        if (
+            not 3 <= len(title) <= 74
+            or not title[0].isupper()
+            or not re.fullmatch(r"[\w ’'&/,–-]+", title)
+            or RESTRICTED.search(title + " " + terms)
+            or re.search(r"\d+(?:[.,]\d+)?(?: ?- ?| ?[x×] ?)$", title)
+            or title.endswith((" -", "/", " eller"))
+            or re.search(r"\b(?:ds|fl)\.", terms, re.IGNORECASE)
+            and not re.search(r"Ekskl\. embl\.", terms, re.IGNORECASE)
+        ):
+            continue
+        printed = m["unit"].lower()
+        unit = "g" if printed in ("kg", "g") else "ml"
+        count = int(m["count"] or 1)
+        size = Decimal(m["amount"].replace(",", ".")) * FACTORS[printed]
+        qty = int(size) * count
+        price = cents(m["price"])
+        if (
+            size != int(size)
+            or not 1 <= qty <= 50000
+            or count > 48
+            or (m["basis"].lower() == "kg") != (unit == "g")
+            or not consistent(price, cents(m["rate"]), qty)
+        ):
+            continue
+        sale = {
+            "label": title,
+            "price": price,
+            "unit": unit,
+            "qty": qty,
+            "count": count,
+            "conditions": terms,
+            "rate": cents(m["rate"]),
+        }
+        if unit == "ml":
+            sale["ml"] = int(size)
+            if terms.lower().startswith(("ds.", "fl.")):
+                sale["container"] = (
+                    "can" if terms.lower().startswith("ds.") else "bottle"
+                )
+        if cap := m["cap"] or m["after"]:
+            sale["limit"] = int(cap.split()[1])
+        matches.append((m.start() - len(title) - 1, m.end(), sale))
+    by_position: dict[int, list[tuple[int, int]]] = {}
+    if store == "fotex":
+        for app in APP.finditer(text):
+            value = cents(app["price"])
+            # The Plus badge can precede or follow an offer. Check both
+            # neighbours, reject ties and never guess from proximity alone.
+            adjacent = [
+                start
+                for start, end, ad in matches
+                if (start == app.end() + 1 or end + 1 == app.start())
+                and (app["basis"].lower() == "kg") == (ad["unit"] == "g")
+                and 0 < value < ad["price"]
+                and consistent(value, cents(app["rate"]), ad["qty"])
+            ]
+            if len(adjacent) == 1:
+                candidate = adjacent[0]
+                by_position.setdefault(candidate, []).append(
+                    (value, cents(app["rate"]))
+                )
+    for start, _, ad in matches:
+        badges = by_position.get(start, [])
+        if len(badges) == 1:
+            ad["plus"], ad["plusRate"] = badges[0]
+        yield ad
+
+
+def page_ads(text, store):
+    # Keep the more specific beverage rules for cans, capped packs and the
+    # manually reviewed variant list. Never emit both parses of one offer.
+    known = list(drinks(text))
+    yield from known
+    for ad in metric_ads(text, store):
+        if not any(
+            ad["label"].endswith(d["label"])
+            and ad["price"] == d["price"]
+            and ad["qty"] == d["count"] * d["ml"]
+            for d in known
+        ):
+            yield ad
+
+
 def read_book(store, url, html, day):
     pages = pages_of(html)
     window = cover_window(pages[0], day)
     if not window:
         return None
+    restrictions = []
+    cover = pages[0].casefold()
+    if store == "fotex":
+        if "gælder ikke føtex go og føtex city." in cover:
+            restrictions.append("Gælder ikke i føtex Go eller føtex City.")
+        if "ikke alle varer føres i føtex food." in cover:
+            restrictions.append("Begrænset udvalg i føtex food.")
     return {
         "store": store,
+        "storeNotice": " ".join(restrictions),
         "url": url,
         "day": day,
         "starts": window[0],
         "ends": window[1],
         "pages": len(pages),
         "ads": [
-            {**ad, "page": n} for n, text in enumerate(pages, 1) for ad in drinks(text)
+            {**ad, "page": n}
+            for n, text in enumerate(pages, 1)
+            for ad in page_ads(text, store)
         ],
     }
 
@@ -221,7 +352,7 @@ def verified_choices(book, ad):
                 review[key] == ad.get(key)
                 for key in ("page", "label", "price", "plus", "ml", "count")
             )
-            and ad["container"] == "can"
+            and ad.get("container") == "can"
             and "Flere varianter" in ad["conditions"]
         ):
             return review
@@ -230,21 +361,26 @@ def verified_choices(book, ad):
 
 def offer(book, ad, name):
     slug = fold(name).replace(" ", "-")
-    count, ml = ad["count"], ad["ml"]
+    count = ad["count"]
+    unit = ad.get("unit", "ml")
+    qty = ad["qty"] if "qty" in ad else count * ad["ml"]
+    size = qty // count
+    extra = " " + ad["conditions"] if "rate" in ad and ad["conditions"] else ""
     row = {
         "store": book["store"],
         "id": f"{book['store']}-avis-{book['starts'].replace('-', '')}-{slug}",
-        "name": name + " · " + (f"{count} × " if count > 1 else "") + f"{ml} ml",
+        "name": name
+        + " · "
+        + (f"{count} × " if count > 1 else "")
+        + f"{size} {unit}"
+        + extra,
         "source": "salling-flyer",
         "sourceDay": book["day"],
         "flyerLink": book["url"] + "?page=" + str(ad["page"]),
         "flyerPage": ad["page"],
         "price": ad["price"],
-        "unit": "ml",
-        "qty": ml * count,
-        "pieces": count,
-        "pieceSize": ml,
-        "container": ad["container"],
+        "unit": unit,
+        "qty": qty,
         "starts": book["starts"],
         "ends": book["ends"],
         "codes": [],
@@ -252,10 +388,21 @@ def offer(book, ad, name):
         "groupOffer": True,
         "sale": True,
         "flyer": True,
-        "variants": True,
         "checkedRate": True,
     }
-    if ad["container"] == "can" and ml < 1000:
+    if book.get("storeNotice"):
+        row["storeNotice"] = book["storeNotice"]
+    if "rate" in ad:
+        row["printedRate"] = ad["rate"]
+    else:
+        row["variants"] = True
+    if unit == "g" and count > 1:
+        row.update(packCount=count, reportedUnitG=size)
+    elif count > 1 or ad.get("container"):
+        row.update(pieces=count, pieceSize=size)
+    if ad.get("container"):
+        row["container"] = ad["container"]
+    if ad.get("container") == "can" and size < 1000:
         row.update(deposit=count * 100, depositSource="pant-a")
     if ad.get("limit"):
         row["limit"] = ad["limit"]
@@ -315,6 +462,64 @@ def attach_choices(rows, book, ad, review, generic):
         row["flyerChoices"] = ids
 
 
+def pair_plus(rows, regular, ad):
+    amount = ad["plus"]
+    # Reuse an indexed member option only with a unique, matching title,
+    # package and date. A multi-variant deal always keeps its generic price.
+    title = fold(regular["name"].split(" · ")[0])
+    candidates = [
+        r
+        for r in rows
+        if r.get("member")
+        and r.get("source") == "tilbudsugen"
+        and all(
+            r.get(k) == regular[k] for k in ("store", "starts", "ends", "qty", "unit")
+        )
+        and r["price"] == amount
+        and (fold(r["name"].split(" · ")[0]) + " ").startswith(title + " ")
+        and f"-1_{regular['flyerPage']}_" in r.get("image", "")
+    ]
+    if len(candidates) == 1:
+        member = candidates[0]
+        member.update(flyerPage=regular["flyerPage"], flyerLink=regular["flyerLink"])
+    else:
+        member = {
+            **regular,
+            "id": regular["id"] + "-plus",
+            "member": True,
+            "price": amount,
+        }
+        member["name"] = re.split(
+            r" Pr\. (?:kg|liter) ", regular["name"], maxsplit=1, flags=re.IGNORECASE
+        )[0].strip()
+        rows.append(member)
+    if regular.get("storeNotice"):
+        member["storeNotice"] = regular["storeNotice"]
+    if "plusRate" in ad:
+        member.update(checkedRate=True, printedRate=ad["plusRate"])
+    regular["memberOffer"] = {
+        "id": member["id"],
+        "price": amount,
+        "program": "Føtex Plus",
+    }
+    member.update(
+        memberProgram="Føtex Plus",
+        publicOffer={"id": regular["id"], "price": regular["price"]},
+    )
+
+
+def same_label(name, label):
+    title, _, description = name.partition(" · ")
+    # A qualifier can be a heading in the newspaper or in the description
+    # of the secondary feed. Require the qualifier in both representations.
+    if (
+        label.casefold().startswith("alkoholfri ")
+        and "alkoholfri" in fold(description).split()
+    ):
+        label = label.split(" ", 1)[1]
+    return fold(title).replace(" ", "") == fold(label).replace(" ", "")
+
+
 def attach_ad(items, upcoming, book, ad, day):
     dest = upcoming if book["starts"] > day else items
     regular = offer(book, ad, ad["label"])
@@ -332,15 +537,19 @@ def attach_ad(items, upcoming, book, ad, day):
                 and r.get("ends") == book["ends"]
                 and r.get("starts") in {earliest, book["starts"]}
                 and r["price"] == ad["price"]
-                and r["qty"] == regular["qty"]
-                and r["unit"] == "ml"
-                and fold(r["name"].split(" · ")[0]) == fold(ad["label"])
+                and (
+                    not r["qty"]
+                    or (r["qty"] == regular["qty"] and r["unit"] == regular["unit"])
+                )
+                and same_label(r["name"], ad["label"])
             ),
             None,
         )
         if source:
             rows.remove(source)
-            regular.update(name=source["name"], id=source["id"])
+            regular["id"] = source["id"]
+            if source["qty"]:
+                regular["name"] = source["name"]
             if source.get("limit"):
                 regular["limit"] = min(
                     source["limit"], ad.get("limit") or source["limit"]
@@ -349,6 +558,8 @@ def attach_ad(items, upcoming, book, ad, day):
     dest.append(regular)
     if review := verified_choices(book, ad):
         attach_choices(dest, book, ad, review, regular)
+    elif ad.get("plus") and book["store"] == "fotex":
+        pair_plus(dest, regular, ad)
 
 
 def attach(items, upcoming, day, cache=CACHE):
@@ -368,5 +579,5 @@ def attach(items, upcoming, day, cache=CACHE):
             for ad in ads:
                 # Ambiguous repeats (e.g. two different Coca-Cola packs) are
                 # left to the original source until we can separate them.
-                if sum(x["label"] == ad["label"] for x in ads) == 1:
+                if sum(fold(x["label"]) == fold(ad["label"]) for x in ads) == 1:
                     attach_ad(items, upcoming, book, ad, day)
