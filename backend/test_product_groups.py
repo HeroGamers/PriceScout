@@ -1,0 +1,149 @@
+import pytest
+from fastapi import HTTPException
+
+import main
+import product_groups
+from market import Market, Scope
+from test_market import DAY, food
+
+CODE = "088004023492"
+
+
+def catalogue():
+    shelf = food("a1", "Fireball", 16900, 700, codes=[CODE])
+    online = food("b1", "Fireball whisky", 12900, 700, codes=["00" + CODE], online=True)
+    deal = food(
+        "a2",
+        "Fireball Whisky · 0,7 ltr",
+        12900,
+        700,
+        flyer=True,
+        groupOffer=True,
+        starts=DAY,
+        ends="2026-12-31",
+    )
+    broad = food(
+        "a3",
+        "Spiritusmarked · Fireball eller Bacardi",
+        12900,
+        0,
+        flyer=True,
+        variants=True,
+        starts="2026-12-26",
+        ends="2026-12-31",
+    )
+    future = food(
+        "c1",
+        "Fireball",
+        10600,
+        700,
+        codes=[CODE],
+        starts="2026-12-29",
+        ends="2026-12-31",
+        upcoming=True,
+    )
+    rows = [shelf, online, deal, broad]
+    product_groups.assign(rows + [future])
+    return Market(
+        {
+            "items": rows,
+            "upcoming": [future],
+            "stores": {"a": "A", "b": "B", "c": "C"},
+            "dates": dict.fromkeys("abc", DAY),
+            "day": DAY,
+        }
+    )
+
+
+def test_consolidated_prices_keep_identity_filters_and_history(monkeypatch):
+    market = catalogue()
+    monkeypatch.setattr(main, "current", lambda: market)
+    options = main.SearchOptions(q="Fireball", group_by_product=True)
+    result = main.search(options)
+    assert result["total"] == 1 and result["listing_total"] == 4
+    (row,) = result["items"]
+    assert row["price"] == 12900
+    group = row["product_group"]
+    assert set(group["stores"]) == {"a", "b"}
+    assert group["upcoming_saving"]["saving"] == 2300
+    assert group["upcoming_saving"]["day"] == "2026-12-29"
+    assert market.rows["a2"]["codes"] == []
+    assert [r["id"] for r in market.barcode(CODE)] == ["b1", "a1"]
+    assert not market.rows["a3"].get("productKey")
+    assert len(market.search("Fireball Cinnamon")) == 3
+    assert len(market.search("Bacardi")) == 1
+    filtered = main.search(options.model_copy(update={"stores": ["a"]}))["items"][0]
+    assert (
+        filtered["id"] == "a2" and filtered["product_group"]["upcoming_saving"] is None
+    )
+    data = main.product(row["productKey"], main.HistoryOptions())
+    assert len(data["series"]) == 2 and len(data["items"]) == 3
+    assert (
+        len(
+            main.product(row["productKey"], main.HistoryOptions(stores=["b"]))["series"]
+        )
+        == 1
+    )
+    with pytest.raises(HTTPException):
+        main.search(options.model_copy(update={"q": CODE}))
+
+
+def test_keep_uncertain_and_other_packs_separate():
+    a = food("a", "Fireball", 14500, 700, codes=[CODE])
+    for extra in (
+        {"qty": 1000},
+        {"codes": [CODE, "5741000123676"]},
+        {"codes": []},
+        {"localCodes": [CODE]},
+        {"pieces": 2},
+        {"variants": True},
+        {"sizeConflict": True},
+        {"strengthConflict": True},
+        {"variableWeight": True},
+        {"fromPrice": True},
+    ):
+        row = {**a, **extra}
+        assert product_groups.candidate(row) is None
+    for extra in (
+        {"qty": 0},
+        {"variants": True},
+        {"name": "Fireball Whisky Mini"},
+        {"name": "Fireball Whisky · 0,7 ltr", "unit": "g"},
+    ):
+        row = {**a, "codes": [], "flyer": True, "name": "Fireball Whisky", **extra}
+        assert product_groups.candidate(row) is None
+    a["abv"] = 33
+    b = {**a, "id": "b", "abv": 21}
+    product_groups.assign([a, b])
+    assert not a.get("productKey") and not b.get("productKey")
+
+
+def test_savings_need_an_eligible_announced_drop_below_best():
+    first = food("a", "A", 12900, 700)
+    row = food(
+        "b",
+        "B",
+        16900,
+        700,
+        future=[
+            {"day": "2026-12-29", "price": 10600, "terms": {"sale": True}},
+            {"day": "2026-12-28", "price": 8000, "terms": {"member": True}},
+            {"day": "2026-12-27", "price": 100},
+            {"day": "2026-12-30", "price": 50},
+        ],
+    )
+    assert product_groups.saving([row, first], [], Scope(), DAY)["saving"] == 2300
+    assert (
+        product_groups.saving([row, first], [], Scope(member=True), DAY)["saving"]
+        == 4900
+    )
+    assert (
+        product_groups.saving([row, {**first, "price": 9999}], [], Scope(), DAY) is None
+    )
+
+
+def test_metric_keys_survive_changes_in_retailer_coverage():
+    row = food("a", "Pack", 100, 1500, codes=["5741000123676"])
+    product_groups.assign([row])
+    second = {**row, "id": "b", "qty": 1500.0}
+    assert row["productKey"] == product_groups.candidate(second)[0]

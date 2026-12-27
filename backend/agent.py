@@ -60,6 +60,10 @@ def trim(value, origin=None):
         cleaned[kind + "_url"] = "http://127.0.0.1:8765" + path
         if origin:
             cleaned["share_url"] = origin + path
+    if cleaned.get("path", "").startswith("/?produkt="):
+        cleaned["comparison_url"] = "http://127.0.0.1:8765" + cleaned["path"]
+        if origin:
+            cleaned["share_url"] = origin + cleaned["path"]
     return cleaned
 
 
@@ -118,8 +122,9 @@ async def search_prices(
     limit: PageSize = 8,
     offset: Position = 0,
     group_by_pack: bool = False,
+    group_by_product: bool = False,
 ) -> dict[str, Any]:
-    """Search Danish names or a barcode. hidden_member_count gives extra offers behind the optional member filter. Only include member prices on request. Use flavour Original for Pepsi Max. With group_by_pack the cheapest single pack represents verified duplicates. See pack_group.stores and listing_ids in ascending price order. For quantity discounts use compare_prices."""
+    """Search Danish names or a barcode. hidden_member_count gives extra offers behind the optional member filter. Only include member prices on request. Use flavour Original for Pepsi Max. Use group_by_product for one result per product including reviewed ads. Use compare_product with productKey for prices and history. With group_by_pack the cheapest single pack represents verified duplicates. See pack_group.stores and listing_ids in ascending price order. For quantity discounts use compare_prices."""
     return await request(
         "search",
         filters,
@@ -128,6 +133,7 @@ async def search_prices(
         flavour=flavour,
         max_fat_percent=max_fat_percent,
         group_by_pack=group_by_pack,
+        group_by_product=group_by_product,
         limit=limit,
         offset=offset,
     )
@@ -195,6 +201,21 @@ async def price_history(
             calendar["counts"] = [
                 len(row["starts"]) if row["records"] else None for row in months
             ]
+    return data
+
+
+@server.tool(annotations=READ_ONLY, structured_output=True)
+async def compare_product(
+    product_key: ListingID,
+    days: Annotated[int, Field(ge=0, le=3650)] = 90,
+    filters: Filters | None = None,
+) -> dict[str, Any]:
+    """Compare stores and historical changes for one product. Distinguish named ads from exact codes. Check storeNotice, membership, pant and purchase limits. Upcoming savings require a published date."""
+    data = await request("products/" + quote(product_key, safe=""), filters, days=days)
+    for series in data["series"]:
+        series["changes"] = series["changes"][:30]
+        for field in ("older_assumed_size", "monthly_price_drops", "price_drops_365"):
+            series.pop(field, None)
     return data
 
 

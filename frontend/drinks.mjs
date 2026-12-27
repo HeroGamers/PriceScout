@@ -67,6 +67,11 @@ try {
   await p.goto(base + "/?q=" + encodeURIComponent("øl"));
   const choose = (name) => p.getByRole("button", { name, exact: true });
   await choose("Kg / liter").click();
+  // Compare individual seller links with the ungrouped API response.
+  await p
+    .getByRole("group", { name: "Søgeresultater" })
+    .getByRole("button", { name: /^Alle/ })
+    .click();
   const first = p.locator("article").first();
   const compare = async (result) => {
     const listing = result.items[0];

@@ -1,0 +1,197 @@
+"""Browsing groups are separate from exact barcode matches and basket substitution."""
+
+import json
+from collections import defaultdict
+from datetime import date
+from pathlib import Path
+
+from pricing import channel
+from products import fold, global_code
+
+REVIEWED = json.loads(
+    (Path(__file__).resolve().parents[1] / "shared/dk-product-links.json").read_bytes()
+)
+GTINS = {global_code(r["gtin"]): r for r in REVIEWED}
+LABELS = {fold(label): r for r in REVIEWED for label in r["labels"]}
+EXCLUDE = (
+    "sizeConflict",
+    "variantConflict",
+    "strengthConflict",
+    "fromPrice",
+    "variableWeight",
+    "machineRead",
+    "preorder",
+    "minimumUnits",
+)
+
+
+def candidate(row):
+    if (
+        not row.get("qty")
+        or row["unit"] not in {"ml", "g"}
+        or any(row.get(k) for k in EXCLUDE)
+    ):
+        return None
+    size = row["qty"]
+    count = row.get("pieces") or row.get("packCount") or 1
+    codes = {global_code(c) for c in row["codes"] if c not in row.get("localCodes", ())}
+    if row["codes"]:
+        if (
+            len(codes) != 1
+            or None in codes
+            or row.get("groupOffer")
+            or row.get("variants")
+        ):
+            return None
+        code = next(iter(codes))
+        rule = GTINS.get(code)
+        if not rule:
+            metric = str(size).removesuffix(".0")
+            return f"{code}-{metric}{row['unit']}-{count}", None
+    elif row.get("flyer"):
+        label = row.get("listedVariant") or row["name"].split(" · ")[0]
+        rule = LABELS.get(fold(label))
+        if not rule or (row.get("variants") and not row.get("listedVariant")):
+            return None
+    else:
+        return None
+    if count != 1 or size != rule["qty"] or row["unit"] != rule["unit"]:
+        return None
+    return rule["key"], rule
+
+
+def assign(rows):
+    groups = defaultdict(list)
+    mentions = defaultdict(list)
+    for row in rows:
+        result = candidate(row)
+        if not result:
+            continue
+        key, rule = result
+        groups[key].append(row)
+        if rule:
+            row["productName"] = rule["name"]
+            if rule.get("mention") and row.get("flyer") and row.get("starts"):
+                mentions[row["store"], row["price"], row.get("ends")].append(
+                    (row, rule)
+                )
+    for key, group in groups.items():
+        # Keep shared product links usable when only one seller remains.
+        if any(
+            len({r[k] for r in group if r.get(k) is not None}) > 1
+            for k in ("container", "abv", "flavour")
+        ):
+            continue
+        for row in group:
+            row["productKey"] = key
+
+    # A range ad remains searchable for its other products. It can only be
+    # collapsed for the named product in a query with a corroborating offer.
+    for row in rows:
+        if not (row.get("flyer") and row.get("variants") and row.get("starts")):
+            continue
+        for other, rule in mentions.get(
+            (row["store"], row["price"], row.get("ends")), ()
+        ):
+            token = fold(rule["mention"])
+            if (
+                other.get("productKey")
+                and other is not row
+                and bool(row.get("member")) == bool(other.get("member"))
+                and (
+                    not row["qty"]
+                    or (row["qty"], row["unit"]) == (other["qty"], other["unit"])
+                )
+                and (
+                    date.fromisoformat(other["starts"])
+                    - date.fromisoformat(row["starts"])
+                ).days
+                in (0, 1)
+                and f" {token} " in " " + fold(row["name"]) + " "
+            ):
+                row.setdefault("productMentions", {})[token] = other["id"]
+
+
+def order(r):
+    return (
+        r["price"],
+        bool(r.get("member")),
+        bool(r.get("flyer")),
+        channel(r) == "online",
+        r["id"],
+    )
+
+
+def saving(rows, scheduled, scope, day):
+    if not rows:
+        return None
+    price = min(r["price"] for r in rows)
+    choices = []
+
+    def add(row, start, value):
+        if start and start > day and 0 < value < price:
+            choices.append(
+                {
+                    "day": start,
+                    "price": value,
+                    "saving": price - value,
+                    "store": row["store"],
+                    "listing_id": row["id"],
+                    "member": bool(row.get("member")),
+                }
+            )
+
+    for row in rows:
+        for f in row.get("future", ()):
+            if not f.get("terms"):
+                continue
+            offer = {**row, **f["terms"]}
+            if scope.includes(offer) and (
+                not f["terms"].get("ends") or f["terms"]["ends"] >= f["day"]
+            ):
+                add(offer, f["day"], f["price"])
+    for row in scheduled:
+        if scope.includes(row):
+            add(row, row.get("starts"), row["price"])
+    return min(
+        choices, key=lambda o: (o["price"], o["day"], o["listing_id"]), default=None
+    )
+
+
+def group_rows(index, rows, text, scope):
+    groups = defaultdict(list)
+    tokens = set(fold(text).split())
+    visible = set()
+    for row in rows:
+        if row.get("productKey") and not index.stale(row):
+            groups[row["productKey"]].append(row)
+            visible.add(row["id"])
+    found = set()
+    out = []
+    for row in rows:
+        if any(
+            token in tokens and target in visible
+            for token, target in row.get("productMentions", {}).items()
+        ):
+            continue
+        key = row.get("productKey")
+        if not key or index.stale(row):
+            out.append(row)
+            continue
+        if key in found:
+            continue
+        found.add(key)
+        group = sorted(groups[key], key=order)
+        projection = {
+            "path": "/?produkt=" + key,
+            "stores": list(dict.fromkeys(r["store"] for r in group)),
+            "listing_ids": [r["id"] for r in group],
+            "upcoming_saving": saving(
+                group,
+                [r for r in index.products[key] if r.get("upcoming")],
+                scope,
+                index.day,
+            ),
+        }
+        out.append({**group[0], "product_group": projection})
+    return out

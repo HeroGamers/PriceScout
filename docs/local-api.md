@@ -76,6 +76,21 @@ For example, on 27 December 2026 [REMA's 1.5 l Pepsi Max](https://shop.rema1000.
 
 ### Grouped search
 
+For the default website view use the following requests. API searches return individual listings unless you request grouping.
+
+```sh
+curl -fsSG "$api/search" -d 'q=Fireball' -d 'group_by_product=true'
+curl -fsS "$api/products/fireball-70-cl?days=90"
+```
+
+With MCP, pass `group_by_product=True` to `search_prices`, then pass the returned `productKey` to `compare_product(product_key=...)`. Apply the same filters to both requests. Current text search supports one grouping mode at a time. Barcode and upcoming queries use individual listings.
+
+Each combined hit represents the cheapest matching pack. `product_group` includes the comparison path, seller and listing IDs, and an optional `upcoming_saving` in øre relative to the cheapest eligible price today. This requires a dated announcement. The comparison endpoint also returns store histories and upcoming offers.
+
+Product keys normally require a shared unrestricted GTIN, size and count. Reviewed named flyer options in `shared/dk-product-links.json` can join a comparison without acquiring a barcode. A matching mixed ad stays searchable for its other products. Flyer rows stay out of historical series. Keep basket actions tied to the listing ID.
+
+#### Strict pack grouping
+
 Set `group_by_pack=true` or call `search_prices(group_by_pack=True)` from MCP to combine unambiguous listings before pagination. `listing_total` counts listings before grouping. `total` and `next_offset` describe the grouped result. A combined result shows the cheapest listing, with `pack_group` recording the seller IDs, listing IDs and highest price. Open the representative's offers for conditions and alternatives. Search filters determine which sellers can be grouped.
 
 The shared barcode, metric size and pack count must agree. Membership offers, variant groups, duplicate prices from one seller, uncertain sizes, stale and upcoming prices stay separate. A conflicting barcode match in `pack_conflicts` needs a label check before comparing units or substituting a purchase. For cordials, `preparedMl` refers to diluted volume. Only `qty` in ml can support a price per litre of concentrate.

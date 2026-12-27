@@ -63,7 +63,11 @@ Collection findings and reproducible probes are in [the research notes](../resea
 
 Open **Butikker** during a search to check individual offer counts, including deselected shops. The counts apply area, channel, membership, offer, variant, size and fat filters. **Vis kun butikker med fund** filters the shop list without changing selections.
 
-Choose **Samlet** to see the lowest current price for each verified pack in the search results. The seller count includes that first listing. Opening it shows the other verified prices first. **Alle** in the comparison reveals possible matches. The [grouping rules](local-api.md#grouped-search) apply after store, channel and area filters. Scanning a barcode keeps the individual listings visible.
+Text searches default to **Samlet**. The first price is for one pack in the selected stores. **Alle** restores individual listings. Barcode scans always show individual listings. A dated saving compares a published upcoming price with the cheapest eligible price today.
+
+Open a grouped result to see the lowest price per store. Expand a store for additional listings or select a price to inspect purchase conditions and save that listing. **Alle butikker** temporarily includes other stores and channels in your area. It preserves the membership setting. **Mine butikker** returns to the saved filters. Share the comparison via **Del**. The recipient sees their own filters.
+
+The [Fireball example](http://127.0.0.1:8765/?produkt=fireball-70-cl) combines the 70 cl bottle with reviewed, named flyer offers. The chart compares recorded price changes from catalogue listings. Choose one store in the chart menu to isolate its history. Missing dates have no measurement. See the [grouping rules](local-api.md#grouped-search).
 
 The collapsed product comparison includes every barcode match and at least one price from each eligible shop with a possible match. Use **Vis alle priser** for repeat offers. A different container is indicated separately. Use **Emballage** in the pack calculator if both cans and bottles are available for the selected volume. A search for a particular container excludes uncertain packaging. A plain volume alone never establishes the container.
 

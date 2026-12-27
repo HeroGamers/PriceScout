@@ -66,6 +66,10 @@ try {
     );
   };
   await p.goto(base + "/?q=Monster+Ultra+Vice+Guava");
+  await p
+    .getByRole("group", { name: "Søgeresultater" })
+    .getByRole("button", { name: /^Alle/ })
+    .click();
   const result = p.locator('article a[href*="' + regular + '"]');
   await result.waitFor();
   assert.match(await result.innerText(), /Føtex Plus · 14,00 kr/);

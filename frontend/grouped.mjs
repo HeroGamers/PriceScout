@@ -21,7 +21,7 @@ try {
     return res.json();
   };
   const id = "rema1000-213942";
-  const terms = "search?q=Pepsi+Max&group_by_pack=true";
+  const terms = "search?q=Pepsi+Max&group_by_product=true";
   const offers = await api("items/" + id + "/offers?packs=8");
   const cheaper = offers.lower_price_leads.find((x) => x.store === "netto");
   assert.ok(cheaper);
@@ -42,10 +42,10 @@ try {
   const search = await api(terms + "&limit=100");
   const original = search.items.find((r) => r.id === id);
   assert.equal(original.qty, 1500);
-  assert.equal(original.pack_group.stores.length, 7);
-  assert.equal(original.pack_group.listing_ids[0], id);
-  assert.equal(original.pack_group.stores[0], "rema1000");
-  assert.ok(original.pack_group.highest_price > original.price);
+  assert.equal(original.product_group.stores.length, 7);
+  assert.equal(original.product_group.listing_ids[0], id);
+  assert.equal(original.product_group.stores[0], "rema1000");
+  assert.ok(original.product_group.path.startsWith("/?produkt="));
   assert.ok(search.listing_total > search.total);
   const next = await api(terms + "&limit=5&offset=2");
   assert.deepEqual(next.items, search.items.slice(2, 7));
@@ -53,9 +53,9 @@ try {
     terms + "&stores=netto&stores=bilkatogo&stores=fotex&stores=bilka",
   );
   const reduced = filtered.items.find((r) =>
-    r.pack_group?.listing_ids.includes("fotex-40065"),
+    r.product_group?.listing_ids.includes("fotex-40065"),
   );
-  assert.deepEqual([...reduced.pack_group.stores].sort(), [
+  assert.deepEqual([...reduced.product_group.stores].sort(), [
     "bilkatogo",
     "fotex",
     "netto",
@@ -64,14 +64,16 @@ try {
   const tabs = page.getByRole("group", { name: "Søgeresultater" });
   const grouped = tabs.getByRole("button", { name: /^Samlet/ });
   await grouped.waitFor();
-  assert.equal(await grouped.getAttribute("aria-pressed"), "false");
+  assert.equal(await grouped.getAttribute("aria-pressed"), "true");
   assert.match(
     await tabs.innerText(),
     new RegExp("Alle\\s*" + search.listing_total),
   );
   assert.equal(Number(await grouped.locator("span").innerText()), search.total);
   await grouped.click();
-  const link = page.locator('a[href="/?vare=' + id + '"]');
+  const link = page.locator(
+    'article a[href="' + original.product_group.path + '"]',
+  );
   assert.match(await link.innerText(), /7 butikker/);
   const checkWidth = async (w) => {
     await page.setViewportSize({ width: w, height: 844 });
@@ -88,6 +90,7 @@ try {
   await page.setViewportSize({ width: 375, height: 844 });
   await link.click();
   const dialog = page.locator("dialog[open]");
+  await dialog.locator('a[href="/?vare=' + id + '"]').click();
   const exact = dialog.getByRole("button", { name: /^Samme stregkode 6/ });
   assert.equal(await exact.getAttribute("aria-pressed"), "true");
   await dialog
@@ -146,9 +149,9 @@ try {
     Number(await grouped.locator("span").innerText()),
     filtered.total,
   );
-  assert.equal(await link.count(), 0);
+  assert.equal(original.product_group.path, reduced.product_group.path);
   await page
-    .locator('a[href="/?vare=bilkatogo-40065"]')
+    .locator('article a[href="' + reduced.product_group.path + '"]')
     .filter({ hasText: "3 butikker" })
     .waitFor();
   await page.getByLabel("Søg efter varer").fill("5741000123676");

@@ -4,7 +4,14 @@
   import { recentChanges } from "../history.js";
   import History from "../History.svelte";
   import { currentDeals, dealBadge } from "../deals.js";
-  import { alternatives, groupPacks } from "../comparison.js";
+  import {
+    indexProducts,
+    groupProducts,
+    overviewPath,
+    productName,
+  } from "../products.js";
+  import ProductOverview from "../ProductOverview.svelte";
+  import { alternatives } from "../comparison.js";
   import {
     registers,
     addRow,
@@ -86,9 +93,11 @@
   const detailPath = $derived(
     !selected
       ? "/"
-      : sharedPieces
-        ? piecePath(selected, sharedPieces)
-        : productPath(selected, sharedPacks),
+      : overview
+        ? overviewPath(overview)
+        : sharedPieces
+          ? piecePath(selected, sharedPieces)
+          : productPath(selected, sharedPacks),
   );
   function setSharedPacks(packs) {
     if (portable || modal !== "Detaljer" || !selected || sharedPacks === packs)
@@ -134,6 +143,14 @@
       missingProduct = "";
       q = "";
       show("Delt kurv");
+      return;
+    }
+    const key = params.get("produkt");
+    const rows = products.get(key);
+    missingOverview = !!key && !rows;
+    if (rows) {
+      const row = rows.find((r) => r.id === navigation.detail()?.id) || rows[0];
+      show("Detaljer", row, true, 0, null, key);
       return;
     }
     missingProduct = id && !Object.hasOwn(index, id) ? id : "";
@@ -233,7 +250,11 @@
   const sharePath = $derived(basketPath(cart, done));
   let stores = $state([]);
   let sort = $state("best");
-  let grouped = $state(false);
+  let grouped = $state(true);
+  let overview = $state("");
+  let productView = $state("mine");
+  let missingOverview = $state(false);
+  const products = $derived(indexProducts(items, later));
   let photos = $state(true);
   let previousFilters;
   let fat = $state(0);
@@ -401,7 +422,7 @@
     checks = cleanChecks(restore("checks", []));
     bookmarks = restore("bookmarks", {});
     targets = restore("targets", {});
-    grouped = restore("grouped", false) === true;
+    grouped = restore("grouped", true) !== false;
     settings = { ...settings, ...restore("filterSettings", {}) };
     cart = restore("cart", {});
     cartLabels = restore("cartLabels", {});
@@ -506,7 +527,15 @@
   }
   function checkSelected() {
     if (selected) {
-      if (index[selected.id]) selected = index[selected.id];
+      if (overview) {
+        const group = products.get(overview);
+        if (group)
+          selected = group.find((r) => r.id === selected.id) || group[0];
+        else {
+          missingOverview = true;
+          dismiss();
+        }
+      } else if (index[selected.id]) selected = index[selected.id];
       else {
         missingProduct = selected.id;
         dismiss();
@@ -717,7 +746,7 @@
   });
   const groupedHits = $derived(
     !scanned && page === "Søg" && !showUpcoming && q.trim()
-      ? groupPacks(results)
+      ? groupProducts(results, q, products, sellerSet, criteria, day)
       : null,
   );
   const canGroup = $derived(!!groupedHits?.counts.size);
@@ -853,6 +882,7 @@
   function dismiss() {
     stop();
     modal = "";
+    overview = "";
     selected = null;
     dialog?.close();
   }
@@ -867,17 +897,26 @@
     }
     dismiss();
   }
-  async function show(m, i = null, fromURL = false, packs = 0, pieces = null) {
+  async function show(
+    m,
+    i = null,
+    fromURL = false,
+    packs = 0,
+    pieces = null,
+    key = "",
+  ) {
     if (i && !portable && !fromURL) {
+      const path = key ? overviewPath(key) : productPath(i, packs);
       if (modal !== "Detaljer" || !selected) {
         navigation.replaceState(searchPath(), {});
-        navigation.pushState(productPath(i, packs), { product: 1 });
-      } else if (selected.id !== i.id) {
+        navigation.pushState(path, { product: 1 });
+      } else if (selected.id !== i.id || overview !== key) {
         const depth = productDepth || 1;
         const previous = {
           product: depth,
           detail: {
             id: selected.id,
+            productView,
             scroll: dialog.scrollTop,
             comparison: comparison?.currentView(),
           },
@@ -889,11 +928,10 @@
           navigation.pushState(detailPath, previous);
         } else navigation.replaceState(detailPath, previous);
         // Leave headroom for the search entry on browsers with a small history.
-        if (depth < 24)
-          navigation.pushState(productPath(i, packs), { product: depth + 1 });
-        else navigation.replaceState(productPath(i, packs), { product: depth });
+        if (depth < 24) navigation.pushState(path, { product: depth + 1 });
+        else navigation.replaceState(path, { product: depth });
       } else {
-        navigation.replaceState(productPath(i, packs), {
+        navigation.replaceState(path, {
           product: productDepth,
         });
       }
@@ -905,6 +943,8 @@
     sharedPieces = pieces;
     showQR = false;
     if (i) missingProduct = "";
+    overview = key;
+    productView = detail?.productView ?? "mine";
     selected = i;
     modal = m;
     manual = "";
@@ -1054,14 +1094,15 @@
       ? gauge(recentChanges(selected, day, 90), selected.price)
       : null,
   );
-  function openProduct(e, i) {
+  function openProduct(e, i, key = "") {
     if (
       !portable &&
+      e &&
       (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button > 0)
     )
       return;
-    e.preventDefault();
-    show("Detaljer", i);
+    e?.preventDefault();
+    show("Detaljer", i, false, 0, null, key);
   }
   function scrollHistory() {
     historyPanel?.scrollIntoView({ block: "start", behavior: "instant" });
@@ -1070,12 +1111,14 @@
 
 <svelte:head>
   <title
-    >{selected
-      ? lineTitle(selected) +
-        " · " +
-        data.stores[selected.store] +
-        " | PriceScout"
-      : "PriceScout · Sammenlign dagligvarer"}</title
+    >{overview
+      ? productName(selected) + " | PriceScout"
+      : selected
+        ? lineTitle(selected) +
+          " · " +
+          data.stores[selected.store] +
+          " | PriceScout"
+        : "PriceScout · Sammenlign dagligvarer"}</title
   >
 </svelte:head>
 
@@ -1146,6 +1189,9 @@
       Priser fra {date(data.day)} · Udløbne tilbud med kendt slutdato er skjult.
     </p>
   {/if}
+  {#if missingOverview}<p role="status">
+      Varen findes ikke længere i kataloget.
+    </p>{/if}
   {#if missingProduct && data}
     {#key missingProduct}
       <LastSeen
@@ -1670,11 +1716,13 @@
             andre pakker og løse varer.
           </p>
         {:else if !visible.length && (!scanned || showUpcoming)}<p>
-            {q.trim()
-              ? "Ingen match i de valgte butikker. Prøv et kortere navn eller vælg flere butikker."
-              : showUpcoming
-                ? "Ingen kommende tilbud i de valgte butikker."
-                : "Ingen markerede tilbud. Søg efter en vare for at se priser."}
+            {memberCount && !settings.member
+              ? "Kun medlemspriser matcher din søgning."
+              : q.trim()
+                ? "Ingen match i de valgte butikker. Prøv et kortere navn eller vælg flere butikker."
+                : showUpcoming
+                  ? "Ingen kommende tilbud i de valgte butikker."
+                  : "Ingen markerede tilbud. Søg efter en vare for at se priser."}
           </p>{/if}
         {#if pack}
           {#key [pack.family, pack.container, pack.volumes, pack.count, pack.explicitCount].join(":")}
@@ -1703,18 +1751,26 @@
         {/if}
         {#if groupActive}
           <p class="group-hint">
-            Samme stregkode og størrelse vises samlet til laveste pris for én
-            pakke. Åbn varen for at se butikkerne.
+            Billigste pris pr. pakke. Åbn varen for at se butikker og
+            prishistorik.
           </p>
         {/if}
         <div class={q.trim() ? "results" : "grid"}>
           {#each visible.slice(0, max) as i (i.id)}
+            {const key = $derived(
+              groupActive && groupedHits.counts.has(i.id) ? i.productKey : "",
+            )}
+            {const lead = $derived(grouped && groupedHits?.savings.get(i.id))}
             <article>
               <a
                 class="product"
-                href={portable ? "#vare" : productPath(i)}
+                href={portable
+                  ? "#vare"
+                  : key
+                    ? overviewPath(key)
+                    : productPath(i)}
                 data-sveltekit-preload-data="off"
-                onclick={(e) => openProduct(e, i)}
+                onclick={(e) => openProduct(e, i, key)}
               >
                 {@render picture(i)}
                 {#if !q.trim() && !showUpcoming && dealBadge(i, day)}
@@ -1740,20 +1796,30 @@
                   {:else if i.upcoming}<small class="starts">
                       Fra {shortDate(i.starts)}
                     </small>{/if}
-                  <strong>{lineTitle(i)}</strong>
+                  <strong>{key ? productName(i) : lineTitle(i)}</strong>
+                  {#if lead}<small class="bundle">
+                      −{money(lead.saving)} kr. {lead.days === 1
+                        ? "i morgen"
+                        : "om " + lead.days + " dage"}
+                    </small>{/if}
                   <small>
-                    {#if groupedHits?.counts.has(i.id)}
-                      {i.weightBasis ||
-                      i.kind === "pepsi-max" ||
-                      i.preparedMl ||
-                      i.kind === "beer" ||
-                      i.kind === "spirits" ||
-                      i.abv != null ||
-                      i.kind === "beer-free"
-                        ? lineDetail(i)
-                        : amount(i)} ·
+                    {#if key}
+                      {i.productName
+                        ? amount(i)
+                        : i.weightBasis ||
+                            i.kind === "pepsi-max" ||
+                            i.preparedMl ||
+                            i.kind === "beer" ||
+                            i.kind === "spirits" ||
+                            i.abv != null ||
+                            i.kind === "beer-free"
+                          ? lineDetail(i)
+                          : amount(i)} ·
                       <span class="seller-count">
-                        {groupedHits.counts.get(i.id)} butikker
+                        {groupedHits.counts.get(i.id)}
+                        {groupedHits.counts.get(i.id) === 1
+                          ? "butik"
+                          : "butikker"}
                       </span>
                     {:else}
                       {i.variantConflict === "caffeine"
@@ -1843,9 +1909,11 @@
 {/snippet}
 <dialog
   class={{ "compare-prices": hasComparisons }}
-  aria-label={selected
-    ? lineTitle(selected) + " · " + data.stores[selected.store]
-    : modal}
+  aria-label={overview
+    ? productName(selected)
+    : selected
+      ? lineTitle(selected) + " · " + data.stores[selected.store]
+      : modal}
   bind:this={dialog}
   onclose={stop}
   oncancel={(e) => {
@@ -1863,22 +1931,23 @@
         <ChevronLeft size={18} /> Tilbage
       </button>
     {:else}
-      <h2 style="margin-right:auto">{modal}</h2>
+      <h2 style="margin-right:auto">{overview ? "Priser" : modal}</h2>
     {/if}
     {#if selected && !portable}
-      <button
-        class="pill save-detail"
-        aria-pressed={saved.includes(selected.id)}
-        aria-label={saved.includes(selected.id)
-          ? "Fjern fra gemte"
-          : "Gem vare"}
-        onclick={() => toggle(selected)}
-      >
-        <Heart
-          size={17}
-          fill={saved.includes(selected.id) ? "currentColor" : "none"}
-        />
-      </button>
+      {#if !overview}<button
+          class="pill save-detail"
+          aria-pressed={saved.includes(selected.id)}
+          aria-label={saved.includes(selected.id)
+            ? "Fjern fra gemte"
+            : "Gem vare"}
+          onclick={() => toggle(selected)}
+        >
+          <Heart
+            size={17}
+            fill={saved.includes(selected.id) ? "currentColor" : "none"}
+          />
+        </button>
+      {/if}
       {#if phoneLink}
         <button
           class="pill qr-toggle"
@@ -1894,7 +1963,9 @@
       {/if}
       {#key detailPath}
         <Share
-          title={lineTitle(selected) + " · " + data.stores[selected.store]}
+          title={overview
+            ? productName(selected)
+            : lineTitle(selected) + " · " + data.stores[selected.store]}
           url={linkOrigin + detailPath}
         />
       {/key}
@@ -2123,6 +2194,20 @@
       Billeder læses kun på din enhed. Du kan vælge et eksternt opslag, hvis
       varen mangler.
     </p>
+  {:else if selected && overview && products.get(overview)}
+    <ProductOverview
+      rows={products.get(overview)}
+      settings={criteria}
+      stores={sellerSet}
+      retailers={data.stores}
+      {day}
+      {date}
+      href={(o) => (portable ? "#vare" : productPath(o))}
+      onselect={openProduct}
+      {picture}
+      {step}
+      bind:view={productView}
+    />
   {:else if selected}
     <div class="product-view">
       <div class="product-summary">

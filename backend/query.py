@@ -62,7 +62,10 @@ def normalize(text):
 
 def key(row):
     return normalize(
-        " ".join(row.get(k) or "" for k in ("name", "aliases", "flavour", "form"))
+        " ".join(
+            row.get(k) or ""
+            for k in ("name", "aliases", "flavour", "form", "productName")
+        )
     )
 
 

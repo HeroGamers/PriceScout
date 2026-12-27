@@ -54,6 +54,12 @@ async def run():
         grouped = await call("search_prices", q=code, group_by_pack=True)
         assert grouped["listing_total"] > grouped["total"]
         assert sku in grouped["items"][0]["pack_group"]["listing_ids"]
+        results = await call("search_prices", q="Fireball", group_by_product=True)
+        bottle = results["items"][0]
+        assert bottle["product_group"]["path"] == "/?produkt=fireball-70-cl"
+        prices = await call("compare_product", product_key=bottle["productKey"])
+        assert prices["items"][0]["price"] == bottle["price"]
+        assert len(prices["series"]) >= 2
         codes = await call("barcode_prices", code=code)
         assert any(r["id"] == sku for r in codes["items"])
         guava = await call(

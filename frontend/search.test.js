@@ -2044,3 +2044,36 @@ test("conflicting caffeine claims stay outside packs, watched prices and barcode
   ]);
   assert.equal(packOptions([claim], 1).length, 0);
 });
+
+import { groupProducts, indexProducts } from "./src/products.js";
+test("compare published reductions against the cheapest eligible store", () => {
+  const a = { id: "a", store: "a", price: 16900, productKey: "spirit" };
+  const b = { ...a, id: "b", store: "b", price: 12900 };
+  const c = {
+    ...b,
+    id: "c",
+    upcoming: true,
+    starts: "2026-12-29",
+    price: 10600,
+  };
+  const member = { ...c, id: "d", member: true, price: 8000 };
+  const mixed = { id: "ad", productMentions: { fireball: "a" } };
+  const products = indexProducts([a, b], [c, member]);
+  const search = (q, rows, stores) =>
+    groupProducts(
+      rows,
+      q,
+      products,
+      new Set(stores),
+      { channel: "all" },
+      "2026-12-27",
+    );
+  const result = search("Fireball", [mixed, a, b], ["a", "b"]);
+  assert.deepEqual(result.rows, [b]);
+  assert.equal(result.counts.get("b"), 2);
+  assert.equal(result.savings.get("b").saving, 2300);
+  assert.equal(result.savings.get("b").days, 2);
+  assert.equal(search("Fireball", [a], ["a"]).savings.size, 0);
+  assert.deepEqual(search("gin", [mixed, a], ["a"]).rows, [mixed, a]);
+  assert.deepEqual(search("Fireball", [mixed, b], ["b"]).rows, [mixed, b]);
+});

@@ -41,7 +41,12 @@ try {
     .getByLabel("Størrelse", { exact: true })
     .selectOption({ label: "1,5 l" });
   const regular = await p.locator("article").allTextContents();
-  assert.ok(regular.length >= 5);
+  assert.ok(regular.some((row) => /7\s+butikker/.test(row)));
+  await p
+    .getByRole("group", { name: "Søgeresultater" })
+    .getByRole("button", { name: /^Alle/ })
+    .click();
+  assert.ok((await p.locator("article").count()) >= 5);
   assert.ok(regular.every((t) => !/lime|sodastream|lemon/i.test(t)));
   await field.fill("Pepsi Max 1,5 l");
   assert.match(await p.locator("main").innerText(), /Lime/i);

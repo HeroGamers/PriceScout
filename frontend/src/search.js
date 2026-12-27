@@ -334,7 +334,11 @@ export const codeKey = (code) => code.padStart(14, "0");
 export const hasCode = (codes, code) =>
   codes?.some((c) => codeKey(c) === codeKey(code));
 export function searchKey(i) {
-  return norm([i.name, i.aliases, i.flavour, i.form].filter(Boolean).join(" "));
+  return norm(
+    [i.name, i.aliases, i.flavour, i.form, i.productName]
+      .filter(Boolean)
+      .join(" "),
+  );
 }
 function categoryMatch(i, kind, t) {
   if (!kind || i.kind === kind) return true;

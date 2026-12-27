@@ -25,6 +25,7 @@ import checks
 import packs
 import photos
 import planner
+import product_groups
 import references
 import timing
 from catalog import DATA, ROOT, today
@@ -250,6 +251,10 @@ class SearchOptions(Page):
     flavour: str = Field(default="", max_length=80)
     max_fat_percent: int = Field(default=0, ge=0, le=100)
     upcoming: bool = False
+    group_by_product: bool = Field(
+        default=False,
+        description="Combine known packs and reviewed flyer options. Current text search only. Returns product_group with a shareable path and announced savings.",
+    )
     group_by_pack: bool = Field(
         default=False,
         description="Show the lowest price for one pack with verified matching stores in pack_group. Grouping precedes pagination.",
@@ -347,9 +352,18 @@ def search(params: Annotated[SearchOptions, Query()]):
     member_count = sum(bool(r.get("member")) for r in rows)
     if not params.member:
         rows = [r for r in rows if not r.get("member")]
-    result = paged(index, index.grouped(rows) if params.group_by_pack else rows, params)
+    if params.group_by_product:
+        if params.group_by_pack or params.upcoming or valid_gtin(params.q.strip()):
+            raise HTTPException(
+                422,
+                "Product grouping requires current text results without pack grouping",
+            )
+        visible = product_groups.group_rows(index, rows, params.q, params.scope())
+    else:
+        visible = index.grouped(rows) if params.group_by_pack else rows
+    result = paged(index, visible, params)
     result["hidden_member_count"] = 0 if params.member else member_count
-    if params.group_by_pack:
+    if params.group_by_pack or params.group_by_product:
         result["listing_total"] = len(rows)
     return result
 
@@ -381,6 +395,27 @@ def barcode(code: str, params: Annotated[Filters, Query()]):
             index.render(r) for r in index.barcode(code, scope, possible=True)
         ],
         "flyer_matches": [index.render(r) for r in index.barcode_flyers(code, scope)],
+    }
+
+
+@app.get("/api/v1/products/{key}", operation_id="compare_product")
+def product(key: str, params: Annotated[HistoryOptions, Query()]):
+    """Compare a product within the selected stores. Named flyer options carry no inferred GTIN."""
+    index = current()
+    scope = params.scope()
+    if key not in index.products:
+        raise HTTPException(404, "Unknown product")
+    rows = [r for r in index.products[key] if scope.includes(r) and not index.stale(r)]
+    now = sorted((r for r in rows if not r.get("upcoming")), key=product_groups.order)
+    upcoming = [r for r in rows if r.get("upcoming")]
+    return {
+        **index.metadata(),
+        "product_key": key,
+        "path": "/?produkt=" + key,
+        "items": [index.render(r) for r in now],
+        "upcoming": [index.render(r) for r in upcoming],
+        "upcoming_saving": product_groups.saving(now, upcoming, scope, index.day),
+        "series": [index.history(r, params.days) for r in now if not r.get("flyer")],
     }
 
 

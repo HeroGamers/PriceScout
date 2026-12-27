@@ -9,9 +9,19 @@
     nearestDate,
     observedLows,
   } from "./history.js";
-  let { item, same, stores, day, onselect } = $props();
+  let {
+    item: primary,
+    same,
+    stores,
+    day,
+    onselect,
+    aggregate = false,
+    priceNow = null,
+  } = $props();
+  let selectedStore = $state("");
+  const item = $derived(same.find((r) => r.id === selectedStore) || primary);
   let days = $state(90),
-    cross = $state(false),
+    crossOnly = $state(false),
     pos = $state(1000);
   const colours = [
     "#007455",
@@ -29,7 +39,10 @@
       year: full ? "numeric" : undefined,
     });
   const candidates = $derived(
-    [item, ...same].filter((i) => !i.upcoming && !i.flyer),
+    [primary, ...same].filter((i) => !i.upcoming && !i.flyer),
+  );
+  const cross = $derived(
+    aggregate ? !selectedStore && candidates.length > 1 : crossOnly,
   );
   const scope = $derived(cross ? candidates : [item]);
   const series = $derived(
@@ -42,9 +55,14 @@
   const points = $derived(cross ? observedLows(series) : series[0].points);
   const layout = $derived(chartLayout(series));
   const focus = $derived(nearestDate(layout, pos / 1000));
-  const meter = $derived(gauge(points, item.price));
+  const comparisonPrice = $derived(
+    aggregate && !selectedStore && priceNow != null ? priceNow : item.price,
+  );
+  const meter = $derived(gauge(points, comparisonPrice));
   const delta = $derived(
-    meter?.mid ? Math.round((100 * (item.price - meter.mid)) / meter.mid) : 0,
+    meter?.mid
+      ? Math.round((100 * (comparisonPrice - meter.mid)) / meter.mid)
+      : 0,
   );
   const currentLabel = $derived(
     cross ? "Laveste registrering pr. dato" : stores[item.store],
@@ -57,10 +75,21 @@
 <section class="trend" aria-label="Prishistorik">
   <div class="top">
     <h3>Prishistorik</h3>
-    {#if candidates.length > 1}
+    {#if aggregate && candidates.length > 1}
       <select
         aria-label="Sammenlign historik"
-        bind:value={cross}
+        bind:value={selectedStore}
+        onchange={() => (pos = 1000)}
+      >
+        <option value="">På tværs · {candidates.length}</option>
+        {#each candidates as row}<option value={row.id}>
+            {stores[row.store]}
+          </option>{/each}
+      </select>
+    {:else if candidates.length > 1}
+      <select
+        aria-label="Sammenlign historik"
+        bind:value={crossOnly}
         onchange={() => (pos = 1000)}
       >
         <option value={false}>{stores[item.store]}</option>
@@ -68,7 +97,14 @@
       </select>
     {/if}
   </div>
-  {#if cross}
+  {#if aggregate}
+    <p>
+      {cross
+        ? "Laveste registrerede pris pr. dato. Hver farve er en butik."
+        : stores[item.store] + " · Registrerede prisændringer."} Avispriser uden stregkode
+      er ikke med på grafen.
+    </p>
+  {:else if cross}
     <p>
       Samme stregkode{amount(item) ? " · " + amount(item) : ""}. Kun dage med
       registrerede priser. Medianen bruger den laveste pris pr. dato. Dækningen

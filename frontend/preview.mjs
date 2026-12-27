@@ -55,7 +55,11 @@ try {
   const input = p.getByLabel("Søg efter varer");
   await input.fill("Pepsi Max");
   release();
-  await p.waitForSelector("article a[href*='vare=rema1000-213942']");
+  await p
+    .locator("article a[href*='produkt=']")
+    .filter({ hasText: /Pepsi Max/i })
+    .first()
+    .waitFor();
   assert.equal(await live.count(), 0);
   assert.equal(await input.inputValue(), "Pepsi Max");
   await p.unroute(snapshot);

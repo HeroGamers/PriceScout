@@ -19,6 +19,7 @@ import coop
 import extra
 import ledger
 import patterns
+import product_groups
 import references
 import snapshot
 from pricing import active_on, calendar_status, flyer_limits
@@ -509,6 +510,7 @@ def build():
     enrich(items)
     enrich(upcoming)
     flyer_limits(items, day)
+    product_groups.assign(items + upcoming)
     for row in upcoming:
         row["upcoming"] = True
     for row in items:

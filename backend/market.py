@@ -93,6 +93,7 @@ class Market:
         self.codes = defaultdict(list)
         self.possible = defaultdict(list)
         self.kinds = defaultdict(list)
+        self.products = defaultdict(list)
         self.families = defaultdict(list)
         self.counts = Counter()
         self.future_counts = Counter()
@@ -114,6 +115,8 @@ class Market:
                 key = query.key(row)
                 self.keys[row["id"]] = key
                 self.rows[row["id"]] = row
+                if row.get("productKey"):
+                    self.products[row["productKey"]].append(row)
                 store = row["store"]
                 self.channels[store].add(channel(row))
                 if upcoming:

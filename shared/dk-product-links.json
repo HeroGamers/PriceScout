@@ -1,0 +1,19 @@
+[
+  {
+    "key": "fireball-70-cl",
+    "name": "Fireball Cinnamon Whisky",
+    "gtin": "088004023492",
+    "qty": 700,
+    "unit": "ml",
+    "labels": ["Fireball Whisky", "Fireball Cinnamon Whisky"],
+    "mention": "Fireball"
+  },
+  {
+    "key": "monster-ultra-vice-guava-50-cl",
+    "name": "Monster Ultra Vice Guava",
+    "gtin": "5056784919958",
+    "qty": 500,
+    "unit": "ml",
+    "labels": ["Monster Ultra Vice Guava"]
+  }
+]
