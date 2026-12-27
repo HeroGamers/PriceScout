@@ -1,5 +1,6 @@
 """Optional stdio MCP adapter. Every tool reads the already running local API."""
 
+import logging
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
@@ -246,4 +247,6 @@ async def quote_basket(basket: Basket) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    # HTTPX info messages include shoppers’ search terms, barcodes and towns.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     server.run(transport="stdio")

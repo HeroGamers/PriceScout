@@ -2,6 +2,12 @@
 
 PriceScout runs on one machine with one FastAPI worker. It serves a static SvelteKit build, a JSON API and a downloadable offline copy. A transient Windows bridge can expose the same instance to one trusted private subnet. The optional MCP subprocess calls the API. Neither the app nor the MCP adapter needs a public deployment.
 
+## Local browsing
+
+The browser loads the app, fonts, Swagger UI and thumbnails from the same origin. The local photo route accepts a listing ID and resolves its catalogue URL against a fixed host and path allowlist. It rejects redirects, oversized responses and unrecognised formats. Up to 256 image responses are cached in memory across visitors and expire at the UTC day boundary or on eviction. Hosts can impose longer pauses. Missing pictures use a placeholder. Offline copies make no photo requests.
+
+For branch search the collector reads the [Fødevarestyrelsen export](https://www.findsmiley.dk/om-smiley/statistik-og-data/hent-smileydata) weekly. It retains public grocery addresses for supported chains and drops inspection details. The 27 December directory has 2,619 addresses across 16 chains. After 35 days the directory is hidden until updated. Entering a town or postcode searches that directory in memory. Only the chain and channel filters persist.
+
 ## How a price reaches a shopper
 
 1. The Python collector reads allowlisted public catalogues, shops and flyer pages. It keeps source caches under the ignored `data/` directory. A successful response must pass the source parser's checks before an accepted cache file replaces its predecessor.
@@ -21,13 +27,13 @@ A phone opening a shared link can fetch one read-only summary from the local ite
 
 ## Coverage on 27 December 2026
 
-The 12:56 Copenhagen build contained **97,599 current price listings** and **135 dated upcoming offers**. It had 34,405 listings with a barcode, 53,202 with at least two recorded prices and 1,250,097 stored change points. The earliest point was 29 October 2023. Only a subset of products goes back that far.
+The 13:13 Copenhagen build contained **97,606 current price listings** and **135 dated upcoming offers**. It had 34,405 listings with a barcode, 53,202 with at least two recorded prices and 1,250,097 stored change points. The earliest point was 29 October 2023. Only a subset of products goes back that far.
 
 There were 40 nationwide seller or channel entries and 36 regional entries in 21 areas. A price listing can represent one SKU, an online offer, a flyer or several named variants. Duplicate evidence is collapsed in some comparisons. Counts describe the imported records. Several can represent the same product. Availability and store inventory are unverified. The current [stores endpoint](http://127.0.0.1:8765/api/v1/stores) tracks changes.
 
 | Retailers | Imported listings | Evidence and limits |
 | --- | ---: | --- |
-| Netto, Føtex, BilkaToGo | 6,257 / 16,925 / 30,468 | [Daglige Priser](https://dagligepriser.dk/) history, [Madpris](https://madpris.gratis.dk/api-dokumentation) code and SKU evidence, plus selected promotions. The larger feeds include non-food. BilkaToGo is an online channel. |
+| Netto, Føtex, BilkaToGo | 6,257 / 16,932 / 30,468 | [Daglige Priser](https://dagligepriser.dk/) history, [Madpris](https://madpris.gratis.dk/api-dokumentation) code and SKU evidence, plus selected promotions. The larger feeds include non-food. BilkaToGo is an online channel. |
 | REMA 1000 | 4,397 | [Store catalogue](https://shop.rema1000.dk/), barcodes, caps, pant and future terms, plus historical SKU matches. Most kiosk items are excluded. |
 | MENY, SPAR, Min Købmand | 4,510 / 3,382 / 1,649 | Historical catalogues and flyers. Product codes and declared units still require validation. |
 | Kvickly, SuperBrugsen, 365discount, Brugsen | 774 / 619 / 525 / 73 | Chain front pages and selected dated promotions from [Tilbudsugen](https://www.tilbudsugen.dk/partner), previously cached [MineTilbud](https://minetilbud.dk/tilbudsavis/brugsen/) pages, Madpris and [Hverdag](https://github.com/mmelkersen/hverdag). These are partial, with limited barcode evidence. |
@@ -139,3 +145,9 @@ Public [Coop Medlem](https://medlem.coop.dk/medlemsfordele/medlemstilbud/medlems
 The separate [Open Food Facts Open Prices](https://prices.openfoodfacts.org/) import is a weekly Danish DKK subset. The 27 December import kept 2,530 dated observations for 1,384 barcodes, from 22 June 2024 through 26 December 2026. Duplicate UPC/EAN representations use the same zero-padded comparison key. The importer keeps a source price ID, barcode, shop, optional brand and city, date, discounted flag and amount. It omits users, receipt proofs and street addresses.
 
 The browser and offline file show these observations under **Open Prices** for an exact barcode. They span all areas. They do not contribute to matches, current offers, basket costs, historical summaries or sale predictions. The separate export includes source, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and [OpenStreetMap credit](https://www.openstreetmap.org/copyright). See the [Open Prices data guide](https://openfoodfacts.github.io/open-prices/guides/data/) for reuse.
+
+## Direct flyer evidence
+
+`backend/sources/salling_flyers.py` follows the weekly food editions linked by [Føtex](https://www.foetex.dk/foetex-avis/) and [Bilka](https://www.bilka.dk/bilkaavisen/). It reads published page text, checks printed dates, and accepts selected beverage offers when the pack volume and litre rate corroborate the amount. It retains offer facts and page references. Other offers still rely on secondary sources, including Tilbudsugen and Hverdag.
+
+For the 27–31 December 2026 [Føtex offer on page 28](https://avis.foetex.dk/naeste-uges-avis/uge-53/?page=28), the flyer supports 16 kr. and 14 kr. with Føtex Plus for 50 cl Monster, excluding pant. The app screenshots supplied for this issue identified seven flavours. The reviewed choices in `shared/dk-flyer-choices.json` apply only to the same edition, dates, page, amounts and pack. Guava and White have separate Plus evidence. A generic offer never assigns a barcode to a flavour.

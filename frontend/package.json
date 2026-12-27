@@ -24,7 +24,7 @@
     "build": "vite build && node portable.mjs && node publish.mjs",
     "dev": "vite dev",
     "test": "node search.test.js",
-    "test:browser": "node links.mjs && node grouped.mjs && node preview.mjs && node quantity.mjs && node piece-links.mjs && node handoff.mjs && node phone.mjs && node stores.mjs && node area.mjs && node markets.mjs && node drinks.mjs && node containers.mjs && node softdrinks.mjs && node flyer-choices.mjs && node weekly.mjs && node trend.mjs && node basket.mjs && node basket-history.mjs && node fees.mjs && node list.mjs && node packs.mjs && node discovery.mjs && node shelf.mjs && node community.mjs && node freshness.mjs && node saved.mjs && node weights.mjs && node offline.mjs && node check.mjs",
+    "test:browser": "node links.mjs && node grouped.mjs && node preview.mjs && node quantity.mjs && node piece-links.mjs && node handoff.mjs && node phone.mjs && node stores.mjs && node area.mjs && node markets.mjs && node drinks.mjs && node containers.mjs && node softdrinks.mjs && node flyer-choices.mjs && node weekly.mjs && node trend.mjs && node basket.mjs && node basket-history.mjs && node fees.mjs && node list.mjs && node packs.mjs && node discovery.mjs && node shelf.mjs && node community.mjs && node freshness.mjs && node saved.mjs && node weights.mjs && node offline.mjs && node privacy.mjs && node check.mjs",
     "check": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json --fail-on-warnings"
   }
 }

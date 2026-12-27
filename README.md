@@ -50,7 +50,15 @@ Once the catalogue has loaded, search, history, the basket and indexed barcode m
 
 **Tjek hyldepris** on a product lets you compare the shelf label against prices for the same barcode and pack count. You can also save a price when a valid global barcode is missing from the catalogue. Review or delete these private observations under **Gemte → Mine hyldepriser**.
 
-For a separate copy use **DK → Hent offlinekopi med min liste**. It embeds prices, filters, favourites, price targets, shelf prices and your basket. **Hent kun kataloget** omits personal state. Open the downloaded HTML in a browser before leaving. Support for local HTML files varies on phones. Changes in a downloaded copy stay separate. Browser storage is specific to the address used. Store images on the normal site may load directly from external hosts.
+For a separate copy use **DK → Hent offlinekopi med min liste**. It embeds prices, filters, favourites, price targets, shelf prices and your basket. **Hent kun kataloget** omits personal state. Open the downloaded HTML in a browser before leaving. Support for local HTML files varies on phones. Changes in a downloaded copy stay separate. Browser storage is specific to the address used. Offline copies omit product images.
+
+Under **Butikker → Find butikker efter by eller postnummer**, enter a town or postcode. Expand a chain for addresses or select all matching chains. The search stays on the device. Only the chain selection and shopping channel are saved. The [Fødevarestyrelsen directory](https://www.findsmiley.dk/om-smiley/statistik-og-data/hent-smileydata) identifies registered addresses. Check opening hours, availability and local prices with the store.
+
+## Privacy
+
+The app and API documentation use no cookies, advertising or visitor analytics. Local storage keeps shopping features you use, including your basket, filters, saved items, shelf checks and fees. Clear site data to remove them. Personal offline copies are separate files. The local launcher disables routine HTTP access logs.
+
+Product pictures load through the local server from selected public image hosts. The server may request the pictured product from its supplier without sending your browser cookies, search terms or page URL. Disable photos in **Butikker → Privatliv og produktbilleder**. Explicit missing-barcode lookups can send a barcode to Madpris. Following an external link opens the supplier’s site under its own policies.
 
 ## Start the beta
 
@@ -75,7 +83,7 @@ For a manual start, run one FastAPI worker. On native Linux you can substitute y
 
 ```sh
 cd backend
-uv run --locked --extra agents uvicorn main:app --host 127.0.0.1 --port 8765
+uv run --locked --extra agents uvicorn main:app --host 127.0.0.1 --port 8765 --no-access-log
 ```
 
 Find the [interactive API](http://127.0.0.1:8765/docs), [OpenAPI document](http://127.0.0.1:8765/openapi.json) and [REST and MCP guide](docs/local-api.md) on the host. The optional `agents` extra enables the local MCP adapter and its integration check. The HTTP service also runs without that extra.

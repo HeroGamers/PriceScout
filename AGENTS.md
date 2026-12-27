@@ -30,6 +30,10 @@ Use four spaces and snake_case in Python. Use two spaces, camelCase helpers and 
 - In `backend/`, prefix each check with `uv run --locked --extra agents`. Run `ruff format --check .`, `ruff check .`, `ty check` and `pytest -q`. Add regressions in `test_*.py`.
 - In `frontend/`, run `npm run check`, `npm test` and `npm run build`. Extend `search.test.js` for matching changes. Run `npm run test:browser` with Chromium and the local service running. Playwright scenarios in `*.mjs` rely on dated offers. Verify changed expectations against the snapshot.
 
+## Privacy
+
+Keep browser requests same-origin. Avoid marketing and analytics. Store only functional shopping state. Run `node privacy.mjs` in `frontend/` after storage changes.
+
 ## Commits and Pull Requests
 
-Commit each completed change using Conventional Commits. Use `type(scope): imperative summary`, for example `fix(search): separate member prices from regular offers`. Omit the scope when unnecessary. Describe behaviour changes, link relevant issues and report checks run. Include mobile and desktop screenshots for UI changes.
+Group related work into Conventional Commits at tested feature or milestone boundaries. Keep intermediate edits together. Use `type(scope): imperative summary`, for example `fix(search): separate member prices from regular offers`. Omit the scope when unnecessary. Describe behaviour changes, link relevant issues and report checks run. Include mobile and desktop screenshots for UI changes.

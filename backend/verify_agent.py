@@ -56,6 +56,17 @@ async def run():
         assert sku in grouped["items"][0]["pack_group"]["listing_ids"]
         codes = await call("barcode_prices", code=code)
         assert any(r["id"] == sku for r in codes["items"])
+        guava = await call(
+            "barcode_prices", code="5056784919958", filters={"stores": ["fotex"]}
+        )
+        if guava["snapshot_day"] == "2026-12-27" and guava["day"] <= "2026-12-31":
+            assert not guava["items"]
+            ad = next(
+                i
+                for i in guava["flyer_matches"]
+                if i["id"] == "fotex-avis-20261227-monster-ultra-vice-guava"
+            )
+            assert (ad["price"], ad["memberOffer"]["price"]) == (1600, 1400)
         reported = await call("community_prices", code="5701205001582")
         assert reported["licence"] == "ODbL 1.0"
         assert all(

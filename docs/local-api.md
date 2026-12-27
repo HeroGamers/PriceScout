@@ -9,6 +9,8 @@ All prices, totals and deposits are **øre**, with 100 øre to a Danish krone. `
 ```sh
 api=http://127.0.0.1:8765/api/v1
 curl -fsS "$api/stores"
+curl -fsS "$api/branches?place=8000&limit=10"
+curl -fsS "$api/barcodes/5056784919958?stores=fotex"
 curl -fsSG "$api/search" --data-urlencode 'q=Pepsi Max' \
   -d 'qty=1500&unit=ml&flavour=Original&stores=netto&stores=rema1000'
 curl -fsSG "$api/search" --data-urlencode 'q=Pepsi Max' -d 'group_by_pack=true'
@@ -40,6 +42,12 @@ curl -fsSG "$api/upcoming" --data-urlencode 'q=Pepsi Max'
 | `GET /community/prices` | Independent Danish [Open Prices](https://prices.openfoodfacts.org/) observations, with [ODbL attribution](https://opendatacommons.org/licenses/odbl/1-0/). Use `?code=...` for a single GTIN. Both support conditional GET. Each entry has a date, an amount in øre and a shop name. Display separately from current offers. |
 
 The default filters include nationwide physical and online listings, excluding member-only prices. `channel=store` and `channel=online` narrow the channel. Repeat `stores` to select up to 128 sellers, use `member=true` to include membership prices and `only_offers=true` to require a marked sale. Read the `areas` map in `GET /stores` for the currently stocked cities and branch IDs. Set one key, such as `area=kobenhavn` or `area=herning`, to include that area's local online prices alongside nationwide listings. Delivery and collection depend on the shop and address. Direct item links can identify a listing outside the selected area.
+
+### Stores and flyer matches
+
+`GET /api/v1/branches` and `find_branches` accept a postcode or city prefix in `place`, an optional `store`, `limit` and `offset`. The `stores` field includes every matching chain across pages. Addresses come from [Fødevarestyrelsen](https://www.findsmiley.dk/om-smiley/statistik-og-data/hent-smileydata). Do not infer branch stock or prices from an address. The browser searches the embedded directory locally.
+
+A barcode response separates `flyer_matches` from `items`. A named flyer variant can match the size and flavour without printing a GTIN. Report its source, dates and any membership terms separately. A `memberOffer` points to a conditional price. Its `publicOffer` counterpart links back to the regular listing.
 
 ### Monthly price drops
 
@@ -168,6 +176,6 @@ Run the HTTP service first. With the optional [official Python SDK](https://gith
 }
 ```
 
-The adapter uses the loopback API on port 8765. It opens no listener and only reads the local service. Available tools are `list_stores`, `search_prices`, `barcode_prices`, `community_prices`, `compare_prices`, `price_history`, `upcoming_offers`, `compare_packs`, `price_ingredients` and `quote_basket`. The last two take `ingredients` and `basket` objects respectively, with the same fields as the HTTP bodies above. The other tools take optional nested `filters` where applicable. External barcode discovery is excluded.
+The adapter uses the loopback API on port 8765. It opens no listener and only reads the local service. Available tools are `list_stores`, `find_branches`, `search_prices`, `barcode_prices`, `community_prices`, `compare_prices`, `price_history`, `upcoming_offers`, `compare_packs`, `price_ingredients` and `quote_basket`. The last two take `ingredients` and `basket` objects respectively, with the same fields as the HTTP bodies above. The other tools take optional nested `filters` where applicable. External barcode discovery is excluded.
 
 For a short response, the adapter returns up to three ingredient candidates, 15 listings per comparison group and 30 changes per historical series. Quote summaries keep full assignments for the winning plan. REST exposes the longer results. Run `uv run --locked --extra agents python verify_agent.py` from `backend/` to exercise the real stdio client against the local catalogue.
