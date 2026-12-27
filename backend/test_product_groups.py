@@ -223,3 +223,49 @@ def test_reversed_spirit_name_links_only_in_same_store():
     product_groups.assign([local, barcode])
     assert local["storeMatch"] == barcode["id"]
     assert local["productKey"] == barcode["productKey"] and not local["codes"]
+
+
+def test_raastoff_spellings_group_only_named_70cl_offers(monkeypatch):
+    from products import enrich
+
+    code = "5706844515322"
+    rows = [
+        food(
+            "a1",
+            "Råstoff · Salty Caramel 70 cl · Shots m. saltkaramel",
+            13900,
+            700,
+            codes=[code],
+        ),
+        food("b1", "Råstoff Salty Caramel Shots · 0,7 ltr", 9995, 700, flyer=True),
+        food("c1", "Råstoff Salty Caramel Shots · 0,7 ltr", 9999, 700, flyer=True),
+        food("d1", "Råstoff Salty Caramel Shots · 1 ltr", 14900, 1000, flyer=True),
+        food("e1", "Råstoff Pure Liquorice", 11900, 700, flyer=True),
+    ]
+    enrich(rows)
+    product_groups.assign(rows)
+    market = Market(
+        {
+            "items": rows,
+            "stores": {k: k for k in "abcde"},
+            "dates": dict.fromkeys("abcde", DAY),
+            "day": DAY,
+        }
+    )
+    monkeypatch.setattr(main, "current", lambda: market)
+    for brand in ("Råstoff", "RAASTOFF", "rastoff"):
+        result = main.search(
+            main.SearchOptions(
+                q=brand + " salty", stores=["a", "b", "c"], group_by_product=True
+            )
+        )
+        (item,) = result["items"]
+        assert item["price"] == 9995 and item["product_group"]["stores"] == [
+            "b",
+            "c",
+            "a",
+        ]
+        assert item["product_group"]["path"] == "/?produkt=05706844515322-700ml-1"
+        assert len(market.search(brand)) == 5
+    assert not rows[3].get("productKey") and not rows[4].get("productKey")
+    assert [r["id"] for r in market.barcode(code)] == ["a1"]

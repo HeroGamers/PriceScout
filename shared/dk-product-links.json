@@ -1,5 +1,17 @@
 [
   {
+    "key": "05706844515322-700ml-1",
+    "name": "Råstoff Salty Caramel Shots",
+    "gtin": "5706844515322",
+    "qty": 700,
+    "unit": "ml",
+    "labels": [
+      "Råstoff Salty Caramel Shots",
+      "Raastoff Salty Caramel Shots",
+      "Rastoff Salty Caramel Shots"
+    ]
+  },
+  {
     "key": "fireball-70-cl",
     "name": "Fireball Cinnamon Whisky",
     "gtin": "088004023492",

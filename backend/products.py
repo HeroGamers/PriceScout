@@ -707,6 +707,12 @@ def enrich(items):
     labels = defaultdict(list)
     by_code = defaultdict(list)
     for row in items:
+        # Keep spelling alternatives searchable without folding unrelated Danish names.
+        if re.search(r"\br(?:å|aa?)stoff\b", row["name"], re.IGNORECASE):
+            aliases = (row.get("aliases") or "").split()
+            row["aliases"] = " ".join(
+                dict.fromkeys([*aliases, "Råstoff", "Raastoff", "Rastoff"])
+            )
         screen_codes(row)
         canned_weight(row)
         volume_basis(row)

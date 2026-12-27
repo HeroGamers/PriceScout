@@ -17,6 +17,34 @@ try {
     console.log(e.message);
   });
   await skipImages(page);
+  // Reproduce an in-store search with two flyer listings and one coded bottle.
+  await page.goto(base);
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "ps-stores",
+      JSON.stringify(["meny", "lovbjerg", "fotex"]),
+    ),
+  );
+  await page.goto(base + "/?q=Raastoff+salty");
+  const bottle = page.locator(
+    'article a[href="/?produkt=05706844515322-700ml-1"]',
+  );
+  await bottle.waitFor();
+  for (const q of ["Raastoff salty", "rastoff salty", "Råstoff salty"]) {
+    await page.getByLabel("Søg efter varer", { exact: true }).fill(q);
+    assert.equal(await page.locator("article").count(), 1);
+    assert.match(await bottle.innerText(), /Råstoff Salty Caramel Shots/);
+    assert.match(await bottle.innerText(), /99,95 kr/);
+    assert.match(await bottle.innerText(), /3 butikker/);
+  }
+  await bottle.click();
+  const prices = page.locator("dialog[open] .overview .offer:not(.secondary)");
+  await prices.first().waitFor();
+  assert.deepEqual(
+    await prices.locator("div:first-child strong").allTextContents(),
+    ["MENY", "Løvbjerg", "Føtex"],
+  );
+  await page.evaluate(() => localStorage.removeItem("ps-stores"));
   const path = "/?produkt=fireball-70-cl";
   const result = await (
     await page.request.get(
