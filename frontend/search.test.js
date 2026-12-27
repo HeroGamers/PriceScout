@@ -2158,3 +2158,23 @@ test("Danish keyboard alternatives and accents affect discovery only", () => {
   assert.equal(shopName("Naestved"), shopName("Næstved"));
   assert.equal(shopName("Nastved"), shopName("Næstved"));
 });
+
+test("relevance breaks ties by unit value, then pack price within the selected shops", () => {
+  const pair = { ...box, id: "pair", pieces: 2, qty: 1000, price: 2000 };
+  const unknown = { ...can, id: "unknown", price: 10, sizeConflict: true };
+  const partial = {
+    ...can,
+    id: "partial",
+    kind: "monster",
+    key: "other monster ultra white flavour",
+    family: "other",
+    price: 5,
+  };
+  const rows = [partial, unknown, pair, can, box];
+  const find = (sort, stores = ["A", "B"]) =>
+    lookup(rows, "monster ultra white", sort, stores);
+  assert.deepEqual(find("best"), [box, can, pair, unknown, partial]);
+  assert.deepEqual(find("best", ["A"]), [can, unknown, partial]);
+  assert.deepEqual(find("price"), [partial, unknown, can, pair, box]);
+  assert.deepEqual(find("unit"), [partial, box, can, pair, unknown]);
+});

@@ -460,11 +460,8 @@ export function lookup(items, query, sort, stores, maxFat = 0) {
       (barcode ? score(a) - score(b) : 0) ||
       Number(!!a.stale) - Number(!!b.stale) ||
       Number(!!a.fromPrice) - Number(!!b.fromPrice) ||
-      (sort === "unit"
-        ? rate(a) - rate(b)
-        : sort === "best"
-          ? score(a) - score(b)
-          : 0) ||
+      (sort === "best" ? score(a) - score(b) : 0) ||
+      (sort === "best" || sort === "unit" ? rate(a) - rate(b) : 0) ||
       a.price - b.price ||
       Number(!!a.member) - Number(!!b.member) ||
       Number(!!a.groupOffer) - Number(!!b.groupOffer),

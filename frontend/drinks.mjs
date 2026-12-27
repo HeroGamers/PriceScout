@@ -132,7 +132,7 @@ try {
     [5000, 500, "ml", 4190],
   );
   await p.goto(base + juice.product_path);
-  await dialog.getByText(/Giver 5 l efter opblanding/).waitFor();
+  await dialog.getByText("Giver 5 l efter opblanding").waitFor();
   assert.match(await dialog.innerText(), /41,90 kr\.\/l/);
   assert.deepEqual(errors, []);
   console.log(

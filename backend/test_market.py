@@ -867,3 +867,22 @@ def test_search_member_count_is_scoped_before_pagination(monkeypatch, database):
         )
         members = main.search(params.model_copy(update={"stores": ["e"]}))
         assert members["total"] == 0 and members["hidden_member_count"] == 1
+
+
+def test_best_search_breaks_relevance_ties_by_unit_then_pack_price(database):
+    database["items"] = [
+        food("a1", "Acme", 2000, 1000),
+        food("a2", "Acme", 1000, 500),
+        food("b1", "Acme", 7900, 4000),
+        food("a3", "Acme", 100, 0),
+        food("a8", "Mix acme orange", 50, 500),
+    ]
+    market = Market(database)
+
+    def ids(sort="best", scope=None):
+        return [r["id"] for r in market.search("acme", scope or Scope(), sort=sort)]
+
+    assert ids() == ["b1", "a2", "a1", "a3", "a8"]
+    assert ids(scope=Scope(("a",))) == ["a2", "a1", "a3", "a8"]
+    assert ids("price") == ["a8", "a3", "a2", "a1", "b1"]
+    assert ids("unit") == ["a8", "b1", "a2", "a1", "a3"]

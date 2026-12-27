@@ -245,7 +245,10 @@ class Page(Filters):
 
 class SearchOptions(Page):
     q: str = Field(min_length=2, max_length=100)
-    sort: Literal["best", "unit", "price"] = "best"
+    sort: Literal["best", "unit", "price"] = Field(
+        default="best",
+        description="Best prioritizes relevance, then price per kg, litre or egg, then pack price. Unknown unit prices follow known ones within each match tier.",
+    )
     qty: float = Field(default=0, ge=0, le=25000)
     unit: Literal["", "ml", "g"] = ""
     flavour: str = Field(default="", max_length=80)
