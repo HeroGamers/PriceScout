@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# The app runs under temporary user units. No startup or firewall changes.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+work="$PWD/backend"
+run_unit() {
+  local name=$1
+  shift
+  if ! systemctl --user is-active --quiet "$name"; then
+    systemd-run --user --unit="$name" --collect --working-directory="$work" "$@"
+  fi
+}
+start_app() {
+  if [[ ! -s data/dk.gz || ! -s frontend/build/index.html || ! -x backend/.venv/bin/python ]]; then
+    echo "Missing catalogue, build or Python environment. See the setup instructions in README.md." >&2
+    exit 1
+  fi
+  run_unit pricescout-api "$work/.venv/bin/python" -m uvicorn main:app --host 127.0.0.1 --port 8765 --no-access-log
+  curl -fsS --retry 5 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:8765/
+  echo 'Desktop http://127.0.0.1:8765/'
+}
+start_bridge() {
+  local lan=${1:?Supply your Windows home-network IP with /24}
+  local python=${PRICESCOUT_WINDOWS_PYTHON:-}
+  if [[ -z "$python" ]]; then
+    python=$(type -aP python.exe | grep -m1 '/Python310/python.exe$' || command -v python.exe)
+  fi
+  run_unit pricescout-lan --setenv=WSL_INTEROP="${WSL_INTEROP:?This bridge runs in WSL}" "$python" -u "$(wslpath -w "$work/lan.py")" "$lan"
+  "$python" -c 'import sys,time,urllib.request,ipaddress
+address=ipaddress.ip_interface(sys.argv[1])
+url=f"http://{address.ip}:8767/"
+for attempt in range(8):
+    try:
+        with urllib.request.urlopen(url,timeout=4) as response:
+            if response.status==200:
+                print("Wi-Fi", url)
+                break
+    except OSError:
+        if attempt==7:
+            raise
+        time.sleep(0.5)' "$lan"
+  printf '%s\n' "${lan%/*}" > data/phone-ip
+}
+stop_unit() {
+  if systemctl --user is-active --quiet "$1"; then systemctl --user stop "$1"; fi
+}
+case "${1:-status}" in
+  start) start_app; if [[ -n "${2:-}" ]]; then start_bridge "$2"; fi ;;
+  reload) stop_unit pricescout-api; start_app ;;
+  stop) stop_unit pricescout-lan; : > data/phone-ip; stop_unit pricescout-api ;;
+  status)
+    for service in pricescout-api pricescout-lan; do
+      printf '%s ' "$service"
+      systemctl --user is-active "$service" || true
+    done
+    curl -fsS -o /dev/null -w 'Desktop http://127.0.0.1:8765/ HTTP %{http_code}\n' http://127.0.0.1:8765/
+    ;;
+  *) echo "Usage: ./pricescout start [WINDOWS_IP/24] | status | reload | stop" >&2; exit 2 ;;
+esac

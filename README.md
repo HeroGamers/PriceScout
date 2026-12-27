@@ -1,0 +1,117 @@
+# PriceScout DK
+
+A free Danish grocery comparison app for phones, desktop browsers and agents. This beta runs on your own computer and trusted home network. No accounts, paid placement or public hosting.
+
+- Search **Pepsi Max**, choose **Original** and **1,5 l**, then open a bottle. **Andre priser** distinguishes barcode matches from name and size suggestions. Choose **Samme stregkode** to see verified code matches only. A flyer may cover several variants. **Vis alle** expands the list.
+- Choose **Samlet** in search to group the same pack across stores. Open the cheapest result to compare prices for that barcode. **Alle** brings back individual listings. The browser remembers the choice.
+- Search **sukkerfri cola** or **energidrikke** and sort by **Kg / liter** to compare brands. Be more specific for a pack calculation. Try **24 dåser Coke Zero**, **6 Faxe Kondi 0 kalorier**, **8 Monster Original** or **9 Red Bull**. **Del pakkepriser** shares the individual drink count, size and optional packaging choice.
+- Try **øl**, **IPA**, **øl 6 x 33 cl**, **gin** or **whiskey** with **Kg / liter**. In the beer results, **Alkoholfri** includes products marked 0.5%. **Kun 0,0 %** requires an explicit zero percentage on that seller's listing.
+- On a product, open **Hvad koster flere?** to see how purchase limits and quantity discounts affect the total. In the [eight-bottle example](http://127.0.0.1:8765/?vare=rema1000-213942&antal=8), try **Kun fysiske butikker**. If splitting the count saves money, **Læg begge i kurven** adds the two quantities in one step. Known pant appears separately. Dated future prices can go up as well as down.
+- Try **9 White Monster** to compare single cans with an eight-pack plus one. **8 flasker Pepsi Max** lets you choose a bottle volume. For **Pepsi Max** at 330 ml choose **Emballage → Dåser** or **Flasker** to see how pant changes the amount at checkout. The calculator compares 1 to 48 drinks of one flavour and volume per seller. You can add the exact combination to the basket. Check the separate flyer section for offers covering multiple flavours.
+- Try **hakket oksekød** with **Kg / liter** and a maximum fat percentage. **Aspargessnitter** also finds descriptions such as “snittet asparges”. Check whether the quoted weight includes liquid. **Jasminris** finds Jasmine Rice, while **risnudler**, **kokosmælk** and **sojasauce** have separate ingredient comparisons.
+- **DK** controls stores, online or physical shopping, membership and optional local delivery prices. While searching, **Vis kun butikker med fund** shows which shops have matching results, including any you have unchecked. The number beside each seller counts individual listings before grouping. Use a shortcut for Coop, Salling or Dagrofa, search a shop by name or press **Kun** to select just one. Choose a city to include local Wolt, SPARtid, Min Købmand Klik & Hent and pickup listings. Drinks are also available for advance order near Glostrup, Brøndby and Grindsted. No geolocation is needed.
+- Under **Prishistorik**, tap **Prisfald måned for måned** on a long series. Choose a month to inspect recorded drops and their lows in each year. Sparse histories have no calendar. The app keeps estimates separate from dated offers.
+- Save a product with the heart. Go to **Gemte → Sæt prisønske** to set a price per pack before pant and delivery. A badge shows when a selected shop meets your target for that listing or a matching barcode. The check runs on the device while you use the app.
+- **Kurv** compares your chosen listings against one shop, two shops and a split where possible. Checked-off purchases stay put. Totals show known deposits separately and include any delivery or travel costs you set. Historical lows need not have occurred together.
+
+## From a shopping list to a basket
+
+Try **Kurv → Beregn fra liste**. Enter up to 30 lines or try the sample list. For example, paste the following.
+
+```text
+800 g hakket oksekød maks 12 %
+2 l minimælk
+10 æg
+```
+
+A leading quantity like `2 l` requests at least that much in whole packs. A trailing size like `minimælk 1 l` narrows the product search to that pack. Use `2 x` for two packs, `8 dåser` for eight cans or `8 flasker` for eight bottles. Check the names and purchase conditions, change a selection with **Skift vare**, then add a plan. The browser does the calculations locally. Missing lines are marked before you buy.
+
+### Compare the cost of a trip
+
+Use **Kurv → Fragt og transport** to enter a fixed estimate for a seller. You could include packing, delivery or the cost of driving there. Your basket and **Beregn fra liste** count this once per shop. The comparison ranks baskets before pant and also shows the payment with known pant. Unconfigured stores add zero. Check minimum orders, availability and checkout fees with the shop.
+
+For example, the 27 December snapshot priced eight 1.5 l Pepsi Max bottles at 64 kr. at BilkaToGo and 89.06 kr. at REMA 1000 after its six-bottle limit. Entering a **hypothetical** 29.95 kr. pickup cost for BilkaToGo makes REMA cheaper by 4.89 kr. Each basket has 24 kr. in refundable deposits. Shared links keep the products and counts. They use the recipient's own estimates.
+
+**Kurv → Sammenlign kurven** shows the lowest prices for 30, 60, 120 or 365 days. **Se priser og datoer** shows which stores and dates contributed. Compare the sum of individual lows with the cheapest date when every item had a recorded price. Past limits, discounts for buying several items, fees and pant are excluded from historical amounts.
+
+## Take it shopping
+
+Load [the app](http://127.0.0.1:8765/) on the host. On the same Wi-Fi use the private address printed by the launcher, or scan the QR code in **DK → Åbn PriceScout på telefonen** on desktop. Keep the computer awake.
+
+Open an item and press **Del**. The browser shares or copies a direct link such as [Pepsi Max at REMA 1000](http://127.0.0.1:8765/?vare=rema1000-213942). The desktop QR button opens that item on a phone. With the Windows bridge running, **Del** and QR codes use the home-network address even on localhost. The link contains the listing ID. If you enter a quantity in **Hvad koster flere?**, sharing with the comparison expanded includes the count. Close the comparison for a plain product link. The recipient keeps their own filters and basket. Recently removed offers retain a label and a route back to search for 180 days.
+
+After following an offer to another shop or a flyer, use **Tilbage** or the browser’s Back button to return to the last comparison. **Luk** closes the product view and returns to your results.
+
+For multipacks, **Løse eller pakker?** compares individual drinks. Try [nine White Monsters](http://127.0.0.1:8765/?vare=nemlig-5071552&stk=9) or [24 Pepsi Max cans](http://127.0.0.1:8765/?vare=spar-5741000139769&stk=24&emballage=can). **Del pakkepriser** in search shares the selected quantity and packaging. From the product page, use **Del** or its QR code while the calculation is open.
+
+Use **Kurv → Del** for a shopping list. The link or QR contains only the product IDs and counts still to buy. On the other phone, review the current prices and any unavailable lines before adding them. Scanning twice keeps the larger of the two counts. Checked purchases stay checked. The link is a snapshot, so later edits stay on the device that made them. Anyone with the link can read the items.
+
+Once the catalogue has loaded, search, history, the basket and indexed barcode matching work in the open tab without the server. Keep that tab open outside Wi-Fi. On plain HTTP, **Scan** accepts a photo or barcode number. Live video needs a secure browser context. Pictures are decoded on the device. Missing codes can be checked explicitly when connected.
+
+**Tjek hyldepris** on a product lets you compare the shelf label against prices for the same barcode and pack count. You can also save a price when a valid global barcode is missing from the catalogue. Review or delete these private observations under **Gemte → Mine hyldepriser**.
+
+For a separate copy use **DK → Hent offlinekopi med min liste**. It embeds prices, filters, favourites, price targets, shelf prices and your basket. **Hent kun kataloget** omits personal state. Open the downloaded HTML in a browser before leaving. Support for local HTML files varies on phones. Changes in a downloaded copy stay separate. Browser storage is specific to the address used. Store images on the normal site may load directly from external hosts.
+
+## Start the beta
+
+Tested with Python 3.13, uv, Node 24 and npm. From the project root, build the interface and create the initial snapshot. The first collection uses public sources and can take over an hour with all shops enabled. The optional SPARtid and Min Købmand reader uses the frontend's Playwright dependency and system Chromium. Set `CHROMIUM` to the browser executable if needed. Skip the collection command if you already have `data/dk.gz`.
+
+```sh
+(cd frontend && npm ci && npm run build)
+(cd backend && uv sync --locked --extra agents)
+(cd backend && uv run --locked --extra agents python catalog.py)
+```
+
+On WSL with systemd user services and localhost forwarding, use the Windows host's private IPv4 address and /24 subnet. Windows Python must be on the WSL path. The following address is an example.
+
+```sh
+./pricescout start 192.168.0.100/24
+./pricescout status
+```
+
+Omit the address for localhost only. Use `./pricescout reload` to restart the API after backend changes and `./pricescout stop` to stop both processes. The launcher creates transient user services. It leaves boot and firewall settings alone. The Windows bridge binds port 8767 on that interface, accepts clients on the chosen private subnet and forwards GET and three bounded JSON POST routes. This is an unauthenticated beta for a trusted network.
+
+For a manual start, run one FastAPI worker. On native Linux you can substitute your private LAN address if you want to serve the phone directly on port 8765. A direct bind does not add the Windows bridge's subnet filter.
+
+```sh
+cd backend
+uv run --locked --extra agents uvicorn main:app --host 127.0.0.1 --port 8765
+```
+
+Find the [interactive API](http://127.0.0.1:8765/docs), [OpenAPI document](http://127.0.0.1:8765/openapi.json) and [REST and MCP guide](docs/local-api.md) on the host. The optional `agents` extra enables the local MCP adapter and its integration check. The HTTP service also runs without that extra.
+
+## Data and maintenance
+
+The [local implementation notes](docs/local-beta.md) describe the snapshot, source coverage, change history, matching and refresh policy. The [design documents](docs/README.md) also cover a future multi-user service. Source caches, SQLite data and generated files stay out of version control. Check upstream permissions before publishing data.
+
+One refresh runs after 10 am Copenhagen time while the API is running. See `data/collection.json` for the latest collection attempt, including active sources when it is running, and `data/catalogue.json` for published counts. Run the following in `backend/` to inspect or rebuild the cached data without another network collection.
+
+```sh
+uv run --locked --extra agents python catalog.py --cached --preview
+uv run --locked --extra agents python catalog.py --cached
+```
+
+The preview writes `data/preview.gz`. A successful normal build replaces `data/dk.gz` and its compact companion. While visible, the app checks the local catalogue version about every ten minutes. Press **Opdatér priser** to get new prices in place. If you have left Wi-Fi and the request fails, previously loaded prices remain available. Calendar changes hide known expired offers even without a new import.
+
+## Verification
+
+```sh
+cd backend
+uv run --locked --extra agents ruff format --check .
+uv run --locked --extra agents ruff check .
+uv run --locked --extra agents ty check
+uv run --locked --extra agents pytest -q
+cd ../frontend
+npm run check
+npm test
+npm run build
+```
+
+With the local service running and Chromium installed, run the shopping scenarios from the repository root. They use specific products from the December 2026 snapshot. Refresh their expectations when the underlying offers change.
+
+```sh
+(cd frontend && CHROMIUM="$(command -v chromium)" npm run test:browser)
+(cd backend && uv run --locked --extra agents python verify_agent.py)
+```
+
+Pass `TEST_URL=file:///path/to/PriceScout.html` to `node check.mjs` to exercise a generic downloaded copy with networking disabled. The personalised offline test downloads and checks its own file.

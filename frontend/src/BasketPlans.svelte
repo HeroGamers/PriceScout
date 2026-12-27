@@ -1,0 +1,213 @@
+<script>
+  import { money, lineTitle, amount } from "./search.js";
+  import { baskets, cartFor, distinctPlans } from "./basket.js";
+  import BasketHistory from "./BasketHistory.svelte";
+  import { basketChanges } from "./timing.js";
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  let {
+    lines,
+    cart,
+    done,
+    missing,
+    stores,
+    byCode,
+    settings,
+    day,
+    total,
+    subtotal,
+    fees,
+    retailers,
+    onapply,
+  } = $props();
+  const changes = $derived(basketChanges(lines, cart, done, day));
+  const shortDate = (stamp) =>
+    new Date(stamp + "T12:00:00").toLocaleDateString("da-DK", {
+      day: "numeric",
+      month: "short",
+    });
+  const plans = $derived(
+    lines.length && !missing.length
+      ? distinctPlans(
+          baskets(lines, cart, stores, byCode, settings, done, fees),
+        )
+      : [],
+  );
+  const save = $derived(plans.length ? total - plans[0].total : 0);
+  const differs = (plan) => plan.rows.some((r) => cart[r.row.id] !== r.n);
+</script>
+
+{#if changes.length}
+  <details class="packs dated-costs">
+    <summary>
+      Prisændringer{#if changes.length === 1}
+        · {shortDate(changes[0].day)}{/if}
+      <span>
+        {#if changes.length === 1}{changes[0].delta > 0 ? "+" : ""}{money(
+            changes[0].delta,
+          )} kr.
+        {:else}{changes.length} datoer{/if}
+      </span>
+    </summary>
+    {#each changes as group}
+      {#if changes.length > 1}<div class="date-heading">
+          <strong>Fra {shortDate(group.day)}</strong>
+          <strong>{group.delta > 0 ? "+" : ""}{money(group.delta)} kr.</strong>
+        </div>{/if}
+      {#each group.changes as { current, next }}
+        <div class="line">
+          <span>
+            {current.packs} × {lineTitle(current.row)}
+            <small>
+              {retailers[current.row.store]} · {amount(current.row)}
+            </small>
+          </span>
+          <strong>
+            <small>Nu {money(current.total)} kr.</small>
+            {money(next.total)} kr.
+          </strong>
+        </div>
+      {/each}
+    {/each}
+    <p>
+      Kun varer, du mangler at købe, med en oplyst ny pris. Forskellen gælder i
+      forhold til i dag, før pant og fragt. Andre priser kan også ændre sig.
+    </p>
+  </details>
+{/if}
+
+<details class="packs compare-cart">
+  <summary>
+    Sammenlign kurven{#if save > 0}<span>Spar {money(save)} kr.</span>{/if}
+  </summary>
+  <div class="plans">
+    {#each plans as plan}
+      <div class="plan">
+        <div class="line">
+          <span>
+            {plan.kind === "single"
+              ? retailers[plan.store]
+              : plan.kind === "pair"
+                ? "To butikker"
+                : Object.keys(fees).length
+                  ? "Fordelt indkøb"
+                  : "Billigst pr. vare"}
+            {#if !plan.store}<small>
+                {plan.sellers.map((k) => retailers[k]).join(" + ")}
+              </small>{/if}
+          </span>
+          <strong>{money(plan.total)} kr.</strong>
+        </div>
+        {#if plan.fee}
+          <small>
+            {money(plan.subtotal)} kr. i varer + {money(plan.fee)} kr. i tillæg
+          </small>
+        {/if}
+        {#if plan.deposit}
+          <small>Med kendt pant {money(plan.total + plan.deposit)} kr.</small>
+        {/if}
+        {#if !plan.store}
+          {#each plan.rows as r}
+            <small>
+              {retailers[r.row.store]} · {r.n} × {lineTitle(r.row)}
+              {amount(r.row)} · {money(r.price)} kr.
+            </small>
+          {/each}
+        {/if}
+        {#if differs(plan)}
+          <button
+            class="pill"
+            onclick={() => onapply(cartFor(plan))}
+            aria-label={"Brug kurv fra " +
+              plan.sellers.map((k) => retailers[k]).join(" og ")}
+          >
+            {plan.total < total
+              ? "Spar " + money(total - plan.total) + " kr."
+              : "Brug denne kurv"}
+            <ArrowRight size={15} />
+          </button>
+        {/if}
+      </div>
+    {:else}
+      <p>Ingen sikker sammenligning for hele kurven.</p>
+    {/each}
+  </div>
+  <p>
+    Kun valgte butikker med hele kurven. Samme vare eller stregkode. Købte varer
+    bliver i den valgte butik. {Object.keys(fees).length
+      ? "Besparelsen er med dine tillæg, før pant. Tjek minimumskøb."
+      : "Vi sammenligner før pant og fragt."}
+  </p>
+  {#if plans[0]?.limited}<p class="notice">
+      Kun nogle af de mulige fordelinger er sammenlignet.
+    </p>{/if}
+  {#if lines.length && !missing.length}
+    <BasketHistory
+      {lines}
+      {cart}
+      {stores}
+      {byCode}
+      {settings}
+      {day}
+      {subtotal}
+      {retailers}
+    />
+  {/if}
+</details>
+
+<style>
+  .date-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .dated-costs .line > strong {
+    text-align: right;
+  }
+  .date-heading {
+    margin-top: 16px;
+    font-size: 14px;
+  }
+  .compare-cart summary {
+    line-height: 1.55;
+  }
+  summary span {
+    display: inline-block;
+    color: var(--green);
+    font-size: 13px;
+    margin-left: 12px;
+  }
+  .plans {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .plan {
+    background: white;
+    border: 1px solid #dfeae3;
+    padding: 12px 14px;
+    border-radius: 14px;
+  }
+  .plan .line {
+    padding: 0;
+    border-bottom: 0;
+    font-size: 14px;
+  }
+  .line strong {
+    white-space: nowrap;
+  }
+  .plan small {
+    font-size: 12px;
+    margin: 6px 0;
+  }
+  .plan button {
+    color: var(--green);
+    margin-top: 12px;
+  }
+  .compare-cart p {
+    margin: 12px 0;
+    font-size: 13px;
+  }
+</style>

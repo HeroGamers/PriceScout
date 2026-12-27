@@ -1,0 +1,130 @@
+{
+  "meny-silkeborg": {
+    "area": "silkeborg",
+    "city": "Silkeborg",
+    "name": "MENY Silkeborg",
+    "url_city": "silkeborg",
+    "slug": "meny-silkeborg",
+    "chain": "meny"
+  },
+  "meny-roskilde-c": {
+    "area": "roskilde",
+    "city": "Roskilde",
+    "name": "MENY Roskilde C",
+    "url_city": "roskilde",
+    "slug": "meny-roskilde-c",
+    "chain": "meny"
+  },
+  "meny-randers": {
+    "area": "randers",
+    "city": "Randers",
+    "name": "MENY Randers",
+    "url_city": "randers",
+    "slug": "meny-randers",
+    "chain": "meny"
+  },
+  "meny-domhusgade": {
+    "area": "kolding",
+    "city": "Kolding",
+    "name": "MENY Domhusgade",
+    "url_city": "kolding",
+    "slug": "meny-domhusgade",
+    "chain": "meny"
+  },
+  "spar-skolegade": {
+    "area": "esbjerg",
+    "city": "Esbjerg",
+    "name": "SPAR Skolegade",
+    "url_city": "esbjerg",
+    "slug": "spar-skolegade",
+    "chain": "spar"
+  },
+  "letkob-horsens": {
+    "area": "horsens",
+    "city": "Horsens",
+    "name": "Let-Køb Den Lille Butik",
+    "url_city": "horsens",
+    "slug": "let-kb-den-lille-butik",
+    "chain": "letkob"
+  },
+  "meny-horsens": {
+    "area": "horsens",
+    "city": "Horsens",
+    "name": "MENY Horsens",
+    "url_city": "horsens",
+    "slug": "meny-horsens",
+    "chain": "meny"
+  },
+  "meny-fabrikvej": {
+    "area": "viborg",
+    "city": "Viborg",
+    "name": "MENY Fabrikvej",
+    "url_city": "viborg",
+    "slug": "meny-fabrikvej",
+    "chain": "meny"
+  },
+  "meny-naestved": {
+    "area": "naestved",
+    "city": "Næstved",
+    "name": "MENY Næstved",
+    "url_city": "naestved",
+    "slug": "meny-nstved",
+    "chain": "meny"
+  },
+  "meny-fredericia": {
+    "area": "fredericia",
+    "city": "Fredericia-Middelfart",
+    "name": "MENY Fredericia",
+    "url_city": "fredericia-middelfart",
+    "slug": "meny-fredericia",
+    "chain": "meny"
+  },
+  "meny-holbaek": {
+    "area": "holbaek",
+    "city": "Holbæk",
+    "name": "MENY Holbæk",
+    "url_city": "holbaek",
+    "slug": "meny-holbk",
+    "chain": "meny"
+  },
+  "min-kobmand-slagelse": {
+    "area": "slagelse",
+    "city": "Slagelse",
+    "name": "Min Købmand Slagelse",
+    "url_city": "slagelse",
+    "slug": "min-kobmand-slagelse",
+    "chain": "minkobmand"
+  },
+  "lyngby": {
+    "area": "lyngby",
+    "city": "Lyngby-Gentofte",
+    "name": "Søborg · Telefonvej",
+    "url_city": "lyngby-gentofte",
+    "slug": "wolt-market-sborg-telefonvej",
+    "chain": "wolt-market"
+  },
+  "hasle-city-supermarked": {
+    "area": "aarhus",
+    "city": "Aarhus",
+    "name": "Hasle City Supermarked",
+    "url_city": "aarhus",
+    "slug": "hasle-city-supermarked",
+    "chain": "hasle"
+  },
+  "min-kobmand-silkeborg": {
+    "area": "silkeborg",
+    "city": "Silkeborg",
+    "name": "Min Købmand Silkeborg",
+    "url_city": "silkeborg",
+    "slug": "min-kbmand-silkeborg",
+    "chain": "minkobmand"
+  },
+  "meny-herning": {
+    "area": "herning",
+    "city": "Herning",
+    "name": "MENY Herning",
+    "url_city": "herning",
+    "slug": "meny-herning",
+    "chain": "meny"
+  }
+}

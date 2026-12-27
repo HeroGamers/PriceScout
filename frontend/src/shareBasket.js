@@ -1,0 +1,77 @@
+import {
+  listingKeys,
+  listingReservations,
+  repeatsListing,
+  unavailable,
+} from "./basket.js";
+import { cost } from "./search.js";
+
+// Keep the fragment short enough for a QR code. A link contains product IDs
+// and open quantities only. The browser does not send fragments in HTTP.
+const prefix = "#kurv=1~";
+const maxLength = 1750;
+const maxLines = 50;
+const format = /^([a-zA-Z0-9][a-zA-Z0-9._:-]{0,87}),([1-9]\d{0,2})$/;
+
+export function readBasket(hash) {
+  if (!hash.startsWith(prefix) || hash.length > maxLength) return null;
+  const lines = hash.slice(prefix.length).split("~");
+  if (lines.length > maxLines) return null;
+  const ids = new Set();
+  const parsed = [];
+  for (const raw of lines) {
+    const match = format.exec(raw);
+    if (!match || match[0] !== raw) return null;
+    const [, id, count] = match;
+    if (ids.has(id) || Object.hasOwn(Object.prototype, id)) return null;
+    ids.add(id);
+    parsed.push({ id, count: Number(count) });
+  }
+  return parsed;
+}
+
+export function basketPath(cart, done) {
+  const open = Object.entries(cart)
+    .filter(([id]) => !done.includes(id))
+    .map(([id, n]) => id + "," + n);
+  const hash = prefix + open.join("~");
+  return readBasket(hash) ? "/" + hash : "";
+}
+
+// A second scan must never double the order, re-open checked purchases,
+// apply a second discount to the same barcode or discard another item.
+export function previewBasket(incoming, index, cart, done, settings) {
+  const next = { ...cart };
+  const owners = listingReservations(cart, index);
+  const reserve = (row) => {
+    for (const key of listingKeys(row)) owners.set(key, row.id);
+  };
+  const lines = [];
+  let additions = 0;
+  let total = 0,
+    deposit = 0;
+  for (const { id, count } of incoming) {
+    const row = Object.hasOwn(index, id) ? index[id] : undefined;
+    const present = cart[id] || 0;
+    let reason = unavailable(row, count, settings.area);
+    if (done.includes(id)) reason = "Allerede købt";
+    else if (present >= count) reason = "Allerede i kurven";
+    else if (row?.member && !settings.member) reason = "Kræver medlemspris";
+    else if (row && repeatsListing(row, owners))
+      reason = "Samme vare fra butikken er allerede med";
+    const add = reason ? 0 : count - present;
+    // A previous quantity may qualify for a different bundle or limit.
+    // Show the actual change to this basket, including any new discount.
+    const price = add ? cost(row, count) - cost(row, present) : 0;
+    const pant = add ? (row.deposit || 0) * add : 0;
+    if (add) {
+      next[id] = count;
+      additions += add;
+      total += price;
+      deposit += pant;
+      reserve(row);
+    }
+    lines.push({ row, id, count, add, reason, price, pant });
+  }
+  return { next, additions, lines, total, deposit };
+}

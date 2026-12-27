@@ -1,0 +1,205 @@
+"""Regression cases for common short Danish ingredient queries."""
+
+import pytest
+
+from market import Market
+from planner import Basket, quote_basket
+from pricing import same_code
+from products import enrich
+from query import DRINKS, STAPLES, parse
+
+DAY = "2026-12-27"
+
+
+def index(names):
+    rows = [
+        {
+            "id": str(i),
+            "name": n,
+            "store": "test",
+            "price": price,
+            "unit": unit,
+            "qty": qty,
+            "codes": [],
+            "h": [["20261227", price]],
+        }
+        for i, (n, price, qty, unit) in enumerate(names)
+    ]
+    enrich(rows)
+    return Market(
+        {"items": rows, "stores": {"test": "Test"}, "dates": {"test": DAY}, "day": DAY},
+        DAY,
+    )
+
+
+@pytest.mark.parametrize(
+    ("q", "proper", "other", "dim"),
+    [
+        ("ris", "Langkornet ris", "Fast lav pris · Koldskål", "g"),
+        ("ris", "Basmatiris", "Ris a la mande", "g"),
+        ("jasmin ris", "Jasminris", "Kylling med jasminris", "g"),
+        ("jasminris", "Thai Jasmine Rice 1 kg", "Jasmine rice flour", "g"),
+        ("ris", "Golden Lily Premium Sushi Rice", "Brown rice noodles", "g"),
+        ("ris", "Red cargo rice", "Rice vermicelli", "g"),
+        ("ris", "Økologisk Brown Rice", "Økologisk Brown Rice Miso 250g", "g"),
+        ("ris", "Parboiled ris", "Glutenfri ris spaghetti 400 g", "g"),
+        ("ris", "Tosya ris", "Ris Macaroni 500 g", "g"),
+        ("sushi ris", "Sushiris 1 kg", "Sushi box med ris", "g"),
+        ("risnudler", "Rice noodles", "Glutinous rice flour", "g"),
+        ("rice noodles", "Risnudler", "Instant nudler med karry", "g"),
+        ("nudler", "Udon nudler", "Wokret med nudler", "g"),
+        ("nudler", "Suppenudler", "Tomatsuppe med suppenudler", "g"),
+        ("coconut milk", "Kokosmælk 17%", "Karrysuppe m. kokosmælk", "ml"),
+        ("kokosmælk", "Coconut Milk", "Sojadrik med kokosmælk", "ml"),
+        ("sojasovs", "Light soy sauce", "Tonkatsu sauce · sojasauce", "ml"),
+        ("soyasauce", "Kikkoman Sojasauce", "Wokret med sojasauce", "ml"),
+        ("kylling", "Hel kylling", "Hundepaté m. kylling", "g"),
+        ("kyllingefilet", "Kyllingebrystfilet", "Kattemad med kylling", "g"),
+        ("mælk", "Minimælk 0,4%", "Håndsæbe m. mælk og oliven", "ml"),
+        ("minimælk", "Mini mælk", "Kakaomælk", "ml"),
+        ("æg", "Frilandsæg M/L", "Trusseindlæg", ""),
+        ("æg", "Dava Skrabeæg", "Spaghetti m. 20% æg", "g"),
+        ("æg", "Økologiske æg", "Kinder Æg", "g"),
+        ("sukker", "Dansukker sukker", "Cornflakes uden tilsat sukker", "g"),
+        ("pasta", "Fusilli", "Færdigret pasta bolognese", "g"),
+        ("kaffe", "Kaffe formalet", "Kaffecreme i portioner", "g"),
+        (
+            "agurker",
+            "Agurk · 1 stk.",
+            "FaceFacts Cucumber Mask · Ansigtsmaske med agurk",
+            "",
+        ),
+        ("bananer", "Änglamark økologiske bananer", "Yoggi Letyog. Pære/Banan", "g"),
+        ("økologisk banan", "Bananer øko.", "Bananer i pose", "g"),
+        ("tomater", "Blommetomater", "Makrel i tomat", "g"),
+        ("tomater på dåse", "Hakkede tomater", "Tomater", "g"),
+        ("tomater", "Tomater på stilk", "Tomat passata", "g"),
+        ("kartofler", "Bagekartofler", "Kartofler i glas", "g"),
+        ("løg", "Skalotteløg", "Karamelliseret løg og hvidløg", "g"),
+        ("havregryn", "Havregryn finvalsede", "Morgenknas med havregryn", "g"),
+        ("øl", "Grøn Tuborg Pilsner", "Røde pølser", "ml"),
+        ("øl", "Carlsberg Pilsner", "Tuborg Appelsinsodavand", "ml"),
+        ("øl", "Royal Classic", "Ginger Beer", "ml"),
+        ("ipa", "Anarkist India Pale Ale", "Pilsner i multipak", "ml"),
+        ("pilsner", "Pilsner 4,6%", "Pilsner 0.0%", "ml"),
+        ("alkoholfri øl", "IPA alkoholfri", "Alkoholfri Rosé", "ml"),
+        ("øl 0,0 %", "Tuborg 0,0%", "Tuborg alkoholfri", "ml"),
+        ("0,0 øl", "Heineken 0.0%", "Specialøl 0,5% alkoholfri", "ml"),
+        ("whiskey", "Single Malt Whisky", "Bourbon Vanilla Is", "ml"),
+        ("whisky", "Rye whiskey", "Limfjordsporter Whisky", "ml"),
+        ("rom", "Bacardi Spiced Rum", "Madkasse med 3 rum", "ml"),
+        ("rom", "Hvid rom", "Luksus Glögg m. rom", "ml"),
+        ("vodka", "Smirnoff Vodka", "Smirnoff Vodka Crush", "ml"),
+        ("gin", "Dry Gin", "Royal Club Gin & Grapefruit", "ml"),
+        ("gin", "London Gin", "Gin og tonic", "ml"),
+        ("gin", "Gin", "Alkoholfri Gin 0,0", "ml"),
+        ("snaps", "Aalborg Akvavit", "Drik med snaps og juice", "ml"),
+    ],
+)
+def test_category_word_does_not_make_an_ingredient(q, proper, other, dim):
+    db = index([(proper, 1600, 1000, dim), (other, 100, 1000, dim)])
+    assert [r["name"] for r in db.search(q)] == [proper]
+
+
+def test_price_per_egg_and_whole_cartons():
+    db = index(
+        [
+            ("Økologiske æg 6 stk. Maks. 2 stk. pr. kunde", 1800, 0, ""),
+            ("Frilandsæg 10 stk", 2000, 0, ""),
+            ("Dava Skrabeæg 8-10 stk", 1500, 0, ""),
+            ("Skrabeæg M/L · Maks. 6 stk pr. kunde", 1150, 0, ""),
+        ]
+    )
+    ordered = db.search("æg", sort="unit")
+    assert [x.get("packCount") for x in ordered] == [10, 6, None, None]
+    assert db.render(ordered[0])["unit_basis"] == "stk"
+    assert db.render(ordered[0])["unit_price"] == 200
+    assert db.render(ordered[-1])["unit_price"] is None
+    assert db.search("æg 10 stk") == ordered[:1]
+    assert db.search("økologiske æg") == ordered[1:2]
+    code = ["5741000123676"]
+    assert not same_code({**ordered[0], "codes": code}, {**ordered[1], "codes": code})
+    request = Basket.model_validate(
+        {"lines": [{"id": "eggs", "query": "æg", "unit": "piece", "amount": 12}]}
+    )
+    quote = quote_basket(db, request)["best"]
+    assert quote["total"] == 3600 and quote["assignments"][0]["packs"] == 2
+
+
+def test_vocabulary_matches_api():
+    for phrase, (kind, word) in STAPLES.items():
+        spec = parse(phrase)
+        assert spec and spec.kinds == (kind,) and spec.q == word
+    for phrase, (kind, form, *strict) in DRINKS.items():
+        spec = parse(phrase)
+        assert spec and spec.kinds == (kind,) and spec.form == form
+        assert spec.zero_only == bool(strict)
+
+
+def test_beer_price_order_and_explicit_strength_across_labels():
+    db = index(
+        [
+            ("IPA 4,6% 6-pak", 4200, 1980, "ml"),
+            ("IPA 5.2% 33 cl", 950, 330, "ml"),
+            ("IPA 0.0% 6-pak", 4500, 1980, "ml"),
+            ("IPA alkoholfri 0,5%", 700, 330, "ml"),
+            ("Øl 20% rabat", 3000, 330, "ml"),
+        ]
+    )
+    assert [r["abv"] for r in db.search("IPA", sort="unit")] == [4.6, 5.2]
+    assert db.search("IPA 6 × 33 cl")[0]["pieces"] == 6
+    assert [r["abv"] for r in db.search("alkoholfri IPA")] == [0.5, 0]
+    assert [r["abv"] for r in db.search("0,0 % øl")] == [0]
+    assert "abv" not in db.rows["4"]
+    a = dict(db.rows["2"], codes=["5741000123676"])
+    b = dict(db.rows["0"], codes=a["codes"], store="b", name="IPA")
+    b.pop("abv")
+    enrich([a, b])
+    assert b["kind"] == "beer-free" and b["freeSource"] == "gtin"
+    assert "abv" not in b
+    zero = parse("øl 0,0 %")
+    assert zero and not zero.accepts(b, "ipa")
+
+
+def test_disputed_strength_or_can_counts_never_supply_cross_store_evidence():
+    db = index(
+        [
+            ("Tuborg Classic", 875, 330, "ml"),
+            ("Tub. Classic 6-pak Hi-Cone · 33 cl", 950, 330, "ml"),
+            ("IPA 0.0%", 1200, 330, "ml"),
+            ("IPA 4.6%", 770, 330, "ml"),
+        ]
+    )
+    clear, suspect, free, ipa = db.current
+    assert suspect["sizeConflict"] and not suspect["qty"] and not suspect.get("pieces")
+    for r in [clear, suspect]:
+        r["codes"] = ["5740700999833"]
+    for r in [free, ipa]:
+        r["codes"] = ["5741000123676"]
+    enrich([clear, suspect, free, ipa])
+    assert not clear.get("pieces") and not same_code(clear, suspect)
+    assert free["strengthConflict"] and ipa["strengthConflict"]
+    assert not same_code(free, ipa) and not free.get("kind") and not ipa.get("kind")
+
+
+def test_loose_produce_needs_a_declared_piece_count():
+    db = index(
+        [
+            ("Bananer · 1 stk.", 250, 0, ""),
+            ("Bananer 4 pak øko", 900, 0, ""),
+            ("Bananer · 1 kg", 750, 1000, "g"),
+            ("Bananer · 1 BDT.", 350, 0, ""),
+            ("Bananer · Maks. 4 stk. pr. kunde", 100, 0, ""),
+        ]
+    )
+    assert [db.rows[str(i)].get("packCount") for i in range(5)] == [
+        1,
+        4,
+        None,
+        None,
+        None,
+    ]
+    request = Basket.model_validate(
+        {"lines": [{"id": "bananas", "query": "bananer", "amount": 3, "unit": "piece"}]}
+    )
+    assert quote_basket(db, request)["best"]["total"] == 750

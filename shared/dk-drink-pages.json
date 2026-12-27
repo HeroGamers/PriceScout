@@ -1,0 +1,54 @@
+{
+  "skafte": [
+    "/sodavand/pepsi-cola/pepsi-max-24x30cl",
+    "/sodavand/pepsi-cola/pepsi-max-24x33cl",
+    "/sodavand/pepsi-cola/pepsi-max-24x50cl",
+    "/sodavand/pepsi-cola/pepsi-max-daase",
+    "/sodavand/pepsi-cola/pepsi-max-6x150cl",
+    "/sodavand/pepsi-cola/pepsi-max-lime-24x50cl"
+  ],
+  "justmore": [
+    "/energidrikke",
+    "/sodavand"
+  ],
+  "fadoelslageret": [
+    "/vare/smirnoff-ice/",
+    "/vare/red-bull/",
+    "/vare/red-bull-free/",
+    "/vare/monster-energy/",
+    "/vare/monster-ultra/",
+    "/vare/monster-zero/",
+    "/vare/pepsi-cola/",
+    "/vare/pepsi-max/",
+    "/vare/pepsi-max-lime/",
+    "/vare/faxe-kondi/",
+    "/vare/faxe-kondi-free/",
+    "/vare/coca-cola/",
+    "/vare/coca-cola-zero/"
+  ],
+  "koebogspar": [
+    "/products/monster-ultra-white-500ml"
+  ],
+  "bodyman": [
+    "/24-x-monster-energy-ultra-energidrik-500-ml/FP8765-45R.html",
+    "/24-x-monster-energy-juiced-energidrik-500-ml/FP8765-415R.html",
+    "/24-x-monster-energy-juiced-50cl/FP8765-41R.html",
+    "/24-x-monster-energy-lando-norris-zero-sugar-energidrik-50-cl/FP8765-51.html",
+    "/24-x-monster-energy-50-cl-zero-sugar/FP8765-49R.html",
+    "/24-x-monster-energidrik-50-cl/FP8765-13.html",
+    "/24-x-monster-energy-ultra-50-cl/FP8765-4R.html",
+    "/24-x-monster-energy-50-cl-original/FP8765-1.html",
+    "/24-x-monster-energy-energidrik-pipeline-punch-500-ml/FP877-45.html"
+  ],
+  "mxevent": [
+    "/coca-cola-classic-24x33cl-pant/",
+    "/coca-cola-zero-24x33cl-pant/",
+    "/pepsi-max-24x33cl-pant/",
+    "/pepsi-24x33cl-pant/",
+    "/fanta-exotic-24x33cl-pant/",
+    "/fanta-orange-24x33cl-pant/",
+    "/faxe-kondi-0-24x33cl-pant/",
+    "/sprite-zero-sugar-24x33cl-pant/",
+    "/faxe-kondi-24x33cl-pant/"
+  ]
+}

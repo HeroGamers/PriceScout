@@ -1,0 +1,173 @@
+# Using the local API and MCP tools
+
+Use [OpenAPI](http://127.0.0.1:8765/openapi.json) for the machine-readable routes and [Swagger UI](http://127.0.0.1:8765/docs) to try them. This is the running beta contract. See [the design proposal](public-api.md) for multi-user plans.
+
+## Find a product
+
+All prices, totals and deposits are **øre**, with 100 øre to a Danish krone. `unit_price` is øre per `unit_basis` of `kg`, `l` or `stk` (per egg). Only the original source field `rate` uses DKK per kg or litre. A null unit price means there is no reliable denominator. A missing deposit may mean it is unknown. Dates use the Copenhagen calendar and offer end dates are inclusive.
+
+```sh
+api=http://127.0.0.1:8765/api/v1
+curl -fsS "$api/stores"
+curl -fsSG "$api/search" --data-urlencode 'q=Pepsi Max' \
+  -d 'qty=1500&unit=ml&flavour=Original&stores=netto&stores=rema1000'
+curl -fsSG "$api/search" --data-urlencode 'q=Pepsi Max' -d 'group_by_pack=true'
+curl -fsSG "$api/search" --data-urlencode 'q=hakket oksekød' \
+  -d 'max_fat_percent=12&sort=unit&limit=5'
+curl -fsS "$api/barcodes/5741000123676"
+curl -fsS "$api/community/prices?code=5701205001582"
+curl -fsS "$api/items/rema1000-213942/offers?packs=8"
+curl -fsS "$api/items/rema1000-213942/history?days=90&same_code=true"
+curl -fsS "$api/items/nemlig-5071552/packs?pieces=8"
+curl -fsS "$api/items/nemlig-5071552/packs?pieces=9"
+curl -fsSG "$api/upcoming" --data-urlencode 'q=Pepsi Max'
+```
+
+| Route under `/api/v1` | Result |
+| --- | --- |
+| `GET /stores` | Seller IDs, coverage, dates, channels and available local branches |
+| `GET /search` | A paginated page of labelled listings. Use `next_offset` until null. Sort by `best`, `price` or `unit`. Use `include_history=true` to include change points. |
+| `GET /barcodes/{code}` | Indexed hits under `items` and name-based leads under `possible`. A malformed GTIN returns 422. |
+| `GET /items/{id}` | One current or future listing with `store_name`, source, date, pack, terms, product path and history. Unknown or expired IDs return 404. |
+| `GET /items/{id}/last-seen` | Resolve a shared link, including the identifying label for a recently retired price. Never returns a purchasable quote. |
+| `GET /items/{id}/offers` | `same_code`, `name_and_size` and `other_sizes` plus separate future offers. Check `pack_conflicts` for conflicting evidence, and read `groupOffer`, `variants` and `member` before making a recommendation. |
+| `GET /items/{id}/history` | Newest-first change points and summaries. `days=0` means all. `same_code=true` adds eligible listings. `older_assumed_size` is excluded from summaries. `price_drops_365` has its own one-year window. |
+| `GET /items/{id}/packs` | Supply `pieces=1` through `48` for a drink with a known variant and per-piece volume. Returns exact mixes and single-size alternatives per seller, with deposits separately. |
+| `GET /upcoming` | Dated future offers ordered by start day. The `future` field on a current REMA listing can also describe its next regular price. |
+| `GET /catalog` | Gzip JSON export with raw seller rows and upcoming offers. Use the ETag for conditional requests. The phone uses `?compact=true`. |
+| `GET /discoveries` | Recent accepted barcode observations. Skip rows already present in the export for the same seller and GTIN. |
+| `GET /info` | Local network origin for the host's share and QR buttons and `catalogueETag` for the compact export |
+| `GET /community/prices` | Independent Danish [Open Prices](https://prices.openfoodfacts.org/) observations, with [ODbL attribution](https://opendatacommons.org/licenses/odbl/1-0/). Use `?code=...` for a single GTIN. Both support conditional GET. Each entry has a date, an amount in øre and a shop name. Display separately from current offers. |
+
+The default filters include nationwide physical and online listings, excluding member-only prices. `channel=store` and `channel=online` narrow the channel. Repeat `stores` to select up to 128 sellers, use `member=true` to include membership prices and `only_offers=true` to require a marked sale. Read the `areas` map in `GET /stores` for the currently stocked cities and branch IDs. Set one key, such as `area=kobenhavn` or `area=herning`, to include that area's local online prices alongside nationwide listings. Delivery and collection depend on the shop and address. Direct item links can identify a listing outside the selected area.
+
+### Monthly price drops
+
+`GET /items/{id}/history` includes `monthly_price_drops` for eligible series even at a shorter chart zoom. The interval covers 24 completed months with a full 35-day follow-up. For each calendar month, `records` counts dated observations and `starts` lists completed drops by start day and lowest recorded price. `repeated_months` lists calendar month numbers (January is 1) with a qualifying drop in both periods. A null result means insufficient evidence. The MCP summary returns `counts` oldest first and uses null for months without observations. Do not promise a future price from this pattern.
+
+### Whole packs of a known item
+
+Pass `packs=1` through `999` to `GET /items/{id}/offers` or the `compare_prices` MCP tool. Read `quantity.now` for current single-seller prices, sorted by total before pant. A returned `deposit` covers the whole quantity. Null means the deposit is unknown. A documented price after a limit is applied to extra units. Without that price, the listing drops out of single-store quotes when the cap is exceeded. A name match or mixed flyer alone cannot support a quantity quote.
+
+`quantity.two_stores` contains a cheaper way to divide the quantity between two sellers, or an available combination when neither shop can supply the requested count alone. The field is null if a split cannot help. Both listings and the original selection must share one unrestricted barcode with compatible pack information. Each line shows its own quantity, cost and deposit. `savings_vs_single` is null if a one-store quote is unavailable. Use `basket_path` to open the two lines on the phone.
+
+Store charges are optional estimates. Supply one `fee=seller:øre` per seller or use the MCP argument `store_fees={"spar": 300}`. Each estimate, from 0 to 9,999,999 øre, applies once per seller. `subtotal` is merchandise alone and `total` includes the stated `fee_total`. `with_deposit` is null when any deposit is unknown. The service does not check minimum orders or fetch delivery rates.
+
+```sh
+curl -fsSG "$api/items/rema1000-213942/offers" -d 'packs=8&channel=store'
+curl -fsSG "$api/items/rema1000-213942/offers" -d 'packs=8&fee=bilkatogo:2995&fee=nemlig:2995'
+```
+
+`quantity.announced` uses published start dates. Signed changes compare against the same listing today and the cheapest eligible choice today, including a beneficial split. A negative number means a saving. `first_lower` is the earliest dated single-store option beating today's best eligible price. It is null without a current baseline or a confirmed saving. Historical patterns and today's offers cannot establish a future price.
+
+For example, on 27 December 2026 [REMA's 1.5 l Pepsi Max](https://shop.rema1000.dk/varer/213942) was 800 øre for the first six and 2,053 øre per bottle thereafter. Eight cost 8,906 øre and another 2,400 øre in pant. `quantity.product_path` opens [the same calculation](http://127.0.0.1:8765/?vare=rema1000-213942&antal=8) with current prices and the recipient's filters. Use `item.product_path` for just the item.
+
+### Grouped search
+
+Set `group_by_pack=true` or call `search_prices(group_by_pack=True)` from MCP to combine unambiguous listings before pagination. `listing_total` counts listings before grouping. `total` and `next_offset` describe the grouped result. A combined result shows the cheapest listing, with `pack_group` recording the seller IDs, listing IDs and highest price. Open the representative's offers for conditions and alternatives. Search filters determine which sellers can be grouped.
+
+The shared barcode, metric size and pack count must agree. Membership offers, variant groups, duplicate prices from one seller, uncertain sizes, stale and upcoming prices stay separate. A conflicting barcode match in `pack_conflicts` needs a label check before comparing units or substituting a purchase. For cordials, `preparedMl` refers to diluted volume. Only `qty` in ml can support a price per litre of concentrate.
+
+The offers response also includes `lower_price_leads`, a subset of `name_and_size` with a cheaper, equally recent or newer price in the same store and a suggested barcode. Each lead identifies the separate `barcode_listing_id`, `barcode_price`, `barcode_day` and `barcode_source`. Request a label check before using a lead. It cannot replace a barcode match in a quote. When `limitEvidence` is present the planner caps a shelf price using a closely matching ad. Inspect its `id` and `through` date for the original conditions.
+
+### Pack comparisons
+
+Broad searches such as [sugar-free cola](http://127.0.0.1:8765/api/v1/search?q=sukkerfri%20cola) and [energy drinks](http://127.0.0.1:8765/api/v1/search?q=energidrikke) span brands. Use a named listing as the starting point for [24 Coke Zero cans](http://127.0.0.1:8765/api/v1/items/rema1000-212650/packs?pieces=24&container=can) or [nine Red Bulls](http://127.0.0.1:8765/api/v1/items/bilkatogo-73856/packs?pieces=9). The pack calculator supports Pepsi Max, Monster, Coca-Cola, Red Bull, Faxe Kondi and Booster when the variant and volume are known. A search for `8 Red Bull 250 ml` finds listed eight-packs. Request `pieces=8` for alternative combinations.
+
+On a listing, `drinkName` contains a normalized label and `name` preserves the shop title. Where available, `packLabels` cites the manufacturer catalogue pages used to verify pack, container and variant. All listed barcodes must agree. The seller's price and stock still come from the retailer source. A `variantConflict` prevents automatic substitutions, grouping and checkout. It can flag contradictory caffeine information even if the barcode and size match.
+
+The anchor listing supplies the drink family, flavour and container size. For an exact quantity, read `plans`. Each plan has a store, total before pant, separate deposit information and parts. Multiply each part's `packs` by `pieces_per_pack` to check the count. The first result for nine White Monsters can be one eight-pack plus one single. Changing `pieces` leaves the volume of each can unchanged.
+
+When available, the top-level `product_path` opens this calculation in the browser. The [nine-can example](http://127.0.0.1:8765/?vare=nemlig-5071552&stk=9) uses `stk=9`. The [Pepsi Max can comparison](http://127.0.0.1:8765/?vare=spar-5741000139769&stk=24&emballage=can) also fixes the container. `stk` accepts 1–48 individual units. The separate `antal` parameter is for whole retail packs, and takes precedence if both are supplied. The MCP `compare_packs` tool returns `product_url` and optionally `share_url` for opening the comparison. The basket link on each plan selects actual listings and counts.
+
+Supply `container=can` or `container=bottle` to require evidence for that packaging. The MCP `compare_packs` tool accepts the same argument. The default `any` allows both types and records with unknown packaging. Danish text searches such as `24 dåser Pepsi Max 33 cl` also constrain packaging. A leading quantity in a search asks for one listing with that count. For other possible combinations use [24 cans](http://127.0.0.1:8765/api/v1/items/nemlig-5605602/packs?pieces=24&container=can) or [24 bottles](http://127.0.0.1:8765/api/v1/items/nemlig-5605602/packs?pieces=24&container=bottle). The two requests use the same flavour and volume.
+
+`with_deposit` is the amount before delivery including deposit, or null if any deposit is unknown. A tied merchandise price favours the lower known deposit. In a plan part, `deposit_source` of `pant-rate` means estimated from reviewed packaging and the [Danish rates](https://danskretursystem.dk/om-pant/pantmaerker-og-pantsatser/). `no-dk-pant` indicates an explicit zero. A non-null `expected_deposit` warns that a seller displays a different amount. Use the store's reported amount for that offer and verify at payment. `minimum_units` is already included in that listing's price, and `preorder` indicates an advance order. Personal delivery estimates are applied by the browser or a separate basket quote.
+
+Keep `flyers_check_variant` separate. These are ads for exactly the requested pack count with multiple possible variants. A `picturedVariant` means a reviewer saw the product in this exact ad. It cannot establish the barcode, available flavours in a particular shop or stock. Never add those rows to an exact purchase plan automatically.
+
+### Sharing a result
+
+Use the listing's product path on the same origin as the app, for example [a 1.5 l Pepsi Max](http://127.0.0.1:8765/?vare=rema1000-213942). The browser can use `shareOrigin` from `/info` to substitute the configured private network address when the host uses localhost. This address is intended for devices on the trusted LAN. The server does not store shared carts. The optional `#kurv=` fragment is decoded locally and the recipient must accept a preview. Its format is internal to the UI. Use the JSON endpoints below for agent integrations. The local MCP adapter provides `product_url` on localhost and an additional `share_url` for the phone when the private bridge is configured. Both identify the same item. For an explicit count, use the URLs inside `quantity`. Eligible complete shopping plans from `/items/{id}/packs` and `/baskets/quote` can include a `basket_path`. The MCP adapter provides `basket_url` and, on the configured LAN, `share_url`. Omit the handoff if a path is absent, for example when a plan exceeds the link size limit. The agent still contacts only the loopback API.
+
+## Price ingredients and compare a trip
+
+Both calls read the local index. Use a unique caller-provided line ID and exactly one of `query` or `item_id`. An ID restricts alternatives to the same listing or compatible barcode. Free text allows brand substitutions. Review the returned products. Text matching cannot verify recipes, allergens or dietary suitability.
+
+```sh
+order='{
+  "market":"DK",
+  "channel":"store",
+  "stores":["rema1000","netto","fotex","spar"],
+  "lines":[
+    {"id":"beef","query":"hakket oksekød","max_fat_percent":12,"amount":800,"unit":"g"},
+    {"id":"drink","item_id":"rema1000-213942","amount":2,"unit":"pack"}
+  ]
+}'
+curl -fsS --json "$order" "$api/offers/batch"
+curl -fsS --json "$order" "$api/baskets/quote"
+```
+
+- Both requests accept 1 to 50 lines. `unit` accepts `pack`, `piece`, `can`, `bottle`, `kg`, `g`, `l` or `ml`. The default is one pack. Counted units must be whole. Measured amounts round up to enough whole packs of one listing. Use the separate pack endpoint to combine sealed sizes and singles.
+- Batch returns up to ten candidates per line, using `matched`, `no_match`, `ambiguous`, `stale` or `limit` to explain coverage. Unknown container counts and uncertain prices do not get a total.
+- Quote returns complete single-store plans, a two-store option when available, an unconstrained split and the best eligible plan. Supply `max_stores` of 1 or 2 to restrict the search. Merge repeat requests for the same product first. A plan that could count the same limited offer twice is rejected. This can hide feasible alternatives for overlapping broad queries.
+- Check `complete` before quoting `best.total`. Unresolved lines and store constraints can prevent a complete plan. Stock, minimum orders and expenses the caller did not specify remain unchecked.
+
+### Basket history
+
+Set `history_days` on a quote or MCP `quote_basket` call to 30, 60, 120 or 365. A complete quote returns `history` for the whole packs in `best.assignments`. An ingredient query is resolved to the chosen pack first. `chosen` follows those exact listings and `same_code` also considers verified equivalent packs in eligible stores.
+
+```sh
+curl -fsS --json '{
+  "history_days":120,
+  "lines":[
+    {"id":"pepsi","item_id":"rema1000-213942"},
+    {"id":"zero","item_id":"rema1000-213865"}
+  ]
+}' "$api/baskets/quote"
+```
+
+In the 27 December 2026 catalogue, `same_code.independent_low.total` was 1495 øre. Those two lows were on different dates. `same_code.same_day_low.total` was 2000 øre on 25 September, the cheapest of 22 dates with a record for both products. Each sum has a `lines` breakdown with listing, shop, date, price and pack count. Ties use the most recent date.
+
+Check `missing` for lines without a reliable observation. Both lows are null if any line is missing. When the lines have no overlapping records, only the independent total is available. These are sparse price changes multiplied by pack count. They omit historical purchase limits, multibuys, maximum store counts, availability, pant and extra costs. `current_subtotal` includes current quantity terms and excludes pant and fees.
+
+### Optional cost per seller
+
+`POST /baskets/quote` and the MCP `quote_basket` tool accept `store_fees`. Set an estimate in integer øre per seller using IDs from `GET /stores`. Use a value from 0 to 9,999,999. Unknown IDs and non-integers are rejected. The following example compares two stores with a hypothetical 29.95 kr. pickup cost at one.
+
+```sh
+curl -fsS --json '{
+  "stores":["rema1000","bilkatogo"],
+  "store_fees":{"bilkatogo":2995},
+  "lines":[{"id":"drink","item_id":"rema1000-213942","amount":8}]
+}' "$api/baskets/quote"
+```
+
+In each plan, `subtotal` is the merchandise cost. `store_fees` contains only the nonzero amounts applied once for the sellers actually used. `total` is `subtotal + fee_total`. `with_known_deposit` adds `known_deposit`. Links contain only listing IDs and counts. A browser opening one applies its local settings. With no supplied costs, `total` retains its original meaning.
+
+The split checks whether skipping a shop saves more in fees than it adds in merchandise. The search stops after 256 allocations. If `split_limited` is true, the cap or an overlap prevented a full comparison. Report the result as the best plan found among the options evaluated.
+
+## Optional discovery
+
+Only the explicit `POST /api/v1/checks` operation can start a new external price lookup from a shopper request. Supply JSON such as `{"code":"5741000123676"}`. An indexed barcode returns immediately. A valid, globally comparable code missing from the index can be sent to Madpris. Images, personal lists and addresses stay on the device. Codes and lookup state persist locally for caching and later checks.
+
+A pending lookup may return 202 with `Retry-After`. The result reports `indexed`, `found`, `no_match`, `pending`, `busy` or `unavailable`. There is no client-supplied source URL or forced refresh. See [the collection notes](local-beta.md) for the budgets. A verified miss says nothing about unindexed sellers.
+
+## Optional read-only MCP
+
+Run the HTTP service first. With the optional [official Python SDK](https://github.com/modelcontextprotocol/python-sdk) installed, a local MCP client can start a stdio subprocess. Replace the example absolute directory with the path on the machine running the client.
+
+```json
+{
+  "mcpServers": {
+    "pricescout": {
+      "command": "uv",
+      "args": ["--directory", "/absolute/path/to/openprices/backend", "run", "--locked", "--extra", "agents", "python", "agent.py"]
+    }
+  }
+}
+```
+
+The adapter uses the loopback API on port 8765. It opens no listener and only reads the local service. Available tools are `list_stores`, `search_prices`, `barcode_prices`, `community_prices`, `compare_prices`, `price_history`, `upcoming_offers`, `compare_packs`, `price_ingredients` and `quote_basket`. The last two take `ingredients` and `basket` objects respectively, with the same fields as the HTTP bodies above. The other tools take optional nested `filters` where applicable. External barcode discovery is excluded.
+
+For a short response, the adapter returns up to three ingredient candidates, 15 listings per comparison group and 30 changes per historical series. Quote summaries keep full assignments for the winning plan. REST exposes the longer results. Run `uv run --locked --extra agents python verify_agent.py` from `backend/` to exercise the real stdio client against the local catalogue.

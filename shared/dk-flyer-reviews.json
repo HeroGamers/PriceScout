@@ -1,0 +1,18 @@
+[
+  {
+    "source": "tilbudsugen",
+    "variant": 409985,
+    "name": "Monster Ultra Energy Energidrik 8 pk.",
+    "pictured": "Monster Ultra White",
+    "starts": "2026-12-01",
+    "ends": "2026-12-31",
+    "cans": 8,
+    "ml": 500,
+    "plusPant": true,
+    "images": {
+      "meny-tu-11448092": "Meny522026-1_11_3318x5026_4953x6953_zoom.jpg",
+      "spar-tu-11441829": "SPAR522026-1_19_3173x5717_4812x7114_zoom.jpg",
+      "minkobmand-tu-11446555": "MinKøbmand522026-1_21_3185x5965_4892x7263_zoom.jpg"
+    }
+  }
+]

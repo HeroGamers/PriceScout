@@ -1,0 +1,37 @@
+{
+  "spar-risskov-web": {
+    "name": "SPAR Risskov",
+    "host": "risskov.spar.dk",
+    "area": "aarhus",
+    "city": "Aarhus",
+    "channel": "SPARtid"
+  },
+  "spar-kastetvej-web": {
+    "name": "SPAR Kastetvej",
+    "host": "kastetvej.spar.dk",
+    "area": "aalborg",
+    "city": "Aalborg",
+    "channel": "SPARtid"
+  },
+  "spar-glostrup-web": {
+    "name": "SPAR Glostrup",
+    "host": "glostrup.spar.dk",
+    "area": "kobenhavn",
+    "city": "København",
+    "channel": "SPARtid"
+  },
+  "minkobmand-rodovre-web": {
+    "name": "Min Købmand Rødovre",
+    "host": "rodovre.minkobmand.dk",
+    "area": "kobenhavn",
+    "city": "København",
+    "channel": "Klik & Hent"
+  },
+  "minkobmand-blans-web": {
+    "name": "Min Købmand Blans",
+    "host": "blans.minkobmand.dk",
+    "area": "sonderborg",
+    "city": "Sønderborg",
+    "channel": "Klik & Hent"
+  }
+}

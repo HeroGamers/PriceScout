@@ -1,0 +1,57 @@
+{
+  "5707381011230": {
+    "label": "asparges",
+    "total": 430, "drained": 240,
+    "source": "https://www.nemlig.com/produkt/5024577"
+  },
+  "3083680664745": {
+    "label": "majs",
+    "total": 150, "drained": 140,
+    "source": "https://www.bonduelle.dk/produkter/p/majs-1-x-150-g/03083680664745"
+  },
+  "3083681127621": {
+    "label": "majs",
+    "total": 450, "drained": 420,
+    "source": "https://www.s-kaupat.fi/tuote/bonduelle-450g3x140g-maissi-3-pakkaus/3083681127621"
+  },
+  "5711070905809": {
+    "label": "majs",
+    "total": 340, "drained": 285,
+    "source": "https://wolt.com/da/dnk/odense/venue/meny-shus/ton-sode-majs-itemid-34df0e3ac1adfad170d661ce"
+  },
+  "5701018047418": {
+    "label": "tun i vand",
+    "total": 150, "drained": 105,
+    "source": "https://wolt.com/da/dnk/copenhagen/venue/meny-nordhavn/glyngore-tun-i-vand-msc-itemid-e5c4812de416cac1f692f1e1"
+  },
+  "5701018047432": {
+    "label": "tun i olie",
+    "total": 150, "drained": 105,
+    "source": "https://wolt.com/da/dnk/lyngby-gentofte/venue/meny-bagsvrd/glyngore-tun-i-olie-msc-itemid-55dd0e8f764cf424ec770413"
+  },
+  "5705550826395": {
+    "label": "tun i olie",
+    "total": 150, "drained": 105,
+    "source": "https://amanda-seafoods.dk/forbruger-produkt/tun-2/"
+  },
+  "5705550826401": {
+    "label": "tun i vand",
+    "total": 150, "drained": 105,
+    "source": "https://amanda-seafoods.dk/forbruger-produkt/tun-1/"
+  },
+  "5709345003107": {
+    "label": "sild",
+    "total": 370, "drained": 160,
+    "source": "https://www.lykkeberg.com/wp-content/uploads/2023/08/Produktkatalog_DETAIL_DK_Uden-MSC_2023.pdf#page=5"
+  },
+  "5709345003114": {
+    "label": "sild",
+    "total": 370, "drained": 160,
+    "source": "https://www.lykkeberg.com/wp-content/uploads/2023/08/Produktkatalog_DETAIL_DK_Uden-MSC_2023.pdf#page=5"
+  },
+  "5701379280509": {
+    "label": "sild",
+    "total": 600, "drained": 230,
+    "source": "https://wolt.com/da/dnk/holstebro/venue/spar-holstebroo/skipper-dildsild-bidder-itemid-0637cf28eb02e04b837eac66"
+  }
+}

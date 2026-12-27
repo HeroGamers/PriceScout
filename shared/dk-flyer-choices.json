@@ -1,0 +1,24 @@
+[
+  {
+    "store": "fotex",
+    "starts": "2026-12-27",
+    "ends": "2026-12-31",
+    "page": 28,
+    "url": "https://avis.foetex.dk/naeste-uges-avis/uge-53/",
+    "label": "Monster Energy",
+    "count": 1,
+    "ml": 500,
+    "price": 1600,
+    "plus": 1400,
+    "evidence": "Føtex app · Vælg variant, 27.–31. december 2026",
+    "choices": [
+      {"name": "Monster Ultra Vice Guava", "pictured": true, "memberOffer": "fotex-tu-11458607"},
+      {"name": "Monster Ultra White", "pictured": true, "memberOffer": "fotex-tu-11458606"},
+      {"name": "Monster Ultra Strawberry Dreams"},
+      {"name": "Monster Rio Punch"},
+      {"name": "Monster Lando Norris"},
+      {"name": "Monster Rossi VR46"},
+      {"name": "Monster Viking Berry"}
+    ]
+  }
+]

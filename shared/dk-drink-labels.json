@@ -1,0 +1,34 @@
+{
+  "5741000158432": {
+    "family": "pepsi max",
+    "pieces": 1,
+    "pieceSize": 330,
+    "container": "can",
+    "pant": "A",
+    "source": "https://checkout.7-eleven.dk/pepsi-max-33-cl-sleek-can/"
+  },
+  "5741000175897": {
+    "family": "pepsi max",
+    "pieces": 12,
+    "pieceSize": 330,
+    "container": "bottle",
+    "pant": "B",
+    "source": "https://digitalassets.sallinggroup.com/image/upload/e_trim:2/b_white,c_pad,e_sharpen:80,f_auto,q_auto,w_690,h_690/87ada77b6119943a1db0195358bc2321"
+  },
+  "5712873158317": {
+    "family": "pepsi max",
+    "pieces": 24,
+    "pieceSize": 330,
+    "container": "bottle",
+    "pant": "B",
+    "source": "https://digitalassets.sallinggroup.com/image/upload/e_trim:2/b_white,c_pad,e_sharpen:80,f_auto,q_auto,w_690,h_690/f3c7a77343bded9082568474accb5630"
+  },
+  "5741000159149": {
+    "family": "pepsi max",
+    "pieces": 24,
+    "pieceSize": 330,
+    "container": "bottle",
+    "pant": "B",
+    "source": "https://www.nemlig.com/produkt/5605602"
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "groups": {
+    "cola": ["cola", "pepsi", "pepsi-max", "coca-cola"],
+    "energy": ["energy", "monster", "red-bull", "booster"]
+  },
+  "brands": {
+    "coca-cola": {
+      "name": "Coca-Cola",
+      "default": "coca cola original",
+      "volumes": [330, 500, 1500, 250, 1250, 1000, 2000, 300],
+      "target": 24
+    },
+    "red-bull": {
+      "name": "Red Bull",
+      "default": "red bull original",
+      "volumes": [250, 355, 473],
+      "target": 8
+    },
+    "faxe-kondi": {
+      "name": "Faxe Kondi",
+      "default": "faxe kondi original",
+      "volumes": [330, 500, 1500, 250, 1250, 2000],
+      "target": 24
+    },
+    "booster": {
+      "name": "Faxe Kondi Booster",
+      "default": "faxe kondi booster original",
+      "volumes": [500, 330, 250],
+      "target": 8
+    }
+  },
+  "queries": {
+    "cola": ["cola", ""],
+    "sukkerfri cola": ["cola", "sukkerfri"],
+    "sukkerfri kola": ["cola", "sukkerfri"],
+    "sukkerfri colaer": ["cola", "sukkerfri"],
+    "cola sukkerfri": ["cola", "sukkerfri"],
+    "cola uden sukker": ["cola", "sukkerfri"],
+    "cola light": ["cola", "light"],
+    "cola zero": ["cola", "zero"],
+    "energidrik": ["energy", ""],
+    "energidrikke": ["energy", ""],
+    "energi drik": ["energy", ""],
+    "energy drink": ["energy", ""],
+    "energy drinks": ["energy", ""],
+    "sukkerfri energidrik": ["energy", "sukkerfri"],
+    "sukkerfri energidrikke": ["energy", "sukkerfri"],
+    "energidrik uden sukker": ["energy", "sukkerfri"],
+    "energidrik sukkerfri": ["energy", "sukkerfri"],
+    "coca cola": ["coca-cola", "coca cola"],
+    "coca cola original": ["coca-cola", "coca cola original"],
+    "coca cola classic": ["coca-cola", "coca cola original"],
+    "coca cola zero": ["coca-cola", "coca cola zero"],
+    "coca cola zero sugar": ["coca-cola", "coca cola zero"],
+    "coca cola uden sukker": ["coca-cola", "coca cola sukkerfri"],
+    "coca cola sukkerfri": ["coca-cola", "coca cola sukkerfri"],
+    "red bull": ["red-bull", "red bull"],
+    "red bull original": ["red-bull", "red bull original"],
+    "red bull sugarfree": ["red-bull", "red bull sugarfree"],
+    "red bull sugar free": ["red-bull", "red bull sugarfree"],
+    "red bull sukkerfri": ["red-bull", "red bull sukkerfri"],
+    "red bull zero": ["red-bull", "red bull zero"],
+    "faxe kondi": ["faxe-kondi", "faxe kondi"],
+    "faxe kondi original": ["faxe-kondi", "faxe kondi original"],
+    "faxe kondi 0": ["faxe-kondi", "faxe kondi 0 kalorier"],
+    "faxe kondi 0 kcal": ["faxe-kondi", "faxe kondi 0 kalorier"],
+    "faxe kondi 0 kalorier": ["faxe-kondi", "faxe kondi 0 kalorier"],
+    "faxe kondi free": ["faxe-kondi", "faxe kondi 0 kalorier"],
+    "faxe kondi sukkerfri": ["faxe-kondi", "faxe kondi sukkerfri"],
+    "faxe kondi booster": ["booster", "faxe kondi booster"],
+    "faxe kondi booster original": ["booster", "faxe kondi booster original"],
+    "faxe kondi booster free": ["booster", "faxe kondi booster free"],
+    "faxe kondi booster sukkerfri": ["booster", "faxe kondi booster sukkerfri"]
+  }
+}

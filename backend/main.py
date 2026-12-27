@@ -1,0 +1,590 @@
+"""Local catalogue reads plus an explicit, bounded barcode discovery endpoint."""
+
+import asyncio
+import base64
+import gzip
+import json
+import logging
+import sys
+from contextlib import asynccontextmanager, suppress
+from datetime import datetime
+from functools import lru_cache
+from threading import Lock
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
+
+import httpx
+from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import Field
+
+import checks
+import packs
+import photos
+import planner
+import references
+import timing
+from catalog import DATA, ROOT, today
+from market import Market
+from planner import Basket, Batch, Filters
+from products import global_code, valid_gtin
+from snapshot import lite
+from sources import branches, open_prices
+
+
+def refresh_due(now, progress):
+    """Keep one after-10am attempt per local day across API restarts."""
+    if now.hour < 10:
+        return False
+    try:
+        stamp = datetime.fromtimestamp(progress.stat().st_mtime, now.tzinfo)
+    except FileNotFoundError:
+        return True
+    return stamp < now.replace(hour=10, minute=0, second=0, microsecond=0)
+
+
+async def refresh():
+    # Keep one local worker. Only publish a complete snapshot.
+    zone = ZoneInfo("Europe/Copenhagen")
+    attempted = None
+    while True:
+        now = datetime.now(zone)
+        if attempted != now.date() and refresh_due(now, DATA / "collection.json"):
+            attempted = now.date()
+            task = await asyncio.create_subprocess_exec(
+                sys.executable, str(ROOT / "backend/catalog.py")
+            )
+            try:
+                status = await task.wait()
+            except asyncio.CancelledError:
+                if task.returncode is None:
+                    with suppress(ProcessLookupError):
+                        task.terminate()
+                    await task.wait()
+                raise
+            if status:
+                logging.getLogger(__name__).warning(
+                    "Daily import failed. Keeping previous snapshot."
+                )
+        await asyncio.sleep(900)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    task = asyncio.create_task(refresh())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+
+app = FastAPI(
+    title="PriceScout DK",
+    docs_url=None,
+    redoc_url=None,
+    lifespan=lifespan,
+    version="1.0",
+    description=(
+        "Local Danish grocery data. Prices and deposits use øre (100 per DKK), quantities use g or ml. "
+        "Legacy rate uses DKK per kg or litre. All day boundaries are Europe/Copenhagen. "
+        "Search, product and shopping-plan endpoints read a single local snapshot. Stock and delivery are unknown."
+    ),
+)
+file = DATA / "dk.gz"
+
+
+@app.middleware("http")
+async def local_only(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Permissions-Policy"] = (
+        "camera=(self), geolocation=(), microphone=()"
+    )
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; "
+        "frame-ancestors 'none'; script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; font-src 'self' data:; "
+        "img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:"
+    )
+    return response
+
+
+@app.get("/docs", include_in_schema=False)
+@app.get("/redoc", include_in_schema=False)
+def interactive_docs():
+    return get_swagger_ui_html(
+        openapi_url="/openapi.json",
+        title="PriceScout DK · API",
+        swagger_js_url="/swagger/swagger-ui-bundle.js",
+        swagger_css_url="/swagger/swagger-ui.css",
+        swagger_favicon_url="/icon.svg",
+        swagger_ui_parameters={"validatorUrl": None, "persistAuthorization": False},
+    )
+
+
+@lru_cache(maxsize=1)
+def snapshot(version: int, day: str, checks_version: int):
+    with gzip.open(lite(file), "rb") as stream:
+        data = json.load(stream)
+    # A lookup can finish while the importer is compressing its snapshot.
+    # The export's modification time does not establish which codes it read.
+    if checks_version:
+        checks.extend(data["items"], data["stores"], data["dates"], day)
+    return Market(data, day)
+
+
+read_lock = Lock()
+
+
+def current():
+    with read_lock:
+        return snapshot(
+            file.stat().st_mtime_ns, today().isoformat(), checks.generation()
+        )
+
+
+def catalog_tag(path):
+    stat = path.stat()
+    return f'"{stat.st_mtime_ns}-{stat.st_size}"'
+
+
+@app.get("/api/v1/photos/{item_id}", include_in_schema=False)
+def product_photo(item_id: str, request: Request):
+    if request.headers.get("sec-fetch-site") in {"cross-site", "same-site"}:
+        raise HTTPException(403)
+    row = current().rows.get(item_id)
+    image = photos.thumbnail(row.get("image")) if row else None
+    if not image:
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
+    raw, mime = image
+    return Response(
+        content=raw,
+        media_type=mime,
+        headers={
+            "Cache-Control": "private, max-age=3600",
+            "Cross-Origin-Resource-Policy": "same-origin",
+        },
+    )
+
+
+@app.get("/api/v1/info")
+def info():
+    """Local share address and the mobile catalogue validator. No upstream calls."""
+    return {
+        "shareOrigin": references.share_origin(),
+        "catalogueETag": catalog_tag(lite(file)) if file.exists() else None,
+    }
+
+
+@app.get("/api/v1/catalog")
+def catalog(request: Request, compact: bool = False):
+    """Entire gzip JSON export. compact=true packs change points for the mobile client."""
+    path = lite(file) if compact else file
+    etag = catalog_tag(path)
+    if request.headers.get("if-none-match") == etag:
+        return Response(
+            status_code=304, headers={"ETag": etag, "Cache-Control": "no-cache"}
+        )
+    return FileResponse(
+        path,
+        media_type="application/json",
+        headers={"Content-Encoding": "gzip", "Cache-Control": "no-cache", "ETag": etag},
+    )
+
+
+@app.get("/api/v1/community/prices", operation_id="community_price_observations")
+def community_prices(request: Request, code: str | None = None):
+    """Separate Danish Open Prices observations. No stock or current price guarantee."""
+    key = "all" if code is None else global_code(code)
+    if not key:
+        raise HTTPException(422, "An unrestricted GTIN is required")
+    path = open_prices.CACHE / open_prices.FILE
+    if not path.exists():
+        return JSONResponse(
+            open_prices.read(open_prices.CACHE), headers={"Cache-Control": "no-store"}
+        )
+    etag = f'"community-{path.stat().st_mtime_ns}-{key}"'
+    headers = {"ETag": etag, "Cache-Control": "no-cache"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    if code is not None:
+        return JSONResponse(
+            open_prices.for_code(code, open_prices.CACHE), headers=headers
+        )
+    return FileResponse(path, media_type="application/json", headers=headers)
+
+
+@app.get("/offline.html", response_class=HTMLResponse)
+def offline():
+    template = (ROOT / "frontend/build/portable.template").read_bytes()
+    sightings = open_prices.CACHE / open_prices.FILE
+    if sightings.exists():
+        template = template.replace(
+            b"__COMMUNITY__", base64.b64encode(sightings.read_bytes())
+        )
+    else:
+        template = template.replace(b"__COMMUNITY__", b"")
+    return HTMLResponse(
+        template.replace(b"__SNAPSHOT__", base64.b64encode(lite(file).read_bytes())),
+        headers={"Content-Disposition": "attachment; filename=PriceScout.html"},
+    )
+
+
+class Page(Filters):
+    limit: int = Field(default=30, ge=1, le=100)
+    offset: int = Field(default=0, ge=0, le=1_000_000)
+    include_history: bool = False
+
+
+class SearchOptions(Page):
+    q: str = Field(min_length=2, max_length=100)
+    sort: Literal["best", "unit", "price"] = "best"
+    qty: float = Field(default=0, ge=0, le=25000)
+    unit: Literal["", "ml", "g"] = ""
+    flavour: str = Field(default="", max_length=80)
+    max_fat_percent: int = Field(default=0, ge=0, le=100)
+    upcoming: bool = False
+    group_by_pack: bool = Field(
+        default=False,
+        description="Show the lowest price for one pack with verified matching stores in pack_group. Grouping precedes pagination.",
+    )
+
+
+class Coming(Page):
+    q: str = Field(default="", max_length=100)
+
+
+class HistoryOptions(Filters):
+    days: int = Field(
+        default=90,
+        ge=0,
+        le=3650,
+        description="Calendar days including today. Zero requests all observations.",
+    )
+    same_code: bool = False
+
+
+def paged(index: Market, rows, opts: Page):
+    selected = rows[opts.offset : opts.offset + opts.limit]
+    end = opts.offset + len(selected)
+    return {
+        **index.metadata(),
+        "total": len(rows),
+        "offset": opts.offset,
+        "next_offset": end if end < len(rows) else None,
+        "items": [index.render(row, history=opts.include_history) for row in selected],
+    }
+
+
+def require_item(index, item_id):
+    row = index.rows.get(item_id)
+    if row is None:
+        raise HTTPException(404, "Unknown or expired listing")
+    return row
+
+
+@app.get("/api/v1/stores", operation_id="list_stores")
+def stores():
+    """Available sellers and the number of listings in each part of the index."""
+    index = current()
+    return {
+        **index.metadata(),
+        "areas": index.areas,
+        "stores": [
+            {
+                "id": code,
+                "name": label,
+                "current": index.counts[code],
+                "upcoming": index.future_counts[code],
+                "with_price_changes": index.history_counts[code],
+                "with_codes": index.code_counts[code],
+                "as_of": index.dates[code],
+                "channels": sorted(index.channels[code]),
+            }
+            for code, label in index.stores.items()
+        ],
+    }
+
+
+@app.get("/api/v1/branches", operation_id="find_branches")
+def find_branches(
+    place: str = Query(
+        min_length=2,
+        max_length=64,
+        description="Danish postcode or town prefix, e.g. 8000, Aarhus, or Århus.",
+    ),
+    store: str = Query(default="", max_length=64),
+    limit: int = Query(default=30, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=1000000),
+):
+    """Public grocery addresses from Fødevarestyrelsen. Does not verify local prices, opening hours or stock. Stores covers all matching pages."""
+    index = current()
+    return branches.lookup(index.directory, index.day, place, store, limit, offset)
+
+
+@app.get("/api/v1/search", operation_id="search_prices")
+def search(params: Annotated[SearchOptions, Query()]):
+    """Search Danish names, common synonyms and barcodes. Repeat stores for a subset of sellers."""
+    index = current()
+    rows = index.search(
+        params.q,
+        params.scope(),
+        sort=params.sort,
+        max_fat=params.max_fat_percent,
+        upcoming=params.upcoming,
+        flavour=params.flavour,
+        qty=params.qty,
+        unit=params.unit,
+    )
+    if params.group_by_pack:
+        return {
+            **paged(index, index.grouped(rows), params),
+            "listing_total": len(rows),
+        }
+    return paged(index, rows, params)
+
+
+@app.get("/api/v1/upcoming", operation_id="list_upcoming_offers")
+def upcoming(params: Annotated[Coming, Query()]):
+    """Dated future promotions in start-date order."""
+    index = current()
+    rows = (
+        index.search(params.q, params.scope(), upcoming=True)
+        if params.q
+        else index.listings(params.scope(), upcoming=True)
+    )
+    return paged(index, sorted(rows, key=lambda i: (i["starts"], i["price"])), params)
+
+
+@app.get("/api/v1/barcodes/{code}", operation_id="find_barcode")
+def barcode(code: str, params: Annotated[Filters, Query()]):
+    """Cached GTIN hits. Name-based guesses are separated from observed codes."""
+    if not valid_gtin(code):
+        raise HTTPException(422, "Expected a valid GTIN-8, UPC-A, EAN-13 or GTIN-14")
+    index = current()
+    scope = params.scope()
+    return {
+        **index.metadata(),
+        "code": code,
+        "items": [index.render(r) for r in index.barcode(code, scope)],
+        "possible": [
+            index.render(r) for r in index.barcode(code, scope, possible=True)
+        ],
+        "flyer_matches": [index.render(r) for r in index.barcode_flyers(code, scope)],
+    }
+
+
+@app.get("/api/v1/items/{item_id}", operation_id="get_listing")
+def item(item_id: str):
+    """One current or scheduled listing, including its sparse price history."""
+    index = current()
+    return {
+        **index.metadata(),
+        "item": index.render(require_item(index, item_id), history=True),
+    }
+
+
+@app.get("/api/v1/items/{item_id}/last-seen", operation_id="resolve_shared_listing")
+def last_seen(item_id: str):
+    """Resolve a saved or shared link, including recently retired listings.
+
+    Provides identifying details only. No expired price can be used as a quote.
+    """
+    index = current()
+    if row := index.rows.get(item_id):
+        return {
+            "status": "upcoming" if row.get("upcoming") else "current",
+            "listing": references.reference(row, index.stores, index.dates),
+        }
+    old = index.expired.get(item_id) or references.retired(
+        DATA / "references.sqlite", item_id, index.day
+    )
+    if not old:
+        raise HTTPException(404, "Unknown product link")
+    return {"status": "retired", "listing": old}
+
+
+class OfferOptions(Filters):
+    packs: int = Field(
+        default=1,
+        ge=1,
+        le=999,
+        description="Whole packs of the selected size. Does not mix pack sizes.",
+    )
+    fee: list[
+        Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}:[0-9]{1,7}$")]
+    ] = Field(
+        default_factory=list,
+        max_length=128,
+        description="Estimated extra cost in øre per seller. Repeat for more shops, e.g. fee=nemlig:2995.",
+    )
+
+
+@app.get("/api/v1/items/{item_id}/offers", operation_id="compare_listing")
+def compare(item_id: str, params: Annotated[OfferOptions, Query()]):
+    """Separate barcode evidence, name and size suggestions, alternate sizes and upcoming promotions."""
+    index = current()
+    row = require_item(index, item_id)
+    scope = params.scope()
+    fees = {}
+    for pair in params.fee:
+        seller, amount = pair.split(":")
+        if seller not in index.stores or seller in fees:
+            raise HTTPException(
+                422, "Each fee must name a different seller in /api/v1/stores."
+            )
+        fees[seller] = int(amount)
+
+    def render(groups):
+        return {key: [index.render(i) for i in group] for key, group in groups.items()}
+
+    alternatives = index.alternatives(row, scope)
+    future = index.alternatives(row, scope, upcoming=True)
+    item = index.render(row)
+    quantity = timing.compare(
+        index, row, scope, params.packs, future["same_code"], fees
+    )
+    if timing.specific(row):
+        quantity["product_path"] = item["product_path"] + "&antal=" + str(params.packs)
+    return {
+        **index.metadata(),
+        "item": item,
+        **render(alternatives),
+        "lower_price_leads": index.price_leads(row, alternatives, scope),
+        "upcoming": render(future),
+        "quantity": quantity,
+    }
+
+
+class PackOptions(Filters):
+    container: Literal["any", "can", "bottle"] = "any"
+    pieces: int = Field(
+        ge=1, le=48, description="Desired exact number of individual units"
+    )
+
+
+@app.get("/api/v1/items/{item_id}/packs", operation_id="compare_pack_choices")
+def pack_choices(item_id: str, params: Annotated[PackOptions, Query()]):
+    """Cheapest mix per store plus standalone pack sizes for a labelled drink.
+
+    Requires a known flavour and per-piece volume. Plans exclude stale prices and variant groups.
+    flyers_check_variant lists separate ads for one matching pack, subject to in-store verification.
+    Deposit is null unless all item deposits are known. Marketing families need not share a barcode.
+    """
+    index = current()
+    result = packs.comparison(
+        index,
+        require_item(index, item_id),
+        params.pieces,
+        params.scope(),
+        container=params.container,
+    )
+    if result is None:
+        raise HTTPException(
+            422, "Expected a known product variant and individual drink volume"
+        )
+    return result
+
+
+@app.get("/api/v1/items/{item_id}/history", operation_id="price_history")
+def history(item_id: str, params: Annotated[HistoryOptions, Query()]):
+    """Latest-first observed changes. Median and quartiles weight each observation once.
+
+    Entries in older_assumed_size have an unverified historical pack size.
+    They are never used in changes, summaries or basket plans. monthly_price_drops
+    describes 24 complete months with time for recovery. Null means too little
+    evidence. A month without records is unknown. Repetition is descriptive.
+    """
+    index = current()
+    row = require_item(index, item_id)
+    rows = [row]
+    if params.same_code:
+        rows.extend(i for i in index.exact(row, params.scope()) if i["id"] != row["id"])
+    return {
+        **index.metadata(),
+        "days": params.days,
+        "series": [index.history(i, params.days) for i in rows],
+    }
+
+
+@app.post("/api/v1/offers/batch", operation_id="price_ingredients")
+def batch(request: Batch, response: Response):
+    """Independently price up to 50 ingredients. An unknown container or ambiguous variant has no total."""
+    response.headers["Cache-Control"] = "no-store"
+    return planner.batch(current(), request)
+
+
+@app.post("/api/v1/baskets/quote", operation_id="quote_basket")
+def quote(request: Basket, response: Response):
+    """Compare whole-pack quotes including supplied store_fees once per shop.
+
+    Amounts are integer øre. Total excludes pant. The estimated payment
+    with known pant is with_known_deposit. Stock, minimums and any extra
+    costs that the caller did not specify are not checked.
+
+    With history_days and a complete result, history describes the packs
+    in best. Independent minima may be from different dates. A same-day
+    sum requires a price observation for every line on that date. These
+    historical comparisons omit fees, pant, purchase limits and bundles.
+    """
+    response.headers["Cache-Control"] = "no-store"
+    market = current()
+    if set(request.store_fees).difference(market.stores):
+        raise HTTPException(422, "Unknown seller in store_fees. See /api/v1/stores.")
+    return planner.quote_basket(market, request)
+
+
+class BarcodeRequest(planner.Request):
+    code: str = Field(min_length=8, max_length=14)
+
+
+@app.get("/api/v1/discoveries", operation_id="recent_discoveries")
+def discoveries():
+    """Recent verified lookups. Merge on seller and code with the downloaded export."""
+    rows = checks.additions(today().isoformat())
+    labels = checks.stores()
+    return {
+        "items": rows,
+        "stores": {row["store"]: labels[row["store"]] for row in rows},
+    }
+
+
+@app.post("/api/v1/checks", operation_id="check_missing_barcode")
+def check_barcode(payload: BarcodeRequest, request: Request, response: Response):
+    """Explicitly check one valid missing GTIN via the bounded Madpris cache. No image is transmitted."""
+    origin = request.headers.get("origin")
+    if origin and origin != f"{request.url.scheme}://{request.url.netloc}":
+        raise HTTPException(403, "Cross-origin checks disabled")
+    response.headers["Cache-Control"] = "no-store"
+    if not valid_gtin(payload.code):
+        raise HTTPException(422, "Invalid barcode")
+    index = current()
+    known = [
+        r for r in index.codes.get(payload.code.zfill(14), ()) if not r.get("upcoming")
+    ]
+    if known:
+        return {
+            "status": "indexed",
+            "items": [index.render(row, history=True) for row in known],
+            "stores": index.stores,
+            "cached": True,
+            "scheduled": any(row.get("codeSource") == "checked" for row in known),
+        }
+    if not global_code(payload.code):
+        raise HTTPException(422, "Retailer-local code cannot be checked across sellers")
+    with httpx.Client(timeout=10) as client:
+        result = checks.lookup(payload.code, client)
+    if result["status"] == "pending":
+        response.status_code = 202
+        response.headers["Retry-After"] = "2"
+    return {**result, "stores": checks.stores()}
+
+
+app.mount(
+    "/", StaticFiles(directory=ROOT / "frontend/build", html=True, check_dir=False)
+)

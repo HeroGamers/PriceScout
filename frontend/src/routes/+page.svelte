@@ -1,0 +1,2556 @@
+<script>
+  import "@fontsource-variable/inter";
+  import { getContext, onMount, tick } from "svelte";
+  import { recentChanges } from "../history.js";
+  import History from "../History.svelte";
+  import { currentDeals, dealBadge } from "../deals.js";
+  import { alternatives, groupPacks } from "../comparison.js";
+  import {
+    registers,
+    addRow,
+    searchPool,
+    comparisonPool,
+    barcodeFlyers,
+  } from "../catalogue.js";
+  import PackComparison from "../PackComparison.svelte";
+  import QuantityPrice from "../QuantityPrice.svelte";
+  import {
+    packRequest,
+    namedDrink,
+    piecePath,
+    pieceRequest,
+    readPieces,
+  } from "../packs.js";
+  import ListPlanner from "../ListPlanner.svelte";
+  import BasketPlans from "../BasketPlans.svelte";
+  import StoreFees from "../StoreFees.svelte";
+  import {
+    unavailable,
+    listingReservations,
+    repeatsListing,
+    validFees,
+    feeTotal,
+    additionalFees,
+  } from "../basket.js";
+  import CommunityPrices from "../CommunityPrices.svelte";
+  import { loadCommunity } from "../community.js";
+  import BarcodeLookup from "../BarcodeLookup.svelte";
+  import ShelfCheck from "../ShelfCheck.svelte";
+  import CheckLog from "../CheckLog.svelte";
+  import { cleanChecks } from "../shelf.js";
+  import { marketDay, onDay } from "../calendar.js";
+  import { prepare, readSnapshot } from "../snapshot.js";
+  import { downloadOffline } from "../offline.js";
+  import { numericCode } from "../barcode.js";
+  import Share from "../Share.svelte";
+  import Branches from "../Branches.svelte";
+  import { thumbnail } from "../photo.js";
+  import Stores from "../Stores.svelte";
+  import SharedBasket from "../SharedBasket.svelte";
+  import SharedProduct from "../SharedProduct.svelte";
+  import { basketPath, readBasket } from "../shareBasket.js";
+  import ShareIcon from "@lucide/svelte/icons/share-2";
+  import { savedPrices, bookmark } from "../watch.js";
+  import Saved from "../Saved.svelte";
+  import TargetPrice from "../TargetPrice.svelte";
+  import LastSeen from "../LastSeen.svelte";
+  import PhoneLink from "../PhoneLink.svelte";
+  import QrCode from "@lucide/svelte/icons/qr-code";
+  import Compare from "../Compare.svelte";
+  import CalendarDays from "@lucide/svelte/icons/calendar-days";
+  import {
+    eligible,
+    areaStores,
+    displayOffers,
+    onlineStores,
+    sourceName,
+  } from "../filters.js";
+  const navigation = getContext("navigation");
+  const productDepth = $derived(portable ? 0 : navigation.depth());
+  let comparison = $state();
+  let initialComparison = $state.raw(null);
+  let linkOrigin = $state("");
+  let missingProduct = $state("");
+  let opening = $state("");
+  let incoming = $state.raw(null);
+  let showQR = $state(false);
+  const phoneLink = $derived(
+    !portable &&
+      !!linkOrigin &&
+      !/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::|$)/.test(linkOrigin),
+  );
+  let sharedPacks = $state(0);
+  let sharedPieces = $state.raw(null);
+  const productPath = (i, packs = 0) =>
+    "/?vare=" + encodeURIComponent(i.id) + (packs ? "&antal=" + packs : "");
+  const detailPath = $derived(
+    !selected
+      ? "/"
+      : sharedPieces
+        ? piecePath(selected, sharedPieces)
+        : productPath(selected, sharedPacks),
+  );
+  function setSharedPacks(packs) {
+    if (portable || modal !== "Detaljer" || !selected || sharedPacks === packs)
+      return;
+    sharedPacks = packs;
+    if (packs) sharedPieces = null;
+    navigation.replaceState(productPath(selected, packs), {
+      product: productDepth,
+    });
+  }
+  function setSharedPieces(value) {
+    if (
+      portable ||
+      modal !== "Detaljer" ||
+      !selected ||
+      (!value && !sharedPieces)
+    )
+      return;
+    sharedPieces = value;
+    if (value) sharedPacks = 0;
+    navigation.replaceState(detailPath, { product: productDepth });
+  }
+  const searchPath = () =>
+    q.trim() ? "/?q=" + encodeURIComponent(q.trim()) : "/";
+  function followLink() {
+    if (portable) return;
+    const params = new URLSearchParams(location.search);
+    const id = params.get("vare");
+    const packs = params.get("antal") || "";
+    if (!data) {
+      opening =
+        id &&
+        /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,119}$/.test(id) &&
+        !location.hash.startsWith("#kurv=")
+          ? id
+          : "";
+      return;
+    }
+    opening = "";
+    if (location.hash.startsWith("#kurv=")) {
+      incoming = readBasket(location.hash);
+      page = "Kurv";
+      missingProduct = "";
+      q = "";
+      show("Delt kurv");
+      return;
+    }
+    missingProduct = id && !Object.hasOwn(index, id) ? id : "";
+    if (id && !missingProduct)
+      show(
+        "Detaljer",
+        index[id],
+        true,
+        /^[1-9]\d{0,2}$/.test(packs) ? Number(packs) : 0,
+        namedDrink(index[id]) ? readPieces(params) : null,
+      );
+    else if (modal === "Detaljer" || modal === "Delt kurv") {
+      if (params.has("q")) q = params.get("q") || "";
+      dismiss();
+    }
+  }
+  import Compass from "@lucide/svelte/icons/compass";
+  import ScanBarcode from "@lucide/svelte/icons/scan-barcode";
+  import Search from "@lucide/svelte/icons/search";
+  import Heart from "@lucide/svelte/icons/heart";
+  import ShoppingBasket from "@lucide/svelte/icons/shopping-basket";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Minus from "@lucide/svelte/icons/minus";
+  import X from "@lucide/svelte/icons/x";
+  import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import ChevronLeft from "@lucide/svelte/icons/chevron-left";
+  import Check from "@lucide/svelte/icons/check";
+  import Camera from "@lucide/svelte/icons/camera";
+  import Info from "@lucide/svelte/icons/info";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
+  import ShoppingBag from "@lucide/svelte/icons/shopping-bag";
+  import {
+    lookup,
+    comparisonCategory,
+    querySpec,
+    searchFacets,
+    filterFacets,
+    hasCode,
+    codeKey,
+    money,
+    lineTitle,
+    lineDetail,
+    norm,
+    unit,
+    amount,
+    cost,
+    gauge,
+  } from "../search";
+  import "./style.css";
+  let data = $state.raw();
+  let items = $state.raw([]);
+  let later = $state.raw([]);
+  let mode = $state("now");
+  let settings = $state({
+    channel: "all",
+    member: false,
+    onlyOffers: false,
+    area: "",
+  });
+  let table = $state.raw(registers());
+  let index = $state.raw(Object.create(null));
+  let community = $state.raw(new Map());
+  let byCode = $state.raw(new Map());
+  let day = $state(marketDay());
+  let downloading = $state(false);
+  let failedDownload = $state(false);
+  let undoCart = $state.raw(null);
+  let q = $state("");
+  let page = $state("Søg");
+  let saved = $state([]);
+  let checks = $state.raw([]);
+  let bookmarks = $state.raw({});
+  let targets = $state.raw({});
+  const watchRows = $derived(
+    data
+      ? savedPrices(
+          saved,
+          bookmarks,
+          targets,
+          index,
+          byCode,
+          later,
+          stores,
+          settings,
+          day,
+        )
+      : [],
+  );
+  const hits = $derived(watchRows.filter((row) => row.hit).length);
+  let cart = $state({});
+  let fees = $state.raw({});
+  let draft = $state("");
+  let cartLabels = $state.raw({});
+  let done = $state([]);
+  const sharePath = $derived(basketPath(cart, done));
+  let stores = $state([]);
+  let sort = $state("best");
+  let grouped = $state(false);
+  let photos = $state(true);
+  let previousFilters;
+  let fat = $state(0);
+  let flavour = $state("");
+  let size = $state("");
+  let max = $state(40);
+  let selected = $state.raw();
+  let modal = $state("");
+  let video = $state();
+  let controls = $state.raw();
+  let scanError = $state("");
+  let manual = $state("");
+  let error = $state("");
+  let version = "";
+  let checked = 0;
+  let pending = $state(false);
+  let updating = $state(false);
+  let loading = $state(0);
+  let updateError = $state(false);
+
+  async function checkLatest() {
+    if (
+      portable ||
+      document.hidden ||
+      updating ||
+      Date.now() - checked < 10 * 60000
+    )
+      return;
+    checked = Date.now();
+    const previous = version;
+    try {
+      const res = await fetch("/api/v1/info", { cache: "no-store" });
+      if (!res.ok) return;
+      const info = await res.json();
+      if (["127.0.0.1", "localhost"].includes(location.hostname))
+        linkOrigin = info.shareOrigin || location.origin;
+      if (previous && previous === version && info.catalogueETag && !updating)
+        pending = info.catalogueETag !== version;
+    } catch {
+      // The phone may have left home. Keep the loaded prices and the basket.
+    }
+  }
+
+  let dialog = $state();
+  let searchbox = $state();
+  let historyPanel = $state();
+  const i = $derived(selected);
+  const area = $derived(data?.areas?.[settings.area]);
+  const nearby = $derived(
+    data ? areaStores(data.areas, settings.area, Object.keys(data.stores)) : [],
+  );
+  const physical = $derived(
+    nearby
+      .filter((key) => table.channels.store[key])
+      .sort((a, b) => data.stores[a].localeCompare(data.stores[b], "da")),
+  );
+  const coverage = $derived(
+    settings.channel === "all"
+      ? table.coverage
+      : table.channels[settings.channel],
+  );
+  const available = $derived(
+    nearby.filter((key) => settings.channel === "all" || coverage?.[key]),
+  );
+  const storeCount = $derived(
+    available.filter((k) => stores.includes(k)).length,
+  );
+  function chooseChannel(key) {
+    settings.channel = key;
+    if (!storeCount) stores = [...available];
+  }
+  function chooseArea(key) {
+    settings.area = key;
+    const selectedBranches = Object.keys(data.areas[key]?.branches || {});
+    stores = [...new Set([...stores, ...selectedBranches])];
+    if (!stores.some((k) => nearby.includes(k)))
+      stores = Object.keys(data.stores);
+  }
+  const groups = $derived(
+    data
+      ? Object.keys(data.stores).map((s) => [
+          s,
+          lines.filter((row) => row.store === s),
+        ])
+      : [],
+  );
+  const tabs = [
+    ["Søg", Search],
+    ["Gemte", Heart],
+    ["Scan", ScanBarcode],
+    ["Kurv", ShoppingBasket],
+  ];
+  const popular = [
+    "Hakket oksekød",
+    "Monster",
+    "Smør",
+    "Aspargessnitter",
+    "Pepsi Max",
+    "Kaffe",
+  ];
+  const liveCamera =
+    typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
+  const portable = typeof window !== "undefined" && !!window.portableCatalogue;
+  const coop = [
+    "abc",
+    "letkob",
+    "kvickly",
+    "brugsen",
+    "superbrugsen",
+    "365discount",
+  ];
+
+  const shortDate = (s) =>
+    new Date(s + "T12:00:00").toLocaleDateString("da-DK", {
+      day: "numeric",
+      month: "short",
+    });
+  const date = (s) =>
+    new Date(s + "T12:00:00").toLocaleDateString("da-DK", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  const prefs = portable ? window.portablePrefs : null;
+  const prefix = portable
+    ? "ps-offline-" + (prefs?.stamp || "base") + "-"
+    : "ps-";
+  const remember = (key, value) => {
+    try {
+      localStorage.setItem(prefix + key, JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  function setChecks(values) {
+    checks = values;
+    return remember("checks", values);
+  }
+  function removeCheck(entry) {
+    setChecks(checks.filter((c) => c !== entry));
+  }
+  function restore(k, d) {
+    try {
+      return (
+        JSON.parse(localStorage.getItem(prefix + k)) ?? prefs?.values[k] ?? d
+      );
+    } catch {
+      return prefs?.values[k] ?? d;
+    }
+  }
+  onMount(() => {
+    // Let SvelteKit restore page.state before reading the destination's
+    // comparison filters and scroll position. A hash traversal may emit both events.
+    let pendingLink;
+    function restoreLink() {
+      clearTimeout(pendingLink);
+      pendingLink = setTimeout(followLink, 0);
+    }
+    loadCommunity(portable)
+      .then((data) => (community = data))
+      .catch(() => {});
+    photos = restore("photos", true) !== false;
+    saved = restore("saved", []);
+    checks = cleanChecks(restore("checks", []));
+    bookmarks = restore("bookmarks", {});
+    targets = restore("targets", {});
+    grouped = restore("grouped", false) === true;
+    settings = { ...settings, ...restore("filterSettings", {}) };
+    cart = restore("cart", {});
+    cartLabels = restore("cartLabels", {});
+    done = restore("done", []);
+    q = new URLSearchParams(location.search).get("q") || "";
+    linkOrigin = location.origin;
+    if (!portable) {
+      window.addEventListener("popstate", restoreLink);
+      window.addEventListener("hashchange", restoreLink);
+      followLink();
+      checkLatest();
+    }
+    load();
+    const clock = setInterval(checkDay, 60000);
+    window.addEventListener("pageshow", checkDay);
+    document.addEventListener("visibilitychange", checkDay);
+    if (!portable) import("@zxing/browser").catch(() => {});
+    return () => {
+      stop();
+      clearInterval(clock);
+      clearTimeout(pendingLink);
+      window.removeEventListener("popstate", restoreLink);
+      window.removeEventListener("hashchange", restoreLink);
+      window.removeEventListener("pageshow", checkDay);
+      document.removeEventListener("visibilitychange", checkDay);
+    };
+  });
+  function extend(d, batch) {
+    if (!batch?.items?.length) return [];
+    const added = [];
+    for (const row of batch.items) {
+      if (
+        !row.id ||
+        !row.store ||
+        !row.codes.length ||
+        index[row.id] ||
+        !onDay(row, day) ||
+        row.starts > day
+      )
+        continue;
+      if (
+        row.codes.some((c) =>
+          byCode.get(codeKey(c))?.some((r) => r.store === row.store),
+        )
+      )
+        continue;
+      d.stores[row.store] ??= batch.stores[row.store];
+      if (!d.dates[row.store] || d.dates[row.store] < row.sourceDay)
+        d.dates[row.store] = row.sourceDay;
+      addRow(table, row);
+      added.push(row);
+    }
+    return added;
+  }
+  function found(batch) {
+    const all = stores.length === Object.keys(data.stores).length;
+    const added = extend(data, batch);
+    if (!added.length) return;
+    data = { ...data, items: [...data.items, ...added] };
+    items = [...items, ...added];
+    table = { ...table };
+    index = table.byId = Object.assign(Object.create(null), table.byId);
+    table.coverage = { ...table.coverage };
+    table.channels = {
+      store: { ...table.channels.store },
+      online: { ...table.channels.online },
+    };
+    byCode = table.byCode = new Map(table.byCode);
+    if (all) stores = Object.keys(data.stores);
+  }
+  function resetFilters() {
+    settings = {
+      channel: "all",
+      member: true,
+      onlyOffers: false,
+      area: settings.area,
+    };
+    stores = Object.keys(data.stores);
+    mode = "now";
+  }
+  function install(d, extra, prepared) {
+    const active = prepared?.day === day ? prepared : prepare(d, day);
+    table = active.table;
+    index = table.byId;
+    byCode = table.byCode;
+    later = active.later;
+    const added = extend(d, extra);
+    if (added.length) {
+      d.items.push(...added);
+      active.available.push(...added);
+    }
+    items = active.available;
+    data = d;
+  }
+  function checkDay() {
+    checkLatest();
+    const next = marketDay();
+    if (!data || day === next) return;
+    day = next;
+    install(data);
+    checkSelected();
+  }
+  function checkSelected() {
+    if (selected) {
+      if (index[selected.id]) selected = index[selected.id];
+      else {
+        missingProduct = selected.id;
+        dismiss();
+      }
+    }
+  }
+  async function offlineCopy() {
+    downloading = true;
+    failedDownload = false;
+    try {
+      await downloadOffline({
+        saved,
+        checks,
+        bookmarks,
+        targets,
+        fees,
+        grouped,
+        cart,
+        cartLabels,
+        done,
+        filterSettings: settings,
+        stores,
+        "all-stores": stores.length === Object.keys(data.stores).length,
+        extra: {
+          stores: data.stores,
+          items: items.filter((i) => i.codeSource === "checked"),
+        },
+      });
+    } catch {
+      failedDownload = true;
+    } finally {
+      downloading = false;
+    }
+  }
+  async function load() {
+    if (updating) return;
+    const first = !data;
+    updating = true;
+    loading = 0;
+    updateError = false;
+    error = "";
+    try {
+      const discoveries = portable
+        ? null
+        : fetch("/api/v1/discoveries")
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null);
+      let res;
+      if (portable) {
+        const bytes = Uint8Array.from(atob(window.portableCatalogue), (c) =>
+          c.charCodeAt(0),
+        );
+        res = new Response(
+          new Blob([bytes])
+            .stream()
+            .pipeThrough(new DecompressionStream("gzip")),
+        );
+      } else res = await fetch("/api/v1/catalog?compact=true");
+      if (!res.ok) throw Error();
+      const { data: d, ready } = await readSnapshot(res, day, (value) => {
+        if (first) loading = value;
+      });
+      if (!Array.isArray(d.items) || !d.items.length || !d.stores || !d.day)
+        throw Error();
+      install(d, portable ? prefs?.values.extra : await discoveries, ready);
+      fees = validFees(first ? restore("fees", {}) : fees, d.stores);
+      const legacy = saved.filter((id) => !bookmarks[id] && index[id]);
+      if (legacy.length) {
+        bookmarks = {
+          ...bookmarks,
+          ...Object.fromEntries(
+            legacy.map((id) => [id, bookmark(index[id], d.stores, day)]),
+          ),
+        };
+        remember("bookmarks", bookmarks);
+      }
+      version = res.headers.get("etag") || "";
+      pending = false;
+      if (!d.areas?.[settings.area]) settings.area = "";
+      stores = restore("stores", Object.keys(d.stores)).filter(
+        (s) => d.stores[s],
+      );
+      if (
+        !stores.some((k) => nearby.includes(k)) ||
+        restore("all-stores", false) ||
+        (restore("all-stores", null) === null &&
+          stores.length === 15 &&
+          stores.includes("bilka"))
+      )
+        stores = Object.keys(d.stores);
+
+      if (first) followLink();
+      else {
+        checkSelected();
+        loadCommunity(false)
+          .then((value) => (community = value))
+          .catch(() => {});
+      }
+    } catch {
+      if (first) error = "Kunne ikke hente priserne. Tjek forbindelsen.";
+      else updateError = true;
+    } finally {
+      updating = false;
+    }
+  }
+  const scanned = $derived(numericCode(q.trim()) ? q.trim() : "");
+  const beef = $derived(/hakket okse|oksefars/.test(norm(q)));
+  const spec = $derived(querySpec(q));
+  const beerMode = $derived(
+    spec.zeroOnly ? 2 : spec.kind === "beer-free" ? 1 : 0,
+  );
+  const beerSwitch = $derived(
+    ["beer", "beer-free"].includes(spec.kind) &&
+      !spec.form &&
+      !spec.qty &&
+      !spec.count &&
+      !spec.q,
+  );
+  function chooseBeer(term) {
+    q = term;
+    max = 40;
+    if (!portable) navigation.replaceState(searchPath(), {});
+  }
+  const criteria = $derived({ ...settings });
+  const sellerSet = $derived(new Set(stores));
+  const advertised = $derived(
+    barcodeFlyers(table, scanned, criteria, sellerSet),
+  );
+  const allowed = $derived(items.filter((i) => eligible(i, criteria)));
+  const nextList = $derived(
+    later
+      .filter((i) => eligible(i, criteria) && sellerSet.has(i.store))
+      .sort((a, b) => a.starts.localeCompare(b.starts)),
+  );
+  const futureMatches = $derived(
+    q.trim().length > 1
+      ? lookup(nextList, q, sort, stores, beef ? fat : 0)
+      : nextList,
+  );
+  const currentMatches = $derived(
+    q.trim().length > 1
+      ? displayOffers(
+          lookup(
+            searchPool(table, allowed, q, criteria),
+            q,
+            sort,
+            sellerSet,
+            beef ? fat : 0,
+          ),
+        )
+      : [],
+  );
+  const showUpcoming = $derived(mode === "later" && page === "Søg");
+  const facets = $derived(
+    searchFacets([...currentMatches, ...(q.trim() ? futureMatches : [])], q),
+  );
+  const activeFlavour = $derived(
+    facets.flavours.includes(flavour) ? flavour : "",
+  );
+  const activeSize = $derived(
+    facets.sizes.some(([k]) => k === size) ? size : "",
+  );
+  const nextMatches = $derived(
+    filterFacets(futureMatches, activeFlavour, activeSize),
+  );
+  const results = $derived(
+    filterFacets(currentMatches, activeFlavour, activeSize),
+  );
+  // Count individual offers before grouping identical packs. Include unchecked
+  // shops so shoppers can tell which filter is hiding a useful result.
+  const shopHits = $derived.by(() => {
+    if (modal !== "Butikker" || page !== "Søg" || q.trim().length < 2)
+      return null;
+    let rows = showUpcoming ? nextMatches : results;
+    if (storeCount !== available.length) {
+      const pool = showUpcoming
+        ? later.filter((r) => eligible(r, criteria))
+        : searchPool(table, allowed, q, criteria);
+      const hits = lookup(pool, q, sort, available, beef ? fat : 0);
+      rows = filterFacets(
+        showUpcoming ? hits : displayOffers(hits),
+        activeFlavour,
+        activeSize,
+      );
+    }
+    const counts = new Map();
+    for (const { store } of rows)
+      counts.set(store, (counts.get(store) || 0) + 1);
+    return counts;
+  });
+  const groupedHits = $derived(
+    !scanned && page === "Søg" && !showUpcoming && q.trim()
+      ? groupPacks(results)
+      : null,
+  );
+  const canGroup = $derived(!!groupedHits?.counts.size);
+  const groupActive = $derived(grouped && canGroup);
+  function groupResults(active) {
+    grouped = active;
+    remember("grouped", grouped);
+    max = 40;
+  }
+  const deals = $derived(currentDeals(allowed, sellerSet));
+  const reserved = $derived(listingReservations(cart, index));
+  function basketIssue(k) {
+    const row = index[k];
+    return (
+      unavailable(row, cart[k], settings.area) ||
+      (row && repeatsListing(row, reserved)
+        ? "Samme stregkode to gange i butikken. Behold én pris."
+        : "")
+    );
+  }
+  const lines = $derived(
+    data
+      ? Object.keys(cart)
+          .filter((k) => !basketIssue(k))
+          .map((k) => index[k])
+      : [],
+  );
+  const total = $derived(lines.reduce((v, i) => v + cost(i, cart[i.id]), 0));
+  const fee = $derived(
+    feeTotal(
+      fees,
+      lines.map((row) => row.store),
+    ),
+  );
+  const extraFees = $derived(additionalFees(fees, lines));
+  const pant = $derived(
+    lines.reduce((v, i) => v + (i.deposit || 0) * cart[i.id], 0),
+  );
+  const count = $derived(Object.values(cart).reduce((a, b) => a + b, 0));
+  const missing = $derived(data ? Object.keys(cart).filter(basketIssue) : []);
+  const visible = $derived(
+    showUpcoming
+      ? nextMatches
+      : groupActive
+        ? groupedHits.rows
+        : q.trim()
+          ? results
+          : deals,
+  );
+  $effect(() => {
+    if (data) {
+      const currentFilters = JSON.stringify([stores, settings]);
+      const firstLoad = previousFilters === undefined;
+      if (previousFilters === currentFilters) return;
+      previousFilters = currentFilters;
+      if (firstLoad) return;
+      remember("stores", stores);
+      remember("filterSettings", settings);
+      remember("all-stores", stores.length === Object.keys(data.stores).length);
+    }
+  });
+  $effect(() => {
+    if (!data) return;
+    const labels = Object.fromEntries(
+      Object.keys(cart).map((k) => {
+        const row = index[k];
+        return [
+          k,
+          row
+            ? [lineTitle(row), amount(row), data.stores[row.store]]
+                .filter(Boolean)
+                .join(" · ")
+            : cartLabels[k] || k,
+        ];
+      }),
+    );
+    if (JSON.stringify(labels) !== JSON.stringify(cartLabels)) {
+      cartLabels = labels;
+      remember("cartLabels", labels);
+    }
+  });
+  function applyCart(value, undo = false) {
+    undoCart = undo ? null : { ...cart };
+    cart = { ...value };
+    remember("cart", cart);
+  }
+  function change(i, n) {
+    undoCart = null;
+    if (n > 0 && repeatsListing(i, reserved)) {
+      alert(
+        "Samme stregkode fra butikken er allerede i kurven. Ret antallet dér.",
+      );
+      return;
+    }
+    if (n > 0 && i.limit && !i.over && (cart[i.id] || 0) + n > i.limit) {
+      alert("Maks. " + i.limit + " til denne pris.");
+      return;
+    }
+    const k = i.id;
+    cart = { ...cart, [k]: (cart[k] || 0) + n };
+    if (cart[k] < 1) {
+      delete cart[k];
+      done = done.filter((x) => x !== k);
+      remember("done", done);
+    }
+    remember("cart", cart);
+  }
+  function setTarget(id, price) {
+    const value = { ...targets };
+    if (price) value[id] = price;
+    else delete value[id];
+    targets = value;
+    remember("targets", targets);
+  }
+  function toggle(i) {
+    if (saved.includes(i.id)) {
+      saved = saved.filter((k) => k !== i.id);
+      const old = { ...bookmarks };
+      delete old[i.id];
+      bookmarks = old;
+      if (targets[i.id]) setTarget(i.id, null);
+    } else {
+      saved = [i.id, ...saved];
+      bookmarks = { ...bookmarks, [i.id]: bookmark(i, data.stores, day) };
+    }
+    remember("saved", saved);
+    remember("bookmarks", bookmarks);
+  }
+  function stop() {
+    controls?.stop();
+    video?.srcObject?.getTracks().forEach((x) => x.stop());
+  }
+  function dismiss() {
+    stop();
+    modal = "";
+    selected = null;
+    dialog?.close();
+  }
+  function close() {
+    if (modal === "Delt kurv") {
+      incoming = null;
+      navigation.replaceState("/", {});
+    }
+    if (modal === "Detaljer" && !portable) {
+      if (productDepth) history.go(-productDepth);
+      else navigation.replaceState(searchPath(), {});
+    }
+    dismiss();
+  }
+  async function show(m, i = null, fromURL = false, packs = 0, pieces = null) {
+    if (i && !portable && !fromURL) {
+      if (modal !== "Detaljer" || !selected) {
+        navigation.replaceState(searchPath(), {});
+        navigation.pushState(productPath(i, packs), { product: 1 });
+      } else if (selected.id !== i.id) {
+        const depth = productDepth || 1;
+        const previous = {
+          product: depth,
+          detail: {
+            id: selected.id,
+            scroll: dialog.scrollTop,
+            comparison: comparison?.currentView(),
+          },
+        };
+        // A shared link has no in-app search entry yet. Give the close button
+        // a safe destination on this origin before following a second item.
+        if (!productDepth) {
+          navigation.replaceState(searchPath(), {});
+          navigation.pushState(detailPath, previous);
+        } else navigation.replaceState(detailPath, previous);
+        // Leave headroom for the search entry on browsers with a small history.
+        if (depth < 24)
+          navigation.pushState(productPath(i, packs), { product: depth + 1 });
+        else navigation.replaceState(productPath(i, packs), { product: depth });
+      } else {
+        navigation.replaceState(productPath(i, packs), {
+          product: productDepth,
+        });
+      }
+    }
+    const restored = fromURL && i && navigation.detail();
+    const detail = restored && restored.id === i?.id ? restored : null;
+    initialComparison = detail?.comparison ?? null;
+    sharedPacks = packs;
+    sharedPieces = pieces;
+    showQR = false;
+    if (i) missingProduct = "";
+    selected = i;
+    modal = m;
+    manual = "";
+    scanError = "";
+    await tick();
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = detail?.scroll ?? 0;
+  }
+  function go(p) {
+    close();
+    opening = "";
+    if (p === "Scan") {
+      show("Scan");
+      return;
+    }
+    missingProduct = "";
+    page = p;
+    mode = "now";
+    q = "";
+    max = 40;
+    sort = "best";
+    fat = 0;
+    size = "";
+    flavour = "";
+    window.scrollTo(0, 0);
+    if (!portable) navigation.replaceState("/", {});
+  }
+  function search(text) {
+    go("Søg");
+    q = text;
+    if (!portable) navigation.replaceState(searchPath(), {});
+  }
+  async function camera() {
+    scanError = "";
+    if (!navigator.mediaDevices?.getUserMedia) {
+      scanError =
+        "Livekamera kræver HTTPS. Tag et billede af stregkoden eller indtast nummeret.";
+      return;
+    }
+    try {
+      const { BrowserMultiFormatReader } = await import("@zxing/browser");
+      controls = await new BrowserMultiFormatReader().decodeFromConstraints(
+        { video: { facingMode: { ideal: "environment" } } },
+        video,
+        (r, e, c) => {
+          if (r && numericCode(r.getText())) {
+            c.stop();
+            search(r.getText());
+          }
+        },
+      );
+      if (modal !== "Scan") stop();
+    } catch {
+      scanError =
+        "Kameraet kunne ikke åbnes. Brug et billede eller indtast koden.";
+    }
+  }
+  async function photo(e) {
+    const f = e.target.files[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    try {
+      const { BrowserMultiFormatReader } = await import("@zxing/browser");
+      const r = await new BrowserMultiFormatReader().decodeFromImageUrl(url);
+      if (!numericCode(r.getText())) throw Error();
+      search(r.getText());
+    } catch {
+      scanError = "Koden kunne ikke læses. Prøv igen tættere på.";
+    } finally {
+      URL.revokeObjectURL(url);
+      e.target.value = "";
+    }
+  }
+  const pack = $derived(
+    page === "Søg" && !showUpcoming && q.trim()
+      ? packRequest(results, q, (kind) =>
+          (table.kinds.get(kind) || []).filter(
+            (row) => sellerSet.has(row.store) && eligible(row, criteria),
+          ),
+        )
+      : null,
+  );
+  const pieceItems = $derived(
+    namedDrink(selected)
+      ? (table.families.get(selected.family) || []).filter(
+          (row) => sellerSet.has(row.store) && eligible(row, criteria),
+        )
+      : [],
+  );
+  const selectedPieces = $derived(
+    pieceRequest(selected, pieceItems, sharedPieces),
+  );
+  const matches = $derived(
+    selected
+      ? alternatives(
+          selected,
+          comparisonPool(table, allowed, selected, criteria),
+          sellerSet,
+        )
+      : null,
+  );
+  const futurePrices = $derived(
+    selected ? alternatives(selected, nextList, stores) : null,
+  );
+  const category = $derived(comparisonCategory(selected));
+  const comparisonScope = $derived(
+    [
+      storeCount < available.length
+        ? storeCount + " af " + available.length + " butikker"
+        : "",
+      settings.channel === "store"
+        ? "Kun fysiske butikker"
+        : settings.channel === "online"
+          ? "Kun online"
+          : "",
+      settings.onlyOffers ? "Kun tilbud" : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
+  function expandStores() {
+    settings.channel = "all";
+    settings.onlyOffers = false;
+    stores = Object.keys(data.stores);
+  }
+  function openCategory() {
+    const text = category.name;
+    const maxFat = selected.kind === "beef" && beef ? fat : 0;
+    dismiss();
+    search(text);
+    fat = maxFat;
+    sort = "unit";
+  }
+  const hasComparisons = $derived(
+    !!(selected && (category || comparisonScope)) ||
+      [matches, futurePrices].some(
+        (group) =>
+          group &&
+          (group.same.length ||
+            group.related.length ||
+            group.packs.length ||
+            group.conflicts.length),
+      ),
+  );
+  const indication = $derived(
+    selected && !selected.upcoming && !selected.flyer
+      ? gauge(recentChanges(selected, day, 90), selected.price)
+      : null,
+  );
+  function openProduct(e, i) {
+    if (
+      !portable &&
+      (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button > 0)
+    )
+      return;
+    e.preventDefault();
+    show("Detaljer", i);
+  }
+  function scrollHistory() {
+    historyPanel?.scrollIntoView({ block: "start", behavior: "instant" });
+  }
+</script>
+
+<svelte:head>
+  <title
+    >{selected
+      ? lineTitle(selected) +
+        " · " +
+        data.stores[selected.store] +
+        " | PriceScout"
+      : "PriceScout · Sammenlign dagligvarer"}</title
+  >
+</svelte:head>
+
+{#snippet shelf(item, scan, same)}
+  <ShelfCheck
+    {item}
+    {scan}
+    {same}
+    stores={sellerSet}
+    retailers={data.stores}
+    {physical}
+    {day}
+    {date}
+    settings={criteria}
+    {checks}
+    onchange={setChecks}
+    onremove={removeCheck}
+  />
+{/snippet}
+
+<header>
+  <div class="wrap bar">
+    <button class="logo" onclick={() => go("Søg")}>
+      <span><Compass size={27} /></span>PriceScout
+    </button>
+    <nav>
+      {#each tabs as [p, Icon]}<button
+          class={{ active: p === page }}
+          onclick={() => go(p)}
+        >
+          <Icon size={20} />{p}{#if p === "Kurv" && count}<b>
+              {count}
+            </b>{:else if p === "Gemte" && hits}<b aria-hidden="true">
+              {hits}
+            </b>{/if}
+        </button>{/each}
+    </nav>
+    <button
+      class="region"
+      title={area?.name || "Danmark"}
+      onclick={() => show("Butikker")}
+    >
+      <i></i>
+      <span>{area?.name || "DK"}</span>
+      <ChevronDown size={16} />
+    </button>
+  </div>
+</header>
+{#snippet updateNotice()}
+  {#if pending && data && !portable}
+    <div class="latest-prices" role="status">
+      <span>
+        {updateError
+          ? "Ingen forbindelse. Tidligere priser vises stadig."
+          : "Der er nye priser klar."}
+      </span>
+      <button class="pill" onclick={load} disabled={updating}>
+        {updating ? "Henter…" : "Opdatér priser"}
+      </button>
+    </div>
+  {/if}
+{/snippet}
+
+<main class="wrap">
+  {#if !modal}{@render updateNotice()}{/if}
+  {#if data && (portable || data.day < day)}
+    <p class="notice">
+      Priser fra {date(data.day)} · Udløbne tilbud med kendt slutdato er skjult.
+    </p>
+  {/if}
+  {#if missingProduct && data}
+    {#key missingProduct}
+      <LastSeen
+        id={missingProduct}
+        datestamp={date}
+        {day}
+        {search}
+        {portable}
+        retailers={data.stores}
+        local={data.items.find((r) => r.id === missingProduct) ||
+          data.upcoming?.find((r) => r.id === missingProduct)}
+      />
+    {/key}
+  {/if}
+  {#if opening && !data}
+    {#key opening}
+      <SharedProduct id={opening} {date} close={() => go("Søg")} />
+    {/key}
+  {:else if page === "Søg"}
+    <section class={["hero", { compact: q.trim() }]}>
+      {#if !q.trim()}<h1>Find den bedste pris<span>.</span></h1>
+        <p>
+          {storeCount === 1
+            ? "Viser priser fra " +
+              data.stores[available.find((k) => stores.includes(k))] +
+              "."
+            : storeCount
+              ? "Sammenlign dagligvarer på tværs af " +
+                storeCount +
+                " butikker."
+              : "Sammenlign danske dagligvarepriser."}
+        </p>{/if}
+      <form
+        class="search"
+        onsubmit={(e) => {
+          e.preventDefault();
+          searchbox.blur();
+          if (!portable) navigation.replaceState(searchPath(), {});
+        }}
+      >
+        <Search /><input
+          bind:this={searchbox}
+          bind:value={q}
+          maxlength="100"
+          enterkeyhint="search"
+          oninput={() => {
+            if (missingProduct) {
+              missingProduct = "";
+              if (!portable) navigation.replaceState("/", {});
+            }
+            max = 40;
+            fat = 0;
+            size = "";
+            flavour = "";
+          }}
+          placeholder="Søg efter varer eller stregkode"
+          aria-label="Søg efter varer"
+        />
+        {#if q}<button
+            type="button"
+            aria-label="Ryd"
+            onclick={() => search("")}
+          >
+            <X />
+          </button>{/if}
+        <button
+          type="button"
+          class="scan"
+          onclick={() => show("Scan")}
+          aria-label="Scan stregkode"
+        >
+          <ScanBarcode />
+        </button>
+      </form>
+      {#if !q.trim()}<div class="chips">
+          {#each popular as word}<button onclick={() => search(word)}>
+              {word}
+            </button>{/each}
+        </div>{/if}
+    </section>
+  {/if}
+  {#if error}<p>{error}</p>
+    <button class="solid" onclick={load}>Prøv igen</button>
+  {:else if !data}
+    <div class="loading">
+      <progress
+        aria-label="Henter priser"
+        max="100"
+        value={loading || undefined}
+      ></progress>
+      <p>
+        {opening ? "Henter sammenligninger…" : "Henter priser…"}{loading
+          ? " " + loading + " %"
+          : ""}
+      </p>
+    </div>
+  {:else}
+    {#if page === "Kurv"}
+      <div class="row cart-heading">
+        <h1>Indkøbskurv</h1>
+        {#if !portable && Object.keys(cart).some((k) => !done.includes(k))}
+          <button
+            class="pill"
+            aria-label="Del kurv"
+            onclick={() => show("Del kurv")}
+          >
+            <ShareIcon size={16} /> Del
+          </button>
+        {/if}
+      </div>
+      <ListPlanner
+        {items}
+        {table}
+        {cart}
+        {done}
+        {settings}
+        {stores}
+        fees={extraFees}
+        retailers={data.stores}
+        bind:draft
+        onapply={applyCart}
+        onselect={(i) => show("Detaljer", i)}
+        onfilters={() => show("Butikker")}
+      />
+      <StoreFees
+        {fees}
+        {lines}
+        available={nearby}
+        retailers={data.stores}
+        onchange={(updated) => {
+          fees = updated;
+          remember("fees", updated);
+        }}
+      />
+      {#if missing.length}<p>Disse varer er udeladt af summen.</p>
+        {#each missing as k}
+          <div class="line">
+            <span>
+              {cart[k]} × {cartLabels[k] || k}
+              <small>{basketIssue(k)}</small>
+            </span>
+            {#if index[k]?.limit && cart[k] > index[k].limit && !index[k].stale && !index[k].upcoming}
+              <button
+                class="pill"
+                onclick={() => change(index[k], index[k].limit - cart[k])}
+              >
+                Brug {index[k].limit}
+              </button>
+            {/if}
+            <button class="pill" onclick={() => change({ id: k }, -cart[k])}>
+              Fjern
+            </button>
+          </div>
+        {/each}{/if}
+      {#if lines.length}
+        <div class="total">
+          <div>
+            <small>
+              Varer med pris · {lines.reduce(
+                (sum, row) => sum + cart[row.id],
+                0,
+              )} stk.
+            </small>
+            <h2>{money(total)} kr.</h2>
+          </div>
+          <div class="charges">
+            {#if fee}<div>Mine tillæg <span>+{money(fee)} kr.</span></div>{/if}
+            <div>Kendt pant <span>+{money(pant)} kr.</span></div>
+            <strong>
+              {missing.length ? "Delsum" : "I alt"}
+              {money(total + fee + pant)} kr.
+            </strong>
+          </div>
+        </div>
+        <p>
+          {Object.keys(fees).length
+            ? "Vejledende. Kun dine egne tillæg er medregnet. Tjek pant og minimumskøb."
+            : "Vejledende. Pant kan mangle, og fragt er ikke medregnet."}
+        </p>
+        {#if lines.some((i) => i.variants || i.member || i.limited)}<p
+            class="notice"
+          >
+            Tjek variant, butik og medlemskrav for de valgte tilbud.
+          </p>{/if}
+        {#if undoCart}
+          <div class="notice cart-updated" role="status">
+            Kurv opdateret. <button
+              class="pill"
+              onclick={() => applyCart(undoCart, true)}
+            >
+              Fortryd
+            </button>
+          </div>
+        {/if}
+        <BasketPlans
+          {lines}
+          {cart}
+          {done}
+          {missing}
+          {stores}
+          {byCode}
+          {settings}
+          {day}
+          total={total + fee}
+          subtotal={total}
+          {fees}
+          retailers={data.stores}
+          onapply={applyCart}
+        />
+        {#each groups as [s, group]}
+          {#if group.length}<div class="row store-sum">
+              <h2>
+                {data.stores[s]}{#if fees[s]}<small>
+                    + {money(fees[s])} kr. i tillæg
+                  </small>{/if}
+              </h2>
+              <strong>
+                {money(group.reduce((sum, i) => sum + cost(i, cart[i.id]), 0))} kr.
+              </strong>
+            </div>
+            {#each group as i}<div class="line">
+                <button
+                  class={["box", { checked: done.includes(i.id) }]}
+                  aria-label="Købt"
+                  aria-pressed={done.includes(i.id)}
+                  onclick={() => {
+                    undoCart = null;
+                    done = done.includes(i.id)
+                      ? done.filter((x) => x !== i.id)
+                      : [...done, i.id];
+                    remember("done", done);
+                  }}
+                >
+                  {#if done.includes(i.id)}<Check size={18} />{/if}
+                </button>
+                <button
+                  class={["desc", { strike: done.includes(i.id) }]}
+                  onclick={() => show("Detaljer", i)}
+                >
+                  {lineTitle(i)}<small>
+                    {amount(i)} · {money(cost(i, cart[i.id]))} kr.{i.member
+                      ? " · Medlem"
+                      : ""}{i.variants ? " · Tjek variant" : ""}
+                  </small>
+                </button>
+                {@render step(i)}
+              </div>{/each}{/if}
+        {/each}
+        <button
+          class="pill"
+          onclick={() => {
+            if (confirm("Tøm kurven?")) {
+              undoCart = null;
+              cart = {};
+              done = [];
+              remember("cart", cart);
+              remember("done", done);
+            }
+          }}
+        >
+          <Trash2 size={16} />Tøm kurv
+        </button>
+      {:else}<p>Tilføj varer med plusknappen for at samle din indkøbsliste.</p>
+        <button class="solid" onclick={() => go("Søg")}>Find varer</button>{/if}
+    {:else}
+      <div class="row">
+        {#if canGroup}
+          <div class="group-results" role="group" aria-label="Søgeresultater">
+            <button aria-pressed={!grouped} onclick={() => groupResults(false)}>
+              Alle <span>{results.length}</span>
+            </button>
+            <button aria-pressed={grouped} onclick={() => groupResults(true)}>
+              Samlet <span>{groupedHits.rows.length}</span>
+            </button>
+          </div>
+        {:else}
+          <h2>
+            {page === "Gemte"
+              ? "Gemte varer"
+              : showUpcoming
+                ? "Kommende tilbud"
+                : pack?.alternative
+                  ? "Kombinationer"
+                  : q.trim()
+                    ? "Søgeresultater"
+                    : "Aktuelle tilbud"}
+            {#if !pack?.alternative}<small>
+                {page === "Gemte" ? saved.length : visible.length}
+              </small>{/if}
+          </h2>
+        {/if}
+        <button class="pill" onclick={() => show("Butikker")}>
+          <SlidersHorizontal size={16} /> Butikker · {storeCount}
+        </button>
+      </div>
+      {#if page === "Søg"}
+        <div class="view-toggle">
+          <button
+            aria-pressed={!showUpcoming}
+            onclick={() => {
+              mode = "now";
+              max = 40;
+            }}
+          >
+            Nu
+          </button>
+          <button
+            aria-pressed={showUpcoming}
+            onclick={() => {
+              mode = "later";
+              max = 40;
+            }}
+          >
+            <CalendarDays size={15} /> Kommende · {nextMatches.length}
+          </button>
+          <button
+            aria-pressed={settings.onlyOffers}
+            onclick={() => {
+              settings.onlyOffers = !settings.onlyOffers;
+              mode = "now";
+              max = 40;
+            }}
+          >
+            Kun tilbud
+          </button>
+        </div>
+      {/if}
+      {#if q.trim()}
+        <div class="chips sorts">
+          {#each [["best", "Relevans"], ["price", "Laveste pris"], ["unit", querySpec(q).kind === "egg" ? "Pr. æg" : "Kg / liter"]] as [v, l]}<button
+              class={{ chosen: sort === v }}
+              onclick={() => (sort = v)}
+            >
+              {l}
+            </button>{/each}
+          {#if beef}<select aria-label="Fedt" bind:value={fat}>
+              <option value={0}>Alle fedtprocenter</option><option value={12}>
+                Maks. 12 %
+              </option><option value={7}>Maks. 7 %</option>
+            </select>{/if}
+        </div>
+        {#if beerSwitch}
+          <div class="chips beer-filter" role="group" aria-label="Vælg øl">
+            {#each [["Øl", "Øl"], ["Alkoholfri", "Alkoholfri øl"], ["Kun 0,0 %", "Øl 0,0 %"]] as [label, term], position}
+              <button
+                class={{ chosen: beerMode === position }}
+                aria-pressed={beerMode === position}
+                onclick={() => chooseBeer(term)}
+              >
+                {label}
+              </button>
+            {/each}
+          </div>
+        {/if}
+        {#if facets.flavours.length > 1 || facets.sizes.length > 1}
+          <div class="facets">
+            {#if facets.flavours.length > 1}
+              <select
+                aria-label="Variant"
+                bind:value={flavour}
+                onchange={() => {
+                  max = 40;
+                  size = "";
+                }}
+              >
+                <option value="">
+                  {beerSwitch || spec.kind === "spirits" || norm(q) === "kaffe"
+                    ? "Alle typer"
+                    : "Alle varianter"}
+                </option>
+                {#each facets.flavours as option}
+                  <option value={option}>{option}</option>
+                {/each}
+              </select>
+            {/if}
+            {#if facets.sizes.length > 1}
+              <select
+                aria-label="Størrelse"
+                bind:value={size}
+                onchange={() => (max = 40)}
+              >
+                <option value="">Alle størrelser</option>
+                {#each facets.sizes as [k, row]}
+                  <option value={k}>{amount(row)}</option>
+                {/each}
+              </select>
+            {/if}
+          </div>
+        {/if}
+        {#if spec.kind === "beer-free"}
+          <p class="caption">
+            {spec.zeroOnly
+              ? "Kun varer med 0,0 % på butikkens prislinje."
+              : "Alkoholfri omfatter også øl mærket fx 0,5 %. Tjek etiketten."}
+          </p>
+        {/if}
+        {#if /asparg/.test(q.toLowerCase())}<p>
+            Se efter drænet vægt. Vægt og emballage kan variere mellem butikker.
+          </p>{/if}
+      {:else if showUpcoming}<p class="caption">
+          Annoncerede tilbud efter {date(day)}. Priserne gælder fra den viste
+          dato.
+        </p>
+      {:else if page === "Søg"}<p class="caption">
+          Udvalgte varer på tværs af butikker · {date(data.day)}
+        </p>{/if}
+      {#if scanned && page === "Søg" && !showUpcoming}
+        {#key scanned}
+          <BarcodeLookup
+            code={scanned}
+            found={!!byCode.get(codeKey(scanned))?.length}
+            locations={Object.entries(data.areas || {}).filter(
+              ([key]) =>
+                key !== settings.area &&
+                byCode.get(codeKey(scanned))?.some((r) => r.area === key),
+            )}
+            here={byCode
+              .get(codeKey(scanned))
+              ?.some((r) => !r.area || r.area === settings.area)}
+            onarea={(key) => {
+              chooseArea(key);
+              resetFilters();
+            }}
+            visible={results.some((i) => hasCode(i.codes, scanned))}
+            {portable}
+            onfound={found}
+            onreset={resetFilters}
+          />
+          {#if advertised.length}
+            <section class="ad-matches" aria-label="Tilbud på varianten">
+              <strong>Tilbud på varianten</strong>
+              <small>
+                Samme variant og størrelse. Stregkoden står ikke i avisen.
+              </small>
+              {#each advertised as ad (ad.id)}
+                <a
+                  class="row"
+                  href={portable ? "#vare" : productPath(ad)}
+                  onclick={(e) => openProduct(e, ad)}
+                >
+                  <span>
+                    <b>{data.stores[ad.store]}{ad.member ? " · Medlem" : ""}</b>
+                    <small>
+                      {ad.listedVariant || ad.picturedVariant} · {amount(ad)}
+                    </small>
+                    {#if ad.memberOffer}
+                      <small class="bundle">
+                        {ad.memberOffer.program} · {money(ad.memberOffer.price)} kr.
+                      </small>
+                    {/if}
+                  </span>
+                  <strong>{money(ad.price)} kr.</strong><ChevronRight
+                    size={16}
+                  />
+                </a>
+              {/each}
+            </section>
+          {/if}
+          {#if !byCode.get(codeKey(scanned))?.length}
+            {@render shelf(null, scanned, [])}
+            <CommunityPrices
+              index={community}
+              codes={[scanned]}
+              datestamp={date}
+            />
+          {/if}
+        {/key}
+      {/if}
+      {#if page === "Gemte"}
+        {#if checks.length}
+          <details class="check-log">
+            <summary>Mine hyldepriser · {checks.length}</summary>
+            <p>
+              Priser, du selv har noteret, før pant. Tryk på varen for at søge
+              på stregkoden.
+            </p>
+            <CheckLog
+              rows={checks}
+              retailers={data.stores}
+              {date}
+              onremove={removeCheck}
+              onsearch={search}
+            />
+          </details>
+        {/if}
+        <Saved
+          rows={watchRows}
+          stores={data.stores}
+          {picture}
+          {step}
+          href={(row) => (portable ? "#vare" : productPath(row))}
+          {openProduct}
+          {toggle}
+          {setTarget}
+          {shortDate}
+          {search}
+        />
+      {:else}
+        {#if pack?.alternative}
+          <p class="caption">
+            Ingen samlet pakke i den størrelse. Se, hvordan du kan kombinere
+            andre pakker og løse varer.
+          </p>
+        {:else if !visible.length && (!scanned || showUpcoming)}<p>
+            {q.trim()
+              ? "Ingen match i de valgte butikker. Prøv et kortere navn eller vælg flere butikker."
+              : showUpcoming
+                ? "Ingen kommende tilbud i de valgte butikker."
+                : "Ingen markerede tilbud. Søg efter en vare for at se priser."}
+          </p>{/if}
+        {#if pack}
+          {#key [pack.family, pack.container, pack.volumes, pack.count, pack.explicitCount].join(":")}
+            <PackComparison
+              request={pack}
+              {index}
+              settings={criteria}
+              linkOrigin={portable ? "" : linkOrigin}
+              fees={extraFees}
+              items={(table.families.get(pack.family) || []).filter(
+                (row) =>
+                  eligible(row, criteria) &&
+                  (!pack.container || row.container === pack.container),
+              )}
+              {stores}
+              retailers={data.stores}
+              {cart}
+              {done}
+              onselect={(o) => show("Detaljer", o)}
+              onapply={(value) => {
+                applyCart(value);
+                go("Kurv");
+              }}
+            />
+          {/key}
+        {/if}
+        {#if groupActive}
+          <p class="group-hint">
+            Samme stregkode og størrelse vises samlet til laveste pris for én
+            pakke. Åbn varen for at se butikkerne.
+          </p>
+        {/if}
+        <div class={q.trim() ? "results" : "grid"}>
+          {#each visible.slice(0, max) as i (i.id)}
+            <article>
+              <a
+                class="product"
+                href={portable ? "#vare" : productPath(i)}
+                data-sveltekit-preload-data="off"
+                onclick={(e) => openProduct(e, i)}
+              >
+                {@render picture(i)}
+                {#if !q.trim() && !showUpcoming && dealBadge(i, day)}
+                  <span class="deal-badge">{dealBadge(i, day)}</span>
+                {/if}
+                <div class="copy">
+                  <small class="seller">
+                    <span class={"dot " + i.store}></span>{data.stores[
+                      i.store
+                    ]}{i.member
+                      ? " · Medlem"
+                      : i.flyer
+                        ? " · Avis"
+                        : i.online
+                          ? " · Online"
+                          : ""}{hasCode(i.possibleCodes, q.trim())
+                      ? " · Muligt match"
+                      : ""}
+                  </small>
+                  {#if i.stale}<small class="starts">
+                      Ældre pris · {date(i.sourceDay)}
+                    </small>
+                  {:else if i.upcoming}<small class="starts">
+                      Fra {shortDate(i.starts)}
+                    </small>{/if}
+                  <strong>{lineTitle(i)}</strong>
+                  <small>
+                    {#if groupedHits?.counts.has(i.id)}
+                      {i.weightBasis ||
+                      i.kind === "pepsi-max" ||
+                      i.preparedMl ||
+                      i.kind === "beer" ||
+                      i.kind === "spirits" ||
+                      i.abv != null ||
+                      i.kind === "beer-free"
+                        ? lineDetail(i)
+                        : amount(i)} ·
+                      <span class="seller-count">
+                        {groupedHits.counts.get(i.id)} butikker
+                      </span>
+                    {:else}
+                      {i.variantConflict === "caffeine"
+                        ? "Tjek koffein på etiketten"
+                        : i.variantConflict
+                          ? "Tjek varianten på etiketten"
+                          : i.sizeConflict
+                            ? "Tjek pakkestørrelse"
+                            : lineDetail(i)}
+                    {/if}
+                  </small>
+                  {#if i.bundle}<small class="bundle">
+                      {i.bundle.count} stk. for {money(i.bundle.price)} kr.
+                    </small>{/if}
+                  {#if i.memberOffer}<small class="bundle member-note">
+                      {i.memberOffer.program} · {money(i.memberOffer.price)} kr.
+                    </small>{/if}
+                </div>
+                <div class="price">
+                  <strong>
+                    {i.fromPrice ? "Fra " : ""}{money(i.price)} <em>kr.</em>
+                  </strong><small>
+                    {unit(i) || amount(i)}
+                  </small>
+                </div>
+              </a>
+              <button
+                class={["heart", { liked: saved.includes(i.id) }]}
+                onclick={() => toggle(i)}
+                aria-label="Gem vare"
+              >
+                <Heart
+                  size={19}
+                  fill={saved.includes(i.id) ? "currentColor" : "none"}
+                />
+              </button>
+              {@render step(i)}
+            </article>
+          {/each}
+        </div>
+        {#if visible.length > max}<button
+            class="solid more"
+            onclick={() => (max += 40)}
+          >
+            Vis flere
+          </button>{/if}
+      {/if}
+    {/if}
+    <footer>
+      <button onclick={() => show("Butikker")}>
+        <Info size={16} /> Kædepriser · Se kilder og datoer
+      </button>{#if !portable}<a href="/docs">API ↗</a>{/if}
+    </footer>
+  {/if}
+</main>
+{#snippet picture(i)}
+  <div class="pic">
+    {#if i.image && !portable && photos}<img
+        {@attach thumbnail(i.id)}
+        src={undefined}
+        alt=""
+        referrerpolicy="no-referrer"
+        onload={(e) => {
+          e.currentTarget.dataset.loaded = "yes";
+          e.currentTarget.style.display = "";
+        }}
+        loading="lazy"
+        onerror={(e) => (e.currentTarget.style.display = "none")}
+      />{/if}
+    <ShoppingBag size={26} />
+  </div>
+{/snippet}
+{#snippet step(i)}
+  {#if !i.upcoming && !i.fromPrice && !i.variableWeight && !i.stale && !i.variantConflict && !i.strengthConflict && (!i.area || i.area === settings.area)}<div
+      class={["step", { added: cart[i.id] }]}
+    >
+      {#if cart[i.id]}<button
+          aria-label="Fjern én"
+          onclick={() => change(i, -1)}
+        >
+          <Minus size={16} />
+        </button>{cart[i.id]}{/if}
+      <button aria-label="Tilføj til kurv" onclick={() => change(i, 1)}>
+        <Plus size={19} />
+      </button>
+    </div>{/if}
+{/snippet}
+<dialog
+  class={{ "compare-prices": hasComparisons }}
+  aria-label={selected
+    ? lineTitle(selected) + " · " + data.stores[selected.store]
+    : modal}
+  bind:this={dialog}
+  onclose={stop}
+  oncancel={(e) => {
+    e.preventDefault();
+    close();
+  }}
+>
+  <div class="row">
+    {#if selected && productDepth > 1}
+      <button
+        class="pill product-back"
+        aria-label="Tilbage til forrige vare"
+        onclick={() => history.back()}
+      >
+        <ChevronLeft size={18} /> Tilbage
+      </button>
+    {:else}
+      <h2 style="margin-right:auto">{modal}</h2>
+    {/if}
+    {#if selected && !portable}
+      <button
+        class="pill save-detail"
+        aria-pressed={saved.includes(selected.id)}
+        aria-label={saved.includes(selected.id)
+          ? "Fjern fra gemte"
+          : "Gem vare"}
+        onclick={() => toggle(selected)}
+      >
+        <Heart
+          size={17}
+          fill={saved.includes(selected.id) ? "currentColor" : "none"}
+        />
+      </button>
+      {#if phoneLink}
+        <button
+          class="pill qr-toggle"
+          aria-label="Vis QR-kode"
+          aria-expanded={showQR}
+          onclick={() => {
+            showQR = !showQR;
+            dialog.scrollTop = 0;
+          }}
+        >
+          <QrCode size={17} />
+        </button>
+      {/if}
+      {#key detailPath}
+        <Share
+          title={lineTitle(selected) + " · " + data.stores[selected.store]}
+          url={linkOrigin + detailPath}
+        />
+      {/key}
+    {/if}
+    <button class="pill" aria-label="Luk" onclick={close}>
+      <X size={20} />
+    </button>
+  </div>
+  {#if showQR && phoneLink && (selected || modal === "Butikker")}
+    {#key linkOrigin + detailPath}
+      <PhoneLink url={linkOrigin + detailPath} />
+    {/key}
+  {/if}
+  {#if modal === "Butikker" || selected}{@render updateNotice()}{/if}
+  {#if modal === "Del kurv"}
+    {#if sharePath}
+      <p>
+        Linket indeholder kun varenumre og antal for de varer, du mangler at
+        købe. Åbn det på samme Wi-Fi, mens computeren er tændt.
+      </p>
+      {#key linkOrigin + sharePath}
+        <Share
+          basket
+          title="Min indkøbskurv · PriceScout"
+          url={linkOrigin + sharePath}
+        />
+        {#if phoneLink}
+          <PhoneLink url={linkOrigin + sharePath} />
+        {:else}
+          <p>Dette link virker kun på denne computer.</p>
+        {/if}
+      {/key}
+    {:else}
+      <p>Kurven er for stor til et kort link. Prøv med færre varer.</p>
+    {/if}
+  {:else if modal === "Delt kurv" && data}
+    <SharedBasket
+      {incoming}
+      {index}
+      {cart}
+      {done}
+      {settings}
+      fees={extraFees}
+      stores={data.stores}
+      areas={data.areas || {}}
+      onarea={chooseArea}
+      onapply={(value) => {
+        applyCart(value);
+        close();
+      }}
+    />
+  {/if}
+  {#if modal === "Butikker" && data}
+    {#if Object.keys(data.areas || {}).length}
+      <label class="row area-choice">
+        <strong>Område</strong>
+        <select
+          aria-label="Område"
+          value={settings.area}
+          onchange={(e) => chooseArea(e.currentTarget.value)}
+        >
+          <option value="">Danmark</option>
+          {#each Object.entries(data.areas).sort( (a, b) => a[1].name.localeCompare(b[1].name, "da") ) as [key, details]}
+            <option value={key}>{details.name}</option>
+          {/each}
+        </select>
+      </label>
+      <small class="area-help">
+        {area
+          ? "Tjek afhentning, leveringsområde og gebyrer."
+          : "Vælg en by for lokale priser og afhentning."}
+      </small>
+    {/if}
+    <div class="chips channel" role="group" aria-label="Vis priser fra">
+      {#each [["all", "Alle"], ["store", "Fysisk butik"], ["online", "Online"]] as [key, text]}
+        <button
+          class={{ chosen: settings.channel === key }}
+          aria-pressed={settings.channel === key}
+          onclick={() => chooseChannel(key)}
+        >
+          {text}
+        </button>
+      {/each}
+    </div>
+    <label class="line membership">
+      <input type="checkbox" bind:checked={settings.member} />Vis også
+      medlemspriser
+    </label>
+    {#if data.directory?.branches.length && day >= data.directory.day && Date.parse(day) - Date.parse(data.directory.day) <= 35 * 86400000}
+      <Branches
+        directory={data.directory}
+        names={data.stores}
+        {physical}
+        {date}
+        choose={(ids) => {
+          stores = [...ids];
+          settings.channel = "store";
+        }}
+      />
+    {/if}
+    <Stores
+      bind:stores
+      {available}
+      hits={shopHits}
+      term={q.trim()}
+      upcoming={showUpcoming}
+      names={data.stores}
+      dates={data.dates}
+      totals={coverage}
+      {area}
+      {date}
+      count={storeCount}
+      onall={() => (stores = Object.keys(data.stores))}
+    />
+    {#if !portable}
+      {#if phoneLink}
+        <button
+          class="pill offline show-mobile"
+          aria-expanded={showQR}
+          onclick={() => {
+            showQR = !showQR;
+            dialog.scrollTop = 0;
+          }}
+        >
+          <QrCode size={17} />{showQR
+            ? "Skjul QR-kode"
+            : "Åbn PriceScout på telefonen"}
+        </button>
+      {/if}
+      <button class="pill offline" disabled={downloading} onclick={offlineCopy}>
+        {downloading ? "Henter …" : "Hent offlinekopi med min liste"}
+      </button>
+      <p>
+        Indeholder priser, din kurv, hyldepriser, gemte varer og filtre. Åbn
+        filen i en browser før du går. Ændringer bliver i kopien.
+      </p>
+      <a href="/offline.html" download="PriceScout.html">Hent kun kataloget</a>
+      {#if failedDownload}<p role="status">
+          Kunne ikke hente din liste. Prøv igen eller hent kun kataloget.
+        </p>{/if}
+    {/if}
+    <details class="store-sources">
+      <summary>Privatliv og produktbilleder</summary>
+      <p>
+        Ingen cookies, annoncer eller besøgsstatistik. Kurv, gemte varer,
+        filtre, gebyrer og egne hyldepriser gemmes i denne browser. Du kan
+        slette dem ved at rydde webstedsdata.
+      </p>
+      <p>
+        Stregkodebilleder aflæses på enheden. Når du beder om et eksternt
+        opslag, kan stregkoden sendes til Madpris.
+      </p>
+      {#if !portable}
+        <label class="line membership">
+          <input
+            type="checkbox"
+            checked={photos}
+            onchange={(e) => {
+              photos = e.currentTarget.checked;
+              remember("photos", photos);
+            }}
+          />Vis produktbilleder
+        </label>
+        <p>
+          PriceScout henter billeder fra udvalgte leverandører via den lokale
+          server. Den sender hverken din søgning eller browserens cookies
+          videre.
+        </p>
+      {/if}
+    </details>
+    <details class="store-sources">
+      <summary>Om priser og kilder</summary>
+      <p>
+        Danmark · DKK · Datoen viser den seneste registrering i kilden. Butikken
+        kan være udsolgt. Tjek tilbud, pant og begrænsninger.
+      </p>
+      <p>
+        Priser fra butikkernes egne kataloger og tilbudsaviser, Coop Medlem,
+        Netto+, Hverdag, Tilbudsugen, MineTilbud, Madpris og Daglige Priser.
+        Lokale netpriser fra blandt andre Wolt, SPARtid og Min Købmand Klik &
+        Hent. Vareudvalg og dækning varierer. Åbn en vare for at se kilden.
+      </p>
+    </details>
+    <div class="store-actions">
+      <button class="solid" onclick={close}>Vis varer</button>
+    </div>
+  {:else if modal === "Scan"}
+    {#if liveCamera}<video bind:this={video} autoplay muted playsinline></video>
+      <button class="solid" onclick={camera}>
+        <ScanBarcode />Start kamera
+      </button>{:else}<p>
+        Tag et skarpt billede af hele stregkoden, eller indtast nummeret.
+        Livekamera kræver HTTPS.
+      </p>{/if}
+    <label class="pill">
+      <Camera />Tag eller vælg billede<input
+        hidden
+        type="file"
+        accept="image/*"
+        onchange={photo}
+      />
+    </label>
+    {#if scanError}<p>{scanError}</p>{/if}
+    <form
+      class="search"
+      onsubmit={(e) => {
+        e.preventDefault();
+        if (!numericCode(manual.trim())) {
+          scanError = "Indtast 8, 12, 13 eller 14 cifre.";
+          return;
+        }
+        search(manual.trim());
+      }}
+    >
+      <input
+        aria-label="Stregkode"
+        inputmode="numeric"
+        pattern={"[0-9]{8,14}"}
+        required
+        placeholder="Indtast stregkode"
+        bind:value={manual}
+      /><button><Search /></button>
+    </form>
+    <p>
+      Søger i registrerede stregkoder. Ikke alle butikker oplyser stregkoder.
+      Billeder læses kun på din enhed. Du kan vælge et eksternt opslag, hvis
+      varen mangler.
+    </p>
+  {:else if selected}
+    <div class="product-view">
+      <div class="product-summary">
+        <div class="detail">
+          {@render picture(i)}
+          <div>
+            <small>
+              {data.stores[i.store]} · {date(
+                i.sourceDay || data.dates[i.store],
+              )}
+            </small>
+            <h2>
+              {i.drinkName ||
+              (i.kind === "pepsi-max" && !i.groupOffer) ||
+              (i.source === "madpris" && (i.packSource || i.ratePack)) ||
+              i.family === "monster ultra white" ||
+              i.family === "monster ultra vice guava"
+                ? lineTitle(i)
+                : i.name}
+            </h2>
+            <p>
+              {amount(i)}
+              {i.container === "bottle"
+                ? " · Flaske"
+                : i.container === "can"
+                  ? " · Dåse"
+                  : ""}
+              {i.limited ? "· Ikke i alle butikker" : ""}
+            </p>
+          </div>
+        </div>
+        {#if i.area}<p class="notice">
+            Lokal pris · {i.branch}. Tjek afhentning, levering og dagens pris
+            hos butikken.
+            {#if i.area !== settings.area && data.areas[i.area]}
+              <button class="pill" onclick={() => chooseArea(i.area)}>
+                Vælg {data.areas[i.area].name}
+              </button>
+            {/if}
+          </p>{/if}
+        {#if i.variantConflict === "caffeine"}
+          <p class="notice">
+            Butikken kalder varen koffeinfri, men andre butikker oplyser koffein
+            for samme stregkode. Tjek etiketten. Vi udelader denne pris fra
+            kurven.
+          </p>
+        {:else if i.variantConflict}
+          <p class="notice">
+            Butikkens varenavn og producentens stregkode peger på forskellige
+            varianter. Tjek etiketten. Vi udelader denne pris fra kurven.
+          </p>
+        {:else if i.strengthConflict}
+          <p class="notice">
+            Forskellige oplysninger om alkoholindholdet. Tjek etiketten.
+          </p>
+        {:else if i.kind === "beer-free" && i.abv !== 0}
+          <p class="notice">
+            {#if i.freeSource === "gtin"}
+              En anden butik viser samme stregkode som alkoholfri.
+            {:else}
+              Vist som alkoholfri hos butikken.
+            {/if}
+            {#if i.abv != null}
+              Oplyst alkoholindhold er {String(i.abv).replace(".", ",")} %.
+            {:else}
+              Den præcise alkoholprocent er ukendt.
+            {/if}
+            Tjek etiketten.
+          </p>
+        {/if}
+        {#if i.preparedMl}<p class="notice">
+            Giver {amount({ qty: i.preparedMl, unit: "ml" })} efter opblanding.
+            {#if i.qty && !i.sizeConflict}
+              Literprisen gælder koncentratet i flasken.
+            {:else}
+              Flaskens indhold er ukendt, så vi viser kun prisen pr. pakke.
+            {/if}
+          </p>{/if}
+        {#if i.weightBasis}<p class="notice">
+            {#if i.weightBasis === "drained"}
+              {i.totalWeightG} g i alt · {i.qty} g drænet. Kilopris og indkøbsliste
+              bruger den drænede vægt.
+            {:else if i.weightBasis === "retailer"}
+              {i.totalWeightG} g i alt. Butikkens kilopris er beregnet på {i.qty}
+              g. Listen bruger denne vægt.
+            {:else}
+              Butikken oplyser {i.totalWeightG} g. Drænet vægt er ukendt, så vi viser
+              kun prisen pr. pakke.
+            {/if}
+          </p>{/if}
+        {#if i.stale}<p class="notice">
+            Ældre pris fra {date(i.sourceDay)}. Tjek den i butikken. Prisen er
+            udeladt af kurvens beregninger.
+          </p>{/if}
+        {#if i.reportedMeasure && i.sizeConflict}<p class="notice">
+            Wolt oplyser {amount(i.reportedMeasure)}. Mængden er usikker, så vi
+            udelader enhedsprisen. Tjek etiketten i butikken.
+          </p>
+        {:else if i.reportedMeasure && i.sizeSource === "volume-gtin"}<p>
+            Wolt oplyser {amount(i.reportedMeasure)}. Vi bruger
+            {amount({ qty: i.qty, unit: i.unit })} i alt fra samme stregkode hos en
+            anden butik.
+          </p>
+        {:else if i.ratePack && i.sizeConflict}<p class="notice">
+            Butikkens enhedspris og mængde passer ikke sammen. Tjek
+            pakkestørrelsen i butikken.
+          </p>
+        {:else if i.sizeConflict}<p class="notice">
+            Uenighed om pakkestørrelse. Tjek etiketten før du sammenligner.
+          </p>{/if}
+        {#if i.packSource && !i.sizeConflict}<p>
+            {i.packCount} stk. i pakken · {amount({ qty: i.qty, unit: i.unit })} i
+            alt.
+            {#if i.packSource === "sku-rate"}
+              Antallet er beregnet ud fra den samlede mængde og kontrolleret med
+              butikkens enhedspris.
+            {:else if i.packSource === "gtin-rate"}
+              Mængden er kontrolleret med stregkoden og butikkens enhedspris.
+            {:else if i.packSource === "photo-rate"}
+              Antallet er tjekket på butikkens billede og med enhedsprisen.
+            {/if}
+          </p>
+        {:else if i.reportedUnitMl && !i.sizeConflict}<p>
+            Butikken angiver {i.reportedUnitMl} ml pr. stk. Pakken er knyttet til
+            samme stregkode hos andre butikker. Tjek antallet.
+          </p>{/if}
+        {#if i.scheduled}<p class="notice">
+            Planlagt pris fra {date(i.starts)}. Tjek den i butikken.
+          </p>{/if}
+        {#if i.upcoming}<p class="notice">
+            Kommende tilbud · Gælder først {date(i.starts)}
+          </p>{/if}
+        {#if i.listedVariant}
+          <p>
+            {i.picturedVariant
+              ? "Varianten er vist i avisen."
+              : "Varianten står i appens liste."}
+            Tjek lageret i din butik.
+          </p>
+        {:else if i.picturedVariant}
+          <p class="notice">
+            Avisen viser {i.picturedVariant}. Tilbuddet gælder flere varianter.
+            Kontrollér pakken i butikken.
+          </p>
+        {/if}
+        {#if i.source === "coop-member" || i.source === "netto-plus"}<p>
+            {sourceName(i, data.stores)} · Fra {date(i.starts)}. Tjek variant og
+            pakning hos butikken.
+          </p>
+        {:else if i.flyer}<p>
+            Tilbudsavis via {sourceName(i, data.stores)} · Fra {date(i.starts)}.
+            Tjek variant og pakning i avisen.
+          </p>{:else if coop.includes(i.store)}<p>
+            Udvalgt tilbud. Kontrollér varianter, betingelser og dato i avisen.
+          </p>{/if}
+        {#if i.machineRead}<small>
+            Automatisk aflæst fra avisen. Kontrollér pris og vilkår på side {i.flyerPage}.
+          </small>{/if}
+        {#if i.variableWeight}<small>
+            Vej selv eller variabel vægt. Slutprisen afhænger af pakken.
+          </small>{/if}
+        {#if i.online || onlineStores.includes(i.store)}<p>
+            Onlinepris før levering og gebyrer.
+          </p>{/if}
+        {#if i.preorder}<p class="notice">
+            Bestil på forhånd. Aftal tidspunkt for afhentning eller levering med
+            butikken.
+          </p>{/if}
+        <div class="row">
+          <div>
+            <h2>{i.fromPrice ? "Fra " : ""}{money(i.price)} kr.</h2>
+            {unit(i)}
+            {i.deposit ? " + " + money(i.deposit) + " kr. pant" : ""}
+          </div>
+          {#if !i.member || settings.member}{@render step(i)}{/if}
+        </div>
+        {#if i.minimumUnits}
+          <p>
+            Mindstekøb på {i.minimumUnits} stk. Butikken viser {money(
+              i.listedUnitPrice,
+            )} kr. pr. stk. inkl. pant. Hele købet koster {money(
+              i.price + i.deposit,
+            )} kr. inkl. pant.
+          </p>
+        {:else if i.depositIncluded}
+          <p>
+            Butikken viser {money(i.price + i.deposit)} kr. inkl. pant. Her vises
+            panten separat.
+          </p>
+        {:else if i.depositSource === "no-dk-pant"}
+          <p>Butikken oplyser, at varen sælges uden dansk pant.</p>
+        {:else if i.expectedDeposit}
+          <p class="notice">
+            Tjek pant ved betaling. Butikken viser {money(i.deposit)} kr. Ud fra emballagen
+            forventer vi {money(i.expectedDeposit)} kr. Kurven bruger butikkens beløb.
+          </p>
+        {:else if i.depositSource === "pant-rate"}
+          <small>
+            Pant beregnet ud fra emballage og antal. Tjek beløbet ved betaling.
+          </small>
+        {/if}
+        {#if i.memberOffer && index[i.memberOffer.id]}
+          <button
+            class="alt-evidence"
+            onclick={() => show("Detaljer", index[i.memberOffer.id])}
+          >
+            {i.memberOffer.program} · {money(i.memberOffer.price)} kr. med appen
+            <ChevronRight size={16} />
+          </button>
+        {:else if i.publicOffer && index[i.publicOffer.id]}
+          <button
+            class="alt-evidence"
+            onclick={() => show("Detaljer", index[i.publicOffer.id])}
+          >
+            Uden app · {money(i.publicOffer.price)} kr.
+            <ChevronRight size={16} />
+          </button>
+        {/if}
+        {#if i.flyerChoices?.length}
+          <label class="ad-choice">
+            <span>Varianter i tilbuddet</span>
+            <select
+              value={i.id}
+              onchange={(e) => show("Detaljer", index[e.currentTarget.value])}
+            >
+              {#if !i.listedVariant}<option value={i.id} disabled>
+                  Vælg variant
+                </option>{/if}
+              {#each i.flyerChoices as id}
+                {#if index[id]?.listedVariant}<option value={id}>
+                    {index[id].listedVariant}
+                  </option>{/if}
+              {/each}
+            </select>
+          </label>
+        {/if}
+        {#if i.crate && i.deposit == null}
+          <small>
+            Pant for både kasse og flasker kan komme oveni. Beløbet er ukendt.
+          </small>
+        {/if}
+        {#if saved.includes(i.id) && !i.variants && !i.groupOffer && !i.fromPrice && !i.variableWeight && !i.sizeConflict && !i.variantConflict && !i.strengthConflict}
+          {#key i.id}
+            <TargetPrice
+              target={targets[i.id]}
+              onchange={(v) => setTarget(i.id, v)}
+            />
+          {/key}
+        {/if}
+        {#if !i.flyer && !i.upcoming}
+          <button class="jump-history" onclick={scrollHistory}>
+            <span>{indication?.label || "Se prishistorik"}</span>
+            {#if indication || i.drops?.window_365_ends === day}<small>
+                {#if indication}90 dage · Median {money(indication.mid)} kr.{/if}
+                {#if i.drops?.window_365_ends === day && !i.stale}<span
+                    class="low-usual"
+                  >
+                    Typisk ved prisfald · {money(i.drops.typical_low)} kr.
+                  </span>{/if}
+              </small>{/if}
+            <ChevronDown size={16} />
+          </button>
+        {/if}
+        {#if i.drops?.estimate && i.drops.window_365_ends === day && !i.stale}
+          <button class="estimate-link" onclick={scrollHistory}>
+            Skøn · Muligt prisfald {shortDate(i.drops.estimate.from)} – {shortDate(
+              i.drops.estimate.through,
+            )}
+            <ChevronDown size={14} />
+          </button>
+        {/if}
+        {#if i.suggestedListing && index[i.suggestedListing]}
+          <button
+            class="alt-evidence"
+            onclick={() => show("Detaljer", index[i.suggestedListing])}
+          >
+            Se længere historik for muligt match hos {data.stores[i.store]}
+            <ChevronRight size={16} />
+          </button>
+        {/if}
+        {#if i.bestBefore}<p class="notice">
+            Bedst før {date(i.bestBefore)}. Tjek dato og vilkår hos butikken.
+          </p>{/if}
+        {#if i.discountThreshold}<p>
+            Butikken viser mængderabat fra {i.discountThreshold} stk. Den præcise
+            rabat er ukendt. Kurven bruger enkeltprisen.
+          </p>{/if}
+        {#if i.member}
+          <p class="notice">
+            Medlemspris. {i.memberProgram
+              ? "Kræver " + i.memberProgram + " appen."
+              : i.source === "coop-member"
+                ? "Kræver medlemskab af Coop."
+                : i.source === "netto-plus"
+                  ? "Kræver Netto+ appen."
+                  : "Kræver medlemskab."}
+            {#if !settings.member}
+              <button class="pill" onclick={() => (settings.member = true)}>
+                Vis også medlemspriser
+              </button>
+            {/if}
+          </p>
+        {/if}
+        {#if i.bundle}<p class="bundle">
+            {i.bundle.count} stk. for {money(i.bundle.price)} kr. · {money(
+              i.bundle.price / i.bundle.count,
+            )} kr. pr. stk. ved køb af {i.bundle.count}
+          </p>{/if}
+        {#if i.otherObservation}<small>
+            En anden kilde, Madpris, viste {money(i.otherObservation.price)} kr. den
+            {date(i.otherObservation.day)}. Priser kan variere lokalt.
+          </small>{/if}
+        {#if i.fromPrice}<small>
+            Fra-pris · Vælg variant i butikken for at se den præcise pris.
+          </small>{/if}
+        {#if i.limitEvidence}
+          <p>
+            En avis med samme navn, størrelse og pris angiver maks. {i.limit} stk.
+            Vi bruger den grænse i kurven til og med {date(
+              i.limitEvidence.through,
+            )}. Tjek variant og vilkår.
+          </p>
+          {#if index[i.limitEvidence.id]}
+            <button
+              class="alt-evidence"
+              onclick={() => show("Detaljer", index[i.limitEvidence.id])}
+            >
+              Se tilbuddet i avisen
+              <ChevronRight size={16} />
+            </button>
+          {/if}
+        {:else if i.limit}<p>
+            Maks. {i.limit} stk. til prisen. {i.over
+              ? "Derefter " + money(i.over) + " kr. pr. stk."
+              : ""}
+          </p>{/if}
+        {#if i.ends && i.ends < "2099"}<p>
+            Registreret til {date(i.ends)}
+          </p>{/if}
+        {#each i.future || [] as f}<p>
+            Fra {date(f.day)} · {money(f.price)} kr.
+          </p>{/each}
+        {#if i.flyerLink || i.machineRead}<a
+            href={i.flyerLink || i.link}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Se side {i.flyerPage} i avisen ↗
+          </a>
+        {:else if i.link}<a href={i.link} target="_blank" rel="noreferrer">
+            {i.shelfLink
+              ? "Se hylden hos butikken"
+              : i.source === "tilbudsugen"
+                ? "Se tilbuddet"
+                : "Se hos butikken"} ↗
+          </a>{/if}
+        {#key i.id}
+          <QuantityPrice
+            item={i}
+            fees={extraFees}
+            initialPacks={sharedPacks}
+            onquantity={setSharedPacks}
+            same={matches.same}
+            future={futurePrices.same}
+            {cart}
+            {index}
+            {day}
+            {shortDate}
+            settings={criteria}
+            stores={sellerSet}
+            retailers={data.stores}
+            onselect={(row, n) => show("Detaljer", row, false, n)}
+            onapply={(value) => {
+              applyCart(value);
+              dismiss();
+              go("Kurv");
+            }}
+          />
+          {#if selectedPieces}
+            <PackComparison
+              request={selectedPieces}
+              {index}
+              settings={criteria}
+              anchor={i}
+              items={pieceItems}
+              onpieces={setSharedPieces}
+              fees={extraFees}
+              {stores}
+              retailers={data.stores}
+              {cart}
+              {done}
+              onselect={(row) => show("Detaljer", row)}
+              onapply={(value) => {
+                applyCart(value);
+                dismiss();
+                go("Kurv");
+              }}
+            />
+          {/if}
+          {@render shelf(i, scanned, matches.same)}
+        {/key}
+      </div>
+      {#key i.id}
+        <Compare
+          bind:this={comparison}
+          initialView={initialComparison}
+          item={i}
+          exactFirst={groupActive && groupedHits.counts.has(i.id)}
+          {category}
+          scope={comparisonScope}
+          oncategory={openCategory}
+          onexpand={expandStores}
+          {matches}
+          future={futurePrices}
+          retailers={data.stores}
+          href={(o) => (portable ? "#vare" : productPath(o))}
+          onselect={openProduct}
+        />
+        {#if !i.flyer && !i.upcoming}
+          <div class="history-panel" bind:this={historyPanel}>
+            <History
+              item={i}
+              same={matches.same}
+              stores={data.stores}
+              {day}
+              onselect={(o) => show("Detaljer", o)}
+            />
+          </div>
+        {/if}
+      {/key}
+      <div class="product-source">
+        {#key i.id}
+          <CommunityPrices
+            index={community}
+            codes={i.codes.filter((c) => !i.localCodes?.includes(c))}
+            datestamp={date}
+          />
+        {/key}
+        <p class="evidence">
+          Kilde · {sourceName(i, data.stores)}
+          {i.codeSource === "madpris-sku" ? " · Stregkode fra Madpris" : ""}
+        </p>
+        <small>{i.codes.join(" · ") || i.id}</small>
+        {#if i.packLabels?.length}
+          <small>
+            Emballage og variant ·
+            {#each i.packLabels as label, n}
+              {n ? " · " : ""}
+              <a href={label.url} target="_blank" rel="noreferrer">
+                {label.source} (PDF)
+              </a>
+            {/each}
+          </small>
+        {/if}
+        {#if i.possibleCodes?.length}<small>
+            Mulig stregkode · {i.possibleCodes.join(" · ")}. Matchet på navn,
+            mærke og størrelse.
+          </small>{/if}
+        {#if i.name !== lineTitle(i)}<small>{i.name}</small>{/if}
+        {#if i.choiceSource}<small>Variant · {i.choiceSource}</small>{/if}
+        {#if i.variantLink}<small>
+            <a href={i.variantLink} target="_blank" rel="noreferrer">
+              Se varianten hos Tilbudsugen ↗
+            </a>
+          </small>{/if}
+      </div>
+    </div>
+  {/if}
+</dialog>

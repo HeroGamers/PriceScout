@@ -1,0 +1,98 @@
+[
+  {
+    "source": "Carlsberg Danmark 2026",
+    "url": "https://shop.carlsbergdanmark.dk/-/media/DK/PDFs/Prislister/2026/Prisliste-Januar-2026_Off-trade_LOW.pdf",
+    "types": [
+      {
+        "page": 15, "kind": "coca-cola", "ml": 250, "container": "bottle",
+        "labels": {
+          "Original": {"54490086": 1}
+        }
+      },
+      {
+        "page": 15, "kind": "coca-cola", "ml": 330, "container": "can",
+        "labels": {
+          "Original": {"5740700976483": 1, "5701872203005": 1, "5740700992612": 6, "5740700991707": 24},
+          "Zero": {"5740700976476": 1, "5740700982972": 1, "5740700982958": 6}
+        }
+      },
+      {
+        "page": 16, "kind": "coca-cola", "ml": 330, "container": "can",
+        "labels": {
+          "Zero": {"5740700982927": 24}
+        }
+      },
+      {
+        "page": 17, "kind": "coca-cola", "ml": 250, "container": "bottle",
+        "labels": {
+          "Original": {"57095882": 1, "5740700975677": 24},
+          "Zero": {"57095929": 1, "5740700975646": 24}
+        }
+      },
+      {
+        "page": 18, "kind": "coca-cola", "ml": 500, "container": "bottle",
+        "labels": {
+          "Original": {"57045399": 1},
+          "Zero": {"57095936": 1},
+          "Zero Lime": {"57112947": 1},
+          "Zero Koffeinfri": {"57112930": 1}
+        }
+      },
+      {
+        "page": 19, "kind": "coca-cola", "ml": 1250, "container": "bottle",
+        "labels": {
+          "Original": {"5740700987571": 4},
+          "Zero": {"5740700982828": 4}
+        }
+      },
+      {
+        "page": 19, "kind": "coca-cola", "ml": 1500, "container": "bottle",
+        "labels": {
+          "Original": {"57045795": 1},
+          "Zero": {"57095967": 1},
+          "Zero Lime": {"57113197": 1},
+          "Zero Koffeinfri": {"57112923": 1}
+        }
+      },
+      {
+        "page": 22, "kind": "monster", "ml": 500, "container": "can",
+        "labels": {
+          "Original": {"5060337502900": 1, "5060337502948": 4, "5060947547599": 8},
+          "Mango Loco": {"5060639120970": 1, "5060896627786": 4},
+          "Monarch": {"5060896620213": 1},
+          "Pipeline Punch": {"5060639125708": 1},
+          "Ultra White": {"5060337502290": 1, "5060751218142": 4, "5060947547568": 8},
+          "Ultra Fiesta Mango": {"5060751215042": 1},
+          "Absolutely Zero": {"5060337503099": 1},
+          "Ultra Gold": {"5060947541405": 1},
+          "Ultra Rosa": {"5060947541641": 1},
+          "Zero Sugar": {"5061013940870": 1, "5061013945486": 4},
+          "Ultra Peachy Keen": {"5061013941594": 1},
+          "Ultra Strawberry Dreams": {"5056784903797": 1, "5056784905043": 4},
+          "Rio Punch": {"5056784902424": 1},
+          "Lando Norris": {"5056784907528": 1}
+        }
+      },
+      {
+        "page": 23, "kind": "monster", "ml": 568, "container": "can",
+        "labels": {
+          "Original": {"5060751210313": 1},
+          "Mango Loco": {"5060751210832": 1},
+          "Ultra White": {"5060751210801": 1}
+        }
+      }
+    ]
+  },
+  {
+    "source": "Carlsberg Danmark 2018",
+    "url": "https://carlsbergdanmark.dk/media/1uchzm4q/prisliste-off-trade-jan-2018.pdf",
+    "types": [
+      {
+        "page": 10, "kind": "coca-cola", "ml": 330, "container": "can",
+        "labels": {
+          "Zero": {"5740700998485": 1, "5740700992605": 6, "5740700990328": 24}
+        }
+      }
+    ]
+  }
+]

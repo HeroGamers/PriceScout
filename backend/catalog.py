@@ -1,0 +1,585 @@
+"""Build the local, offline Danish catalogue. Prices in øre."""
+
+import json
+import re
+import sqlite3
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from datetime import date, datetime
+from pathlib import Path
+from threading import Lock
+from zoneinfo import ZoneInfo
+
+import httpx
+
+import checks
+import coop
+import extra
+import ledger
+import patterns
+import references
+import snapshot
+from pricing import active_on, calendar_status, flyer_limits
+from products import dagrofa_size, enrich, measure, ore
+from sources import (
+    archive,
+    branches,
+    drinks,
+    grocers,
+    leaflets,
+    madpris,
+    members,
+    nemlig,
+    nemlig_codes,
+    open_prices,
+    pantry,
+    retail,
+    salling_flyers,
+    spar,
+    supplement,
+    webshops,
+    weekly,
+    wolt,
+)
+from sources.cache import save
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "data"
+STORES = {
+    "netto": "Netto",
+    "fotex": "Føtex",
+    "bilkatogo": "BilkaToGo",
+    "meny": "MENY",
+    "spar": "SPAR",
+    "minkobmand": "Min Købmand",
+    "rema1000": "REMA 1000",
+}
+
+
+def today():
+    return datetime.now(ZoneInfo("Europe/Copenhagen")).date()
+
+
+def collect_group(attempt, *readers):
+    """Keep all readers on one host sequential and reuse the connection."""
+    with httpx.Client(timeout=60, follow_redirects=True) as client:
+        for tag, fn in readers:
+            attempt(tag, fn, client)
+
+
+def download():
+    DATA.mkdir(exist_ok=True)
+    report = {}
+    stamp = today().isoformat()
+    lock = Lock()
+    running = set()
+    started = time.monotonic()
+
+    def progress(status="started"):
+        save(
+            DATA / "collection.json",
+            {
+                "day": stamp,
+                "status": status,
+                "attempts": report,
+                "running": sorted(running),
+                "elapsed_seconds": int(time.monotonic() - started),
+            },
+        )
+
+    progress()
+
+    def attempt(tag, fn, *args):
+        with lock:
+            running.add(tag)
+            progress()
+        try:
+            fn(*args)
+            status = "ok"
+        except (
+            httpx.HTTPError,
+            ValueError,
+            TypeError,
+            KeyError,
+            IndexError,
+            ArithmeticError,
+        ) as error:
+            status = type(error).__name__
+            print(
+                "Keeping prior source",
+                tag,
+                type(error).__name__,
+                str(error)[:150],
+                flush=True,
+            )
+        with lock:
+            report[tag] = status
+            running.remove(tag)
+            progress()
+
+    def json_get(url):
+        return client.get(url).raise_for_status().json()
+
+    def flyers():
+        doc = json_get(extra.HVERDAG)
+        if not doc["docs"] or not any(
+            extra.flyers(doc["docs"], stamp, include_future=True)
+        ):
+            raise ValueError("No current or future promotions")
+        save(DATA / "hverdag.json", doc)
+
+    def coop_page(key):
+        text = client.get(coop.home(key)).raise_for_status().text
+        if not list(coop.parse(key, text, stamp)):
+            raise ValueError("No Coop cards")
+        save(DATA / f"{key}.html", text)
+
+    def daglige(key, path):
+        feed = json_get(
+            f"https://dagligepriser.dk/data/latest-canonical.{key}.compressed.json"
+        )
+        if feed["n"] < 100 or key not in feed["stores"] or not feed["dates"]:
+            raise ValueError("Empty feed")
+        if path.exists():
+            old = json.loads(path.read_bytes())
+            if old["dates"][-1] > feed["dates"][-1] or old["n"] * 0.6 > feed["n"]:
+                raise ValueError("Older or substantially incomplete feed")
+            del old
+        # Consume the complete stream before publishing a new variable-length layout.
+        count = sum(1 for _ in entries(feed, include_missing=key == "nemlig"))
+        if count < 100:
+            raise ValueError("Too few usable prices")
+        save(path, feed)
+
+    def abc():
+        text = client.get("https://www.abc-lavpris.dk/").raise_for_status().text
+        if "astro-island" not in text or "offers" not in text:
+            raise ValueError("Missing ABC cards")
+        save(DATA / "abc.html", text)
+
+    def rema():
+        rows = []
+        expected = None
+        for page in range(1, 21):
+            if page > 1:
+                time.sleep(1.0)
+            d = json_get(
+                f"https://api.digital.rema1000.dk/api/search/products?query=&page={page}&per_page=1000"
+            )
+            meta = d["meta"]["pagination"]
+            expected = meta["total"]
+            rows.extend(d["data"])
+            if page == meta["last_page"]:
+                break
+        if (
+            not expected
+            or expected < 500
+            or len(rows) != expected
+            or len({r["id"] for r in rows}) != expected
+        ):
+            raise ValueError("Incomplete REMA")
+        for r in rows:
+            if not isinstance(r["prices"], list) or not r["name"] or not r["category"]:
+                raise ValueError("Invalid REMA listing")
+            for price in r["prices"]:
+                rema_terms(price)
+        save(DATA / "rema-live.json", rows)
+
+    def product_codes(session):
+        nemlig_codes.collect(session, extra.online(stamp), stamp)
+
+    # These three long shelf passes can wait on their own crawl delays at
+    # the same time. Never split the Nemlig origin across jobs. All writers
+    # finish before the catalogue reads the cache or publishes a generation.
+    with (
+        ThreadPoolExecutor(max_workers=3) as pool,
+        httpx.Client(timeout=60, follow_redirects=True) as client,
+    ):
+        jobs = [
+            pool.submit(collect_group, attempt, ("sources.wolt.collect", wolt.collect)),
+            pool.submit(collect_group, attempt, ("sources.spar.collect", spar.collect)),
+            pool.submit(
+                collect_group,
+                attempt,
+                ("extra.collect_nemlig", extra.collect_nemlig),
+                ("sources.nemlig.collect_shelves", nemlig.collect_shelves),
+                ("nemlig-codes", product_codes),
+            ),
+        ]
+        attempt("hverdag", flyers)
+        for key in coop.CHAINS:
+            attempt(key, coop_page, key)
+        for key in STORES:
+            attempt("daglige-" + key, daglige, key, DATA / f"{key}.json")
+            time.sleep(1.5)
+        archive_path = DATA / "nemlig-archive.json"
+        if (
+            not archive_path.exists()
+            or archive_path.stat().st_mtime < time.time() - 7 * 86400
+        ):
+            attempt("nemlig-archive", daglige, "nemlig", archive_path)
+        attempt("rema-live", rema)
+        attempt("abc", abc)
+        attempt("branch-addresses", branches.collect, client, stamp)
+        for chain in salling_flyers.SITES:
+            attempt("weekly-" + chain, salling_flyers.collect, client, chain, stamp)
+        for fn in (
+            extra.collect_lidl,
+            weekly.collect,
+            leaflets.collect,
+            checks.refresh,
+            madpris.collect,
+            webshops.collect_helsam,
+            webshops.collect_motatos,
+            grocers.collect_aar,
+            grocers.collect_organic,
+            retail.collect_bevco,
+            retail.collect_jware,
+            retail.collect_sartorvet,
+            open_prices.collect,
+        ):
+            attempt(fn.__module__ + "." + fn.__name__, fn, client)
+        for shop in pantry.DEPARTMENTS:
+            attempt("pantry-" + shop, pantry.collect, client, shop)
+        for shop in drinks.PAGES:
+            attempt("drinks-" + shop, drinks.collect, client, shop)
+        for source in members.URLS:
+            attempt(source, members.collect, client, source)
+        for job in jobs:
+            job.result()
+    progress("complete")
+
+
+def entries(feed, *, include_missing=False):
+    a = feed["data"]
+    i = 0
+    for _ in range(feed["n"]):
+        _, sku, name, _, missing, count = a[i : i + 6]
+        i += 6
+        end = i + count * 4
+        if count and (include_missing or not missing):
+            h = [(feed["dates"][a[j]], *a[j + 1 : j + 4]) for j in range(i, end, 4)]
+            yield str(sku), name, h
+        i = end + 5
+    if i != len(a):
+        raise ValueError("Unknown format")
+
+
+def clean(name):
+    name = name.replace("&nbsp;", " ")
+    name = re.sub(r"<br\s*/?>", " ", name, flags=re.IGNORECASE)
+    return " · ".join(
+        dict.fromkeys(
+            re.sub(
+                r"\s+", " ", re.sub(r"\(dp\)|\bfp\b", "", x, flags=re.IGNORECASE)
+            ).strip()
+            for x in name.split(", ")
+        )
+    ).strip(" ·/")
+
+
+def rema_terms(price):
+    return {
+        "deposit": ore(price["deposit"]),
+        "limit": price["max_quantity"],
+        "over": ore(price["price_over_max_quantity"]),
+        "sale": price["is_campaign"],
+        "ends": price["ending_at"][:10] if price["ending_at"] else None,
+        "rate": price["compare_unit_price"]
+        if price["compare_unit"] in ["kg", "ltr"]
+        else None,
+        "basis": price["compare_unit"],
+    }
+
+
+def build():
+    items: list[dict] = []
+    prior = {}
+    dates = {}
+    for s in STORES:
+        path = DATA / f"{s}.json"
+        if not path.exists():
+            continue
+        feed = json.loads(path.read_bytes())
+        dates[s] = date.fromisoformat(feed["dates"][-1]).isoformat()
+        for sku, raw, h in entries(feed):
+            _, price, q, u = h[0]
+            if not price or price <= 0:
+                continue
+            name = clean(raw)
+            if not name:
+                continue
+            qty, unit = measure(name, q, u)
+            hist = [
+                [day, ore(p)] for day, p, w, t in h if p and p > 0 and w == q and t == u
+            ]
+            if s == "rema1000":
+                prior[sku] = (hist, qty, unit)
+                continue
+            codes = [sku] if len(sku) == 13 and sku.isdigit() else []
+            if sku == "5060337502290":
+                name = "Monster Ultra White · 50 cl"
+            conflict = sku == "158452" or (
+                (q or 0) > 0 and u in ("ml", "g") and not qty
+            )
+            # A printed volume can describe one drink inside a carton. Keep
+            # the catalogue total as evidence pending an independent match.
+            reported = {}
+            if (
+                conflict
+                and s in {"fotex", "bilkatogo"}
+                and u == "ml"
+                and 1000 <= (q or 0) <= 15000
+            ):
+                reported["reportedPackMl"] = q
+            if conflict:
+                qty, unit = 0, ""
+            elif s in {"meny", "spar", "minkobmand"}:
+                qty, unit = dagrofa_size(name, qty, unit)
+            items.append(
+                {
+                    "id": s + "-" + sku,
+                    **reported,
+                    **({"sizeConflict": True} if conflict else {}),
+                    "store": s,
+                    "sourceDay": dates[s],
+                    "name": name,
+                    "price": ore(price),
+                    "qty": qty,
+                    "unit": unit,
+                    "codes": codes,
+                    "h": hist,
+                }
+            )
+        del feed
+    live = DATA / "rema-live.json"
+    day = extra.source_day(live) if live.exists() else today().isoformat()
+    if live.exists():
+        dates["rema1000"] = day
+    for i in json.loads(live.read_bytes()) if live.exists() else []:
+        if i["department"]["slug"] == "kiosk" and i["category"]["name"] not in (
+            "Spiritus",
+            "Shots",
+        ):
+            continue
+        rows = sorted(i["prices"], key=lambda x: x["starting_at"] or "")
+        active = [
+            r
+            for r in rows
+            if (r["starting_at"] or "")[:10]
+            <= day
+            <= (r["ending_at"] or "9999-12-31")[:10]
+        ]
+        if not active:
+            continue
+        r = active[-1]
+        p = ore(r["price"])
+        if p <= 0:
+            continue
+        sku = str(i["id"])
+        name = i["name"].capitalize() + " · " + i["underline"].strip(" /")
+        q, u = measure(name)
+        h, w, t = prior.get(sku, ([], 0, ""))
+        if w != q or t != u:
+            h = []
+        if not h or h[0][1] != p:
+            h.insert(0, [day.replace("-", ""), p])
+        future = [
+            {
+                "day": x["starting_at"][:10],
+                "price": ore(x["price"]),
+                "terms": rema_terms(x),
+            }
+            for x in rows
+            if (x["starting_at"] or "")[:10] > day and x["price"]
+        ]
+        items.append(
+            {
+                "id": "rema1000-" + sku,
+                "store": "rema1000",
+                "link": f"https://shop.rema1000.dk/varer/{sku}",
+                "sourceDay": day,
+                "name": name,
+                "price": p,
+                "qty": q,
+                "unit": u,
+                "h": h,
+                "codes": i["barcodes"],
+                "image": (i["images"] or [{}])[0].get("small"),
+                **rema_terms(r),
+                "future": future,
+                "limited": not i["is_available_in_all_stores"],
+                "category": i["category"]["name"],
+            }
+        )
+    day = today().isoformat()
+    chains = {k: v for k, v in STORES.items() if k in dates}
+    items = [active_on(i, day) if i.get("future") else i for i in items]
+    items = [i for i in items if calendar_status(i, day) == "current"]
+    for k, label in coop.CHAINS.items():
+        path = DATA / f"{k}.html"
+        if path.exists():
+            stamp = (
+                datetime.fromtimestamp(
+                    path.stat().st_mtime, ZoneInfo("Europe/Copenhagen")
+                )
+                .date()
+                .isoformat()
+            )
+            if (date.fromisoformat(day) - date.fromisoformat(stamp)).days > 1:
+                continue
+            offers = list(coop.parse(k, path.read_text(), stamp))
+            for offer in offers:
+                offer["sourceDay"] = stamp
+            if offers:
+                print(k, len(offers))
+                chains[k] = label
+                dates[k] = stamp
+                items.extend(offers)
+    for k, label, more in [
+        ("lidl", "Lidl", extra.lidl(day)),
+        ("nemlig", "Nemlig", extra.online(day)),
+    ]:
+        if not more:
+            continue
+        dates[k] = max(row["sourceDay"] for row in more)
+        chains[k] = label
+        for row in more:
+            if not row.get("weightBasis"):
+                row["qty"], row["unit"] = measure(row["name"])
+            row["h"] = [[row["sourceDay"].replace("-", ""), row["price"]]]
+            items.append(row)
+    path = DATA / "abc.html"
+    if path.exists():
+        stamp = (
+            datetime.fromtimestamp(path.stat().st_mtime, ZoneInfo("Europe/Copenhagen"))
+            .date()
+            .isoformat()
+        )
+        cards = list(extra.abc(path, stamp))
+        cards = [r for r in cards if r.get("ends", "") >= day]
+        if cards:
+            dates["abc"] = stamp
+            chains["abc"] = "ABC Lavpris"
+            items.extend(cards)
+    for row in items:
+        if (
+            row.get("link")
+            and row["store"] != "rema1000"
+            and row.get("sale")
+            and not row.get("weightBasis")
+            and not re.search(r"\d[-–]\d", row["name"])
+        ):
+            row["qty"], row["unit"] = measure(row["name"])
+    upcoming = []
+    flyers = DATA / "hverdag.json"
+    if flyers.exists():
+        for offer in extra.flyers(
+            json.loads(flyers.read_bytes())["docs"], day, include_future=True
+        ):
+            if offer["store"] == "bilka":
+                chains["bilka"] = "Bilka"
+                dates["bilka"] = offer["sourceDay"]
+            (upcoming if offer["starts"] > day else items).append(offer)
+    for label, row in weekly.offers(day):
+        key = row["store"]
+        chains.setdefault(key, label)
+        dates.setdefault(key, row["sourceDay"])
+        (upcoming if row["starts"] > day else items).append(row)
+    nemlig_codes.attach(items, day)
+    supplement.additional(items, chains, dates, day)
+    members.attach(items, chains, dates, day)
+    supplement.attach_salling(items, day)
+    wolt.attach(items, chains, dates, day)
+    areas = wolt.areas(chains)
+    spar.attach(items, chains, dates, areas, day)
+    webshops.attach(items, chains, dates, day, areas=areas)
+    retail.attach(items, day)
+    leaflets.attach(items, upcoming, chains, dates, day)
+    salling_flyers.attach(items, upcoming, day)
+    for ad in items + upcoming:
+        if ad.get("source") == "salling-flyer":
+            chains.setdefault(
+                ad["store"], "Føtex" if ad["store"] == "fotex" else "Bilka"
+            )
+            dates.setdefault(ad["store"], ad["sourceDay"])
+    checks.extend(items, chains, dates, day)
+    enrich(items)
+    enrich(upcoming)
+    flyer_limits(items, day)
+    for row in upcoming:
+        row["upcoming"] = True
+    for row in items:
+        if row.get("flyer") and not row.get("source"):
+            row["source"] = "hverdag"
+        if row["store"] in {"bilkatogo", "nemlig"}:
+            row["online"] = True
+    ledger.record(items, DATA / "history.sqlite", preview="--preview" in sys.argv)
+    archive.attach_daglige(items, entries, DATA / "nemlig-archive.json")
+    archive.attach_observations(items)
+    patterns.attach(items, day)
+    if len({i["id"] for i in items + upcoming}) != len(items) + len(upcoming):
+        raise ValueError("Duplicate listing identifier")
+    if not items or any(
+        (row["price"] <= 0 or row["store"] not in chains) for row in items + upcoming
+    ):
+        raise ValueError("Invalid catalogue row")
+    if any(calendar_status(row, day) != "current" for row in items) or any(
+        calendar_status(row, day) != "upcoming" for row in upcoming
+    ):
+        raise ValueError("Offer is in the wrong date window")
+    manifest = DATA / "catalogue.json"
+    if "--preview" not in sys.argv and (DATA / "dk.gz").exists() and manifest.exists():
+        published = json.loads(manifest.read_bytes())
+        if len(items) < published["current"] * 0.6:
+            raise ValueError(
+                "Substantial coverage loss. Inspect --cached --preview before publishing."
+            )
+    out = {
+        "stores": chains,
+        "directory": branches.load(chains, day),
+        "areas": dict(sorted(areas.items(), key=lambda entry: entry[1]["name"])),
+        "dates": dates,
+        "day": day,
+        "items": items,
+        "upcoming": upcoming,
+    }
+    if "--preview" not in sys.argv:
+        references.remember_missing(
+            DATA / "dk.gz",
+            DATA / "references.sqlite",
+            {r["id"] for r in items + upcoming},
+            day,
+        )
+    snapshot.publish(DATA / ("preview.gz" if "--preview" in sys.argv else "dk.gz"), out)
+    if "--preview" not in sys.argv:
+        save(
+            manifest,
+            {
+                "current": len(items),
+                "upcoming": len(upcoming),
+                "day": day,
+                "dates": dates,
+                "change_points": sum(len(r.get("h", ())) for r in items),
+            },
+        )
+    print(len(items), dates)
+
+
+def run():
+    # Do not let a manual rebuild race the daily worker's file replacements.
+    DATA.mkdir(exist_ok=True)
+    with closing(sqlite3.connect(DATA / "catalogue-lock.sqlite", timeout=0)) as mutex:
+        try:
+            mutex.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError as error:
+            raise SystemExit("Another catalogue update is running") from error
+        if "--cached" not in sys.argv:
+            download()
+        build()
+
+
+if __name__ == "__main__":
+    run()

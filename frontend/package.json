@@ -1,0 +1,30 @@
+{
+  "scarfSettings": { "enabled": false },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte-check": "^4.4.6",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.0",
+    "@lucide/svelte": "^1.96.0",
+    "@sveltejs/adapter-static": "^3.0.11",
+    "@sveltejs/kit": "^2.70.4",
+    "@sveltejs/vite-plugin-svelte": "^6.2.4",
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
+    "svelte": "^5.63.0",
+    "swagger-ui-dist": "^5.36.0",
+    "vite": "^7.3.8"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "vite build && node portable.mjs && node publish.mjs",
+    "dev": "vite dev",
+    "test": "node search.test.js",
+    "test:browser": "node links.mjs && node grouped.mjs && node preview.mjs && node quantity.mjs && node piece-links.mjs && node handoff.mjs && node phone.mjs && node stores.mjs && node area.mjs && node markets.mjs && node drinks.mjs && node containers.mjs && node softdrinks.mjs && node flyer-choices.mjs && node weekly.mjs && node trend.mjs && node basket.mjs && node basket-history.mjs && node fees.mjs && node list.mjs && node packs.mjs && node discovery.mjs && node shelf.mjs && node community.mjs && node freshness.mjs && node saved.mjs && node weights.mjs && node offline.mjs && node check.mjs",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json --fail-on-warnings"
+  }
+}
