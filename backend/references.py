@@ -51,7 +51,7 @@ def basket_path(lines):
             return None
         parts.append(f"{item_id},{count}")
         used.add(item_id)
-    fragment = "#kurv=1~" + "~".join(parts)
+    fragment = "#basket=1~" + "~".join(parts)
     return "/" + fragment if parts and len(fragment) <= 1750 else None
 
 

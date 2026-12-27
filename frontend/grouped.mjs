@@ -45,7 +45,7 @@ try {
   assert.equal(original.product_group.stores.length, 7);
   assert.equal(original.product_group.listing_ids[0], id);
   assert.equal(original.product_group.stores[0], "rema1000");
-  assert.ok(original.product_group.path.startsWith("/?produkt="));
+  assert.ok(original.product_group.path.startsWith("/?product="));
   assert.ok(search.listing_total > search.total);
   const next = await api(terms + "&limit=5&offset=2");
   assert.deepEqual(next.items, search.items.slice(2, 7));
@@ -90,7 +90,7 @@ try {
   await page.setViewportSize({ width: 375, height: 844 });
   await link.click();
   const dialog = page.locator("dialog[open]");
-  await dialog.locator('a[href="/?vare=' + id + '"]').click();
+  await dialog.locator('a[href="/?item=' + id + '"]').click();
   const exact = dialog.getByRole("button", { name: /^Samme stregkode 6/ });
   assert.equal(await exact.getAttribute("aria-pressed"), "true");
   await dialog
@@ -100,7 +100,7 @@ try {
     .waitFor();
   assert.equal(
     new URL(await dialog.getByLabel("Varelink").inputValue()).search,
-    "?vare=" + id,
+    "?item=" + id,
   );
   const lead = dialog.getByRole("link", {
     name: /Mulig lavere pris hos Netto/,
@@ -116,17 +116,17 @@ try {
   await page.screenshot({ path: "/tmp/ps2/lead-320.png" });
   const comparisonOffset = await dialog.evaluate((el) => el.scrollTop);
   await lead.click();
-  await page.waitForURL(new RegExp("vare=" + cheaper.id));
+  await page.waitForURL(new RegExp("item=" + cheaper.id));
   assert.match(await dialog.innerText(), /grænse i kurven/);
   const flyer = dialog.getByRole("button", { name: "Se tilbuddet i avisen" });
   await flyer.click();
-  await page.waitForURL(new RegExp("vare=" + cheaper.limitEvidence.id));
+  await page.waitForURL(new RegExp("item=" + cheaper.limitEvidence.id));
   await page.goBack();
-  await page.waitForURL(new RegExp("vare=" + cheaper.id));
+  await page.waitForURL(new RegExp("item=" + cheaper.id));
   await dialog
     .getByRole("button", { name: "Tilbage til forrige vare" })
     .click();
-  await page.waitForURL(new RegExp("vare=" + id));
+  await page.waitForURL(new RegExp("item=" + id));
   await lead.waitFor();
   const restored = await dialog.evaluate((el) => el.scrollTop);
   assert.ok(
@@ -134,7 +134,7 @@ try {
     [restored, comparisonOffset].join(" != "),
   );
   await page.goForward();
-  await page.waitForURL(new RegExp("vare=" + cheaper.id));
+  await page.waitForURL(new RegExp("item=" + cheaper.id));
   await page.setViewportSize({ width: 375, height: 844 });
   await dialog.getByLabel("Luk", { exact: true }).click();
   await page.waitForURL(/\?q=/);
@@ -160,7 +160,7 @@ try {
   const pack = await api("items/fotex-118644/offers");
   assert.equal(pack.same_code.length, 0);
   assert.ok(pack.pack_conflicts.length > 1);
-  await page.goto(base + "/?vare=fotex-118644");
+  await page.goto(base + "/?item=fotex-118644");
   await dialog.locator(".conflicts summary").click();
   await dialog
     .locator(".conflicts")

@@ -136,7 +136,7 @@ try {
   console.log(
     "Drink count search, sizes, flavours and exact quantity fallback passed",
   );
-  await p.goto(base + "/?vare=nemlig-5003525");
+  await p.goto(base + "/?item=nemlig-5003525");
   const older = p.locator("dialog details.uncertain");
   await older.locator("summary").click();
   assert.match(await older.innerText(), /Madpris/);
@@ -148,7 +148,7 @@ try {
     series.older_assumed_size.length,
     await older.locator(".line").count(),
   );
-  await p.goto(base + "/?vare=nemlig-5016248");
+  await p.goto(base + "/?item=nemlig-5016248");
   await p.getByText("Vis alle år").click();
   assert.ok((await p.locator("dialog svg circle").count()) > 4);
   assert.deepEqual(errors, []);

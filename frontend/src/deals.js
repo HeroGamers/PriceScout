@@ -95,5 +95,5 @@ export function dealBadge(i, day) {
   if (!points.some((p) => Date.parse(day) - Date.parse(p.day) < 90 * 86400000))
     return "";
   const indication = gauge(points, i.price);
-  return indication?.label === "Lav pris" ? "Lav pris" : "";
+  return indication?.level === "low" ? indication.label : "";
 }

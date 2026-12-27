@@ -200,9 +200,9 @@ def comparison(index: Market, row, pieces: int, scope: Scope, *, container="any"
         and eligible(row, family, size)
         and not index.stale(row)
     ):
-        path = "/?vare=" + quote(row["id"], safe="") + "&stk=" + str(pieces)
+        path = "/?item=" + quote(row["id"], safe="") + "&pieces=" + str(pieces)
         if container != "any":
-            path += "&emballage=" + container
+            path += "&container=" + container
     return {
         **index.metadata(),
         "item_id": row["id"],

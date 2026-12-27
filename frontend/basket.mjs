@@ -15,7 +15,7 @@ try {
   p.on("pageerror", (e) => errors.push(e.message));
   p.setDefaultTimeout(16000);
   await skipImages(p);
-  await p.goto(base + "/?vare=fotex-40065");
+  await p.goto(base + "/?item=fotex-40065");
   const dialog = p.locator("dialog");
   await dialog.getByRole("button", { name: "Tilføj til kurv" }).click();
   await dialog.getByLabel("Luk", { exact: true }).click();

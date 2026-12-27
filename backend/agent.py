@@ -60,7 +60,7 @@ def trim(value, origin=None):
         cleaned[kind + "_url"] = "http://127.0.0.1:8765" + path
         if origin:
             cleaned["share_url"] = origin + path
-    if cleaned.get("path", "").startswith("/?produkt="):
+    if cleaned.get("path", "").startswith("/?product="):
         cleaned["comparison_url"] = "http://127.0.0.1:8765" + cleaned["path"]
         if origin:
             cleaned["share_url"] = origin + cleaned["path"]

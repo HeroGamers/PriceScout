@@ -183,7 +183,7 @@ class Market:
             "sourceDay": self.stamp(row),
             "channel": channel(row),
             "stale": self.stale(row),
-            "product_path": "/?vare=" + quote(row["id"], safe=""),
+            "product_path": "/?item=" + quote(row["id"], safe=""),
             "unit_price": None if rate == inf else round(rate, 2),
             "unit_basis": None
             if rate == inf

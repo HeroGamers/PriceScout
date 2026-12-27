@@ -27,7 +27,7 @@ try {
   );
   await page.goto(base + "/?q=Raastoff+salty");
   const bottle = page.locator(
-    'article a[href="/?produkt=05706844515322-700ml-1"]',
+    'article a[href="/?product=05706844515322-700ml-1"]',
   );
   await bottle.waitFor();
   for (const q of ["Raastoff salty", "rastoff salty", "Råstoff salty"]) {
@@ -52,7 +52,7 @@ try {
   );
   await page.goto(base + "/?q=Bacardi+Carta+Blanca");
   const carta = page.locator(
-    'article a[href="/?produkt=05010677013147-700ml-1"]',
+    'article a[href="/?product=05010677013147-700ml-1"]',
   );
   await carta.waitFor();
   assert.equal(await page.locator("article").count(), 1);
@@ -69,7 +69,7 @@ try {
     /Spiced/,
   );
   await page.evaluate(() => localStorage.removeItem("ps-stores"));
-  const path = "/?produkt=fireball-70-cl";
+  const path = "/?product=fireball-70-cl";
   const result = await (
     await page.request.get(
       base + "/api/v1/search?q=Fireball&group_by_product=true",
@@ -121,7 +121,7 @@ try {
   }
   await panel.locator("select").selectOption("fotex-71209");
   await panel.locator("a.offer").first().click();
-  await page.waitForURL(/vare=/);
+  await page.waitForURL(/item=/);
   await page.goBack();
   await panel.waitFor();
   await page.evaluate(() =>

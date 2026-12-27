@@ -1,29 +1,29 @@
+import { itemPath } from "./links.js";
 import { cost, lookup, querySpec } from "./search.js";
 import { displayOffers } from "./filters.js";
 import { previewBasket } from "./shareBasket.js";
 import soft from "../../shared/dk-softdrinks.json" with { type: "json" };
 
-// "antal" is whole retail packs. "stk" is the exact number of individual
+// "packs" counts whole retail packs. "pieces" counts individual
 // drinks, so it can also mean a case plus loose cans at a single seller.
 export function piecePath(row, { count, container }) {
   return (
-    "/?vare=" +
-    encodeURIComponent(row.id) +
-    "&stk=" +
+    itemPath(row) +
+    "&pieces=" +
     count +
-    (container ? "&emballage=" + container : "")
+    (container ? "&container=" + container : "")
   );
 }
 
 export function readPieces(params) {
   if (
-    params.has("antal") ||
-    params.getAll("stk").length !== 1 ||
-    params.getAll("emballage").length > 1
+    params.has("packs") ||
+    params.getAll("pieces").length !== 1 ||
+    params.getAll("container").length > 1
   )
     return null;
-  const raw = params.get("stk"),
-    container = params.get("emballage") || "";
+  const raw = params.get("pieces"),
+    container = params.get("container") || "";
   if (
     !/^[1-9]\d?$/.test(raw) ||
     Number(raw) > 48 ||

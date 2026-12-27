@@ -17,7 +17,7 @@ try {
   await skipImages(p);
   const ids = ["rema1000-213942", "rema1000-213865"];
   for (const id of ids) {
-    await p.goto(base + "/?vare=" + id);
+    await p.goto(base + "/?item=" + id);
     await p
       .locator("dialog")
       .getByRole("button", { name: "Tilføj til kurv" })

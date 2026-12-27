@@ -277,7 +277,7 @@ def test_per_store_estimates_are_counted_once_and_can_change_the_best_plan(datab
     assert best["stores"] == ["b"] and best["store_fees"] == {"b": 101}
     assert best["subtotal"] == 8000 and best["total"] == 8101
     assert best["fee_total"] == 101 and best["with_known_deposit"] == 8701
-    assert best["basket_path"] == "/#kurv=1~b2,1~b1,2"
+    assert best["basket_path"] == "/#basket=1~b2,1~b1,2"
     assert answer["split"]["total"] == best["total"]
     assert answer["two_stores"]["total"] == 8452
     assert not answer["split_limited"]
@@ -344,7 +344,7 @@ def test_pack_prices_and_complete_basket(database):
     assert answer["best"]["total"] == answer["two_stores"]["total"] == 7600
     assert answer["best"]["known_deposit"] == 600
     assert answer["best"]["stores"] == ["a", "b"]
-    assert answer["best"]["basket_path"] == "/#kurv=1~b2,1~a1,2"
+    assert answer["best"]["basket_path"] == "/#basket=1~b2,1~a1,2"
     assert (
         quote_basket(m, request.model_copy(update={"max_stores": 1}))["best"]["total"]
         == 8000
@@ -446,12 +446,12 @@ def test_exact_pack_plans(database):
     market = Market({**database, "items": drinks})
     result = packs.comparison(market, drinks[0], 9, Scope())
     assert result
-    assert result["product_path"] == "/?vare=a11&stk=9"
+    assert result["product_path"] == "/?item=a11&pieces=9"
     assert result["flyers_check_variant"] == []
     assert [p["total"] for p in result["plans"]] == [8900, 9000, 9200]
     best = result["plans"][0]
     assert [v["item_id"] for v in best["parts"]] == ["a12", "a11"]
-    assert best["basket_path"] == "/#kurv=1~a12,1~a11,1"
+    assert best["basket_path"] == "/#basket=1~a12,1~a11,1"
     assert best["deposit"] == 900 and result["plans"][-1]["deposit"] is None
     member = packs.comparison(market, drinks[0], 8, Scope(member=True))
     assert member and member["plans"][0]["total"] == 500
@@ -597,7 +597,7 @@ def test_same_barcode_split_respects_caps_fees_and_eligibility(database):
     assert split["total"] == split["subtotal"] == 6800
     assert split["savings_vs_single"] == 1200
     assert split["deposit"] == 2400 and split["with_deposit"] == 9200
-    assert split["basket_path"] == "/#kurv=1~a1,6~b1,2"
+    assert split["basket_path"] == "/#basket=1~a1,6~b1,2"
     assert [(r["item_id"], r["packs"], r["total"]) for r in split["lines"]] == [
         ("a1", 6, 4800),
         ("b1", 2, 2000),
@@ -706,7 +706,7 @@ def test_announced_lower_requires_a_confirmed_comparable_earlier_price(database)
 def test_basket_link_rejects_malformed_or_oversized_orders():
     from references import basket_path
 
-    assert basket_path([("store-product_1", 999)]) == "/#kurv=1~store-product_1,999"
+    assert basket_path([("store-product_1", 999)]) == "/#basket=1~store-product_1,999"
     assert basket_path([]) is None
     assert basket_path([("a", 1), ("a", 1)]) is None
     for qty in (0, -1, True, 1.5, "2", 1000):

@@ -299,6 +299,7 @@ def test_container_match_from_gtin_is_order_independent_and_quantities_are_stric
         result = packs.comparison(db, d, 24, Scope(), container=label)
         assert result and [p["store"] for p in result["plans"]] == [product["store"]]
         assert (
-            result["product_path"] == "/?vare=" + d["id"] + "&stk=24&emballage=" + label
+            result["product_path"]
+            == "/?item=" + d["id"] + "&pieces=24&container=" + label
         )
     assert len(db.search("Pepsi Max 24-pak")) == 2

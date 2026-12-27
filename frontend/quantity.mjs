@@ -23,7 +23,7 @@ try {
   const catalog = await response.json();
   const prices = catalog.quantity;
   assert.equal(prices.packs, 8);
-  const shared = "/?vare=" + id + "&antal=8";
+  const shared = "/?item=" + id + "&packs=8";
   assert.equal(prices.product_path, shared);
   assert.equal((await p.request.get(url + "0")).status(), 422);
   assert.equal((await p.request.get(url + "2.5")).status(), 422);
@@ -42,7 +42,7 @@ try {
   assert.equal(plan.with_deposit, 10790);
   assert.equal(
     plan.basket_path,
-    "/#kurv=1~rema1000-213942,6~spar-5741000123676,2",
+    "/#basket=1~rema1000-213942,6~spar-5741000123676,2",
   );
   assert.equal(prices.two_stores, null);
   const feeQuery = await (
@@ -61,13 +61,13 @@ try {
   ]) {
     assert.equal((await p.request.get(url + "8&fee=" + entry)).status(), 422);
   }
-  await p.goto(base + "/?vare=" + id);
+  await p.goto(base + "/?item=" + id);
   const panel = p.locator("dialog details.quantity");
   await panel.locator("summary").click();
   const amount = panel.getByLabel("Antal pakninger", { exact: true });
   const share = p.getByLabel("Varelink");
   assert.equal(
-    new URL(await share.inputValue()).searchParams.has("antal"),
+    new URL(await share.inputValue()).searchParams.has("packs"),
     false,
   );
   await amount.fill("0");
@@ -82,7 +82,7 @@ try {
   assert.equal(await amount.inputValue(), "8");
   assert.ok((await share.inputValue()).endsWith(shared));
   await panel.locator("summary").click();
-  await p.waitForURL(base + "/?vare=" + id);
+  await p.waitForURL(base + "/?item=" + id);
   await panel.locator("summary").click();
   await p.waitForURL(base + shared);
   const pricesInPage = panel.locator(".offer");
@@ -163,20 +163,20 @@ try {
   await p.getByRole("button", { name: "Fortryd", exact: true }).click();
   await dated.waitFor();
   // An implicitly chosen count from the recipient's own basket stays private.
-  await p.goto(base + "/?vare=" + id + "&antal=1000");
+  await p.goto(base + "/?item=" + id + "&packs=1000");
   await panel.locator("summary").click();
   assert.equal(await amount.inputValue(), "8");
   assert.equal(
-    new URL(await share.inputValue()).searchParams.has("antal"),
+    new URL(await share.inputValue()).searchParams.has("packs"),
     false,
   );
   await amount.fill("7");
-  await p.waitForURL(base + "/?vare=" + id + "&antal=7");
+  await p.waitForURL(base + "/?item=" + id + "&packs=7");
   await pricesInPage
     .filter({ hasText: "BilkaToGo" })
     .locator("button.info")
     .click();
-  await p.waitForURL(/vare=bilkatogo-.*&antal=7$/);
+  await p.waitForURL(/item=bilkatogo-.*&packs=7$/);
   assert.equal(await amount.inputValue(), "7");
   await p.keyboard.press("Escape");
   await p.waitForURL(base + "/");
@@ -187,7 +187,7 @@ try {
       JSON.stringify({ bilkatogo: 2995, nemlig: 2995 }),
     );
   });
-  await p.goto(base + shared);
+  await p.goto(base + "/?vare=" + id + "&antal=8");
   await p.reload();
   await split.waitFor();
   assert.ok((await share.inputValue()).endsWith(shared));

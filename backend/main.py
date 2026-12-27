@@ -414,7 +414,7 @@ def product(key: str, params: Annotated[HistoryOptions, Query()]):
     return {
         **index.metadata(),
         "product_key": key,
-        "path": "/?produkt=" + key,
+        "path": "/?product=" + key,
         "items": [index.render(r) for r in now],
         "upcoming": [index.render(r) for r in upcoming],
         "upcoming_saving": product_groups.saving(now, upcoming, scope, index.day),
@@ -494,7 +494,7 @@ def compare(item_id: str, params: Annotated[OfferOptions, Query()]):
         index, row, scope, params.packs, future["same_code"], fees
     )
     if timing.specific(row):
-        quantity["product_path"] = item["product_path"] + "&antal=" + str(params.packs)
+        quantity["product_path"] = item["product_path"] + "&packs=" + str(params.packs)
     return {
         **index.metadata(),
         "item": item,

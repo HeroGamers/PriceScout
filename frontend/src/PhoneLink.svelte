@@ -8,14 +8,14 @@
   onMount(() => {
     let cancelled = false;
     import("@zxing/library")
-      .then(({ QRCodeWriter, BarcodeFormat }) => {
+      .then(({ QRCodeWriter, BarcodeFormat, EncodeHintType }) => {
         if (cancelled) return;
         const bits = new QRCodeWriter().encode(
           url,
           BarcodeFormat.QR_CODE,
           0,
           0,
-          null,
+          new Map([[EncodeHintType.ERROR_CORRECTION, "M"]]),
         );
         const n = bits.getWidth();
         const scale = Math.max(4, Math.ceil(220 / n));

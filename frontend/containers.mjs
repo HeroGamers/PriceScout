@@ -86,7 +86,7 @@ try {
     await size(320);
     assert.ok(
       (await dialog.getByLabel("Varelink").inputValue()).includes(
-        "vare=" + plan.parts[0].item_id,
+        "item=" + plan.parts[0].item_id,
       ),
     );
     if (type === "bottle") {
@@ -121,7 +121,7 @@ try {
     ["justmore-2847", /Mindstekøb på 24/],
     ["wolt-kobenhavn-19674d57c569bbccc997639e", /Tjek pant ved betaling/],
   ]) {
-    await page.goto(base + "/?vare=" + id);
+    await page.goto(base + "/?item=" + id);
     await page.locator("dialog[open]").waitFor();
     const text = await page
       .locator("dialog[open] .product-summary")

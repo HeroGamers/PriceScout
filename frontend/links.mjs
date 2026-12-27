@@ -29,7 +29,7 @@ try {
     .first()
     .locator("a.product")
     .click();
-  await p.waitForURL(/vare=rema1000-213942/);
+  await p.waitForURL(/item=rema1000-213942/);
   await dialog.waitFor();
   await p.waitForSelector("dialog section");
   await p.screenshot({ path: "/tmp/ps2/product.png" });
@@ -68,7 +68,7 @@ try {
     /Navn og størrelse|Avis · tjek variant/,
   );
   const target = prices.getByRole("link", { name: /^Netto/ }).first();
-  assert.match(await target.getAttribute("href"), /vare=netto-/);
+  assert.match(await target.getAttribute("href"), /item=netto-/);
   await p.setViewportSize({ width: 1280, height: 900 });
   const summary = await dialog.locator(".product-summary").boundingBox();
   const side = await prices.boundingBox();
@@ -78,7 +78,7 @@ try {
   await p.screenshot({ path: "/tmp/ps2/desktop-product.png" });
   await p.setViewportSize({ width: 390, height: 844 });
   const link = await p.getByLabel("Varelink").inputValue();
-  assert.equal(new URL(link).search, "?vare=rema1000-213942");
+  assert.equal(new URL(link).search, "?item=rema1000-213942");
   await p.getByLabel("Del vare").click();
   await p.getByText(/Link kopieret|Kopiér linket/).waitFor();
   console.log("share", link);
@@ -88,7 +88,7 @@ try {
   await p.goForward();
   await dialog.waitFor();
   await dialog.getByRole("link", { name: /^SPAR/ }).first().click();
-  await p.waitForURL(/vare=spar-/);
+  await p.waitForURL(/item=spar-/);
   await p.reload();
   await dialog.waitFor();
   assert.match(await dialog.innerText(), /SPAR/);
@@ -98,7 +98,7 @@ try {
     localStorage.setItem("ps-stores", '["netto"]');
     localStorage.setItem("ps-all-stores", "false");
   });
-  await p.goto(base + "/?vare=rema1000-213942");
+  await p.goto(base + "/?item=rema1000-213942");
   await dialog.waitFor();
   assert.match(await dialog.innerText(), /REMA 1000/);
   assert.doesNotMatch(await dialog.innerText(), /SPAR/);
@@ -108,7 +108,7 @@ try {
   await dialog.getByRole("link", { name: /^SPAR/ }).first().waitFor();
   await p.getByRole("button", { name: "Luk", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
-  await p.goto(base + "/?vare=not-available");
+  await p.goto(base + "/?item=not-available");
   await p.getByText(/Varen findes ikke/).waitFor();
   await p.route("**/api/v1/items/retired-example/last-seen", (r) =>
     r.fulfill({
@@ -126,7 +126,7 @@ try {
       },
     }),
   );
-  await p.goto(base + "/?vare=retired-example");
+  await p.goto(base + "/?item=retired-example");
   const expired = p
     .getByRole("status")
     .filter({ hasText: "Tilbuddet sluttede" });

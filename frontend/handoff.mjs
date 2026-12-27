@@ -50,7 +50,7 @@ try {
     quote.split,
     pack.plans[0],
   ].filter(Boolean)) {
-    assert.ok(x.basket_path.startsWith("/#kurv=1~"));
+    assert.ok(x.basket_path.startsWith("/#basket=1~"));
     assert.doesNotMatch(x.basket_path, /private|hakket|%| /);
     assert.deepEqual(
       readBasket(new URL(base + x.basket_path).hash),
@@ -77,7 +77,7 @@ try {
   assert.ok((await p.locator(".total").innerText()).includes(amount(expected)));
   assert.ok(
     requests.every(
-      (url) => !url.includes("kurv=") && !url.includes("private-"),
+      (url) => !url.includes("basket=") && !url.includes("private-"),
     ),
   );
   const expectedCart = Object.fromEntries(

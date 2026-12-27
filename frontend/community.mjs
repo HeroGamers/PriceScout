@@ -44,7 +44,7 @@ try {
       ).status(),
       304,
     );
-    await p.goto(base + "/?vare=rema1000-61505");
+    await p.goto(base + "/?item=rema1000-61505");
   }
   const panel = p.locator("dialog details.community");
   await panel.locator("summary").click();

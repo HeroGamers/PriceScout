@@ -65,7 +65,7 @@ try {
       },
     });
   });
-  await p.goto(base + "/?vare=rema1000-test");
+  await p.goto(base + "/?item=rema1000-test");
   const dialog = p.locator("dialog");
   await dialog.waitFor();
   await dialog.getByLabel("Tilføj til kurv").click();
@@ -85,7 +85,7 @@ try {
   await update.waitFor({ state: "hidden" });
   assert.match(await dialog.innerText(), /20,00 kr/);
   assert.equal(loads, 3);
-  assert.equal(new URL(p.url()).search, "?vare=rema1000-test");
+  assert.equal(new URL(p.url()).search, "?item=rema1000-test");
   await dialog.getByRole("button", { name: "Luk", exact: true }).click();
   await p.locator("nav button").last().click();
   await p.locator(".total").waitFor();

@@ -72,7 +72,7 @@ def test_all_codes_on_a_listing_must_agree_on_the_pack():
     )
     result = packs.comparison(market, rows[0], 24, Scope(), container="can")
     assert result
-    assert result["product_path"] == "/?vare=a1&stk=24&emballage=can"
+    assert result["product_path"] == "/?item=a1&pieces=24&container=can"
     plan = result["plans"][0]
     assert plan["with_deposit"] == 8400
     assert plan["parts"][0]["item_id"] == "a2"

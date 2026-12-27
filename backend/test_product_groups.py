@@ -265,7 +265,7 @@ def test_raastoff_spellings_group_only_named_70cl_offers(monkeypatch):
             "c",
             "a",
         ]
-        assert item["product_group"]["path"] == "/?produkt=05706844515322-700ml-1"
+        assert item["product_group"]["path"] == "/?product=05706844515322-700ml-1"
         assert len(market.search(brand)) == 5
     assert not rows[3].get("productKey") and not rows[4].get("productKey")
     assert [r["id"] for r in market.barcode(code)] == ["a1"]

@@ -36,7 +36,7 @@ try {
   assert.equal(item.qty, 240);
   assert.equal(item.totalWeightG, 430);
   assert.equal(Math.round(item.unit_price), 9979);
-  await p.goto(base + "/?vare=nemlig-5024577");
+  await p.goto(base + "/?item=nemlig-5024577");
   const dialog = p.locator("dialog");
   await dialog.getByText(/430 g i alt · 240 g drænet/).waitFor();
   assert.equal(
@@ -52,7 +52,7 @@ try {
   const search = p.getByLabel("Søg efter varer");
   assert.equal((await search.inputValue()).toLowerCase(), "aspargessnitter");
   assert.equal(await p.locator(".sorts .chosen").innerText(), "Kg / liter");
-  const listing = p.locator('a[href*="vare=meny-7311041075838"]').first();
+  const listing = p.locator('a[href*="item=meny-7311041075838"]').first();
   await listing.waitFor();
   assert.match(await listing.innerText(), /Drænet vægt ukendt/);
   assert.doesNotMatch(await listing.innerText(), /kr.\/kg/);

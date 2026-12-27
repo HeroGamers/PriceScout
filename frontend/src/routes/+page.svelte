@@ -62,7 +62,7 @@
   import Stores from "../Stores.svelte";
   import SharedBasket from "../SharedBasket.svelte";
   import SharedProduct from "../SharedProduct.svelte";
-  import { basketPath, readBasket } from "../shareBasket.js";
+  import { basketPath, readBasket, isBasketLink } from "../shareBasket.js";
   import ShareIcon from "@lucide/svelte/icons/share-2";
   import { savedPrices, bookmark } from "../watch.js";
   import Saved from "../Saved.svelte";
@@ -95,8 +95,7 @@
   );
   let sharedPacks = $state(0);
   let sharedPieces = $state.raw(null);
-  const productPath = (i, packs = 0) =>
-    "/?vare=" + encodeURIComponent(i.id) + (packs ? "&antal=" + packs : "");
+  import { itemPath, linkParams } from "../links.js";
   const detailPath = $derived(
     !selected
       ? "/"
@@ -104,21 +103,21 @@
         ? overviewPath(overview)
         : sharedPieces
           ? piecePath(selected, sharedPieces)
-          : productPath(selected, sharedPacks),
+          : itemPath(selected, sharedPacks),
   );
   function setSharedPacks(packs) {
-    if (portable || modal !== "Detaljer" || !selected || sharedPacks === packs)
+    if (portable || modal !== "details" || !selected || sharedPacks === packs)
       return;
     sharedPacks = packs;
     if (packs) sharedPieces = null;
-    navigation.replaceState(productPath(selected, packs), {
+    navigation.replaceState(itemPath(selected, packs), {
       product: productDepth,
     });
   }
   function setSharedPieces(value) {
     if (
       portable ||
-      modal !== "Detaljer" ||
+      modal !== "details" ||
       !selected ||
       (!value && !sharedPieces)
     )
@@ -131,45 +130,45 @@
     q.trim() ? "/?q=" + encodeURIComponent(q.trim()) : "/";
   function followLink() {
     if (portable) return;
-    const params = new URLSearchParams(location.search);
-    const id = params.get("vare");
-    const packs = params.get("antal") || "";
+    const params = linkParams(location.search);
+    const id = params.get("item");
+    const packs = params.get("packs") || "";
     if (!data) {
       opening =
         id &&
         /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,119}$/.test(id) &&
-        !location.hash.startsWith("#kurv=")
+        !isBasketLink(location.hash)
           ? id
           : "";
       return;
     }
     opening = "";
-    if (location.hash.startsWith("#kurv=")) {
+    if (isBasketLink(location.hash)) {
       incoming = readBasket(location.hash);
-      page = "Kurv";
+      page = "basket";
       missingProduct = "";
       q = "";
-      show("Delt kurv");
+      show("sharedBasket");
       return;
     }
-    const key = params.get("produkt");
+    const key = params.get("product");
     const rows = products.get(key);
     missingOverview = !!key && !rows;
     if (rows) {
       const row = rows.find((r) => r.id === navigation.detail()?.id) || rows[0];
-      show("Detaljer", row, true, 0, null, key);
+      show("details", row, true, 0, null, key);
       return;
     }
     missingProduct = id && !Object.hasOwn(index, id) ? id : "";
     if (id && !missingProduct)
       show(
-        "Detaljer",
+        "details",
         index[id],
         true,
         /^[1-9]\d{0,2}$/.test(packs) ? Number(packs) : 0,
         namedDrink(index[id]) ? readPieces(params) : null,
       );
-    else if (modal === "Detaljer" || modal === "Delt kurv") {
+    else if (modal === "details" || modal === "sharedBasket") {
       if (params.has("q")) q = params.get("q") || "";
       dismiss();
     }
@@ -228,7 +227,7 @@
   let failedDownload = $state(false);
   let undoCart = $state.raw(null);
   let q = $state("");
-  let page = $state("Søg");
+  let page = $state("search");
   let saved = $state([]);
   let checks = $state.raw([]);
   let bookmarks = $state.raw({});
@@ -348,11 +347,21 @@
         ])
       : [],
   );
+  const viewLabels = {
+    search: "Søg",
+    saved: "Gemte",
+    scan: "Scan",
+    basket: "Kurv",
+    details: "Detaljer",
+    sharedBasket: "Delt kurv",
+    shareBasket: "Del kurv",
+    stores: "Butikker",
+  };
   const tabs = [
-    ["Søg", Search],
-    ["Gemte", Heart],
-    ["Scan", ScanBarcode],
-    ["Kurv", ShoppingBasket],
+    ["search", Search],
+    ["saved", Heart],
+    ["scan", ScanBarcode],
+    ["basket", ShoppingBasket],
   ];
   const popular = [
     "Hakket oksekød",
@@ -696,7 +705,7 @@
         )
       : [],
   );
-  const showUpcoming = $derived(mode === "later" && page === "Søg");
+  const showUpcoming = $derived(mode === "later" && page === "search");
   const facets = $derived(
     searchFacets([...currentMatches, ...(q.trim() ? futureMatches : [])], q),
   );
@@ -714,7 +723,7 @@
   );
   const members = $derived(items.filter((row) => row.member));
   const memberCount = $derived.by(() => {
-    if (page !== "Søg" || q.trim().length < 2) return 0;
+    if (page !== "search" || q.trim().length < 2) return 0;
     const includeMember = { ...criteria, member: true };
     const pool = showUpcoming ? later.filter((row) => row.member) : members;
     const offers = lookup(
@@ -733,7 +742,7 @@
   // Count individual offers before grouping identical packs. Include unchecked
   // shops so shoppers can tell which filter is hiding a useful result.
   const shopHits = $derived.by(() => {
-    if (modal !== "Butikker" || page !== "Søg" || q.trim().length < 2)
+    if (modal !== "stores" || page !== "search" || q.trim().length < 2)
       return null;
     let rows = showUpcoming ? nextMatches : results;
     if (storeCount !== available.length) {
@@ -753,7 +762,7 @@
     return counts;
   });
   const groupedHits = $derived(
-    !scanned && page === "Søg" && !showUpcoming && q.trim()
+    !scanned && page === "search" && !showUpcoming && q.trim()
       ? groupProducts(results, q, products, sellerSet, criteria, day)
       : null,
   );
@@ -899,18 +908,18 @@
     dialog?.close();
   }
   function close() {
-    if (modal === "Delt kurv") {
+    if (modal === "sharedBasket") {
       incoming = null;
       navigation.replaceState("/", {});
     }
-    if (modal === "Detaljer" && !portable) {
+    if (modal === "details" && !portable) {
       if (productDepth) history.go(-productDepth);
       else navigation.replaceState(searchPath(), {});
     }
     dismiss();
   }
   async function show(
-    m,
+    dialogName,
     i = null,
     fromURL = false,
     packs = 0,
@@ -918,8 +927,8 @@
     key = "",
   ) {
     if (i && !portable && !fromURL) {
-      const path = key ? overviewPath(key) : productPath(i, packs);
-      if (modal !== "Detaljer" || !selected) {
+      const path = key ? overviewPath(key) : itemPath(i, packs);
+      if (modal !== "details" || !selected) {
         navigation.replaceState(searchPath(), {});
         navigation.pushState(path, { product: 1 });
       } else if (selected.id !== i.id || overview !== key) {
@@ -958,22 +967,22 @@
     overview = key;
     productView = detail?.productView ?? "mine";
     selected = i;
-    modal = m;
+    modal = dialogName;
     manual = "";
     scanError = "";
     await tick();
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = detail?.scroll ?? 0;
   }
-  function go(p) {
+  function go(destination) {
     close();
     opening = "";
-    if (p === "Scan") {
-      show("Scan");
+    if (destination === "scan") {
+      show("scan");
       return;
     }
     missingProduct = "";
-    page = p;
+    page = destination;
     mode = "now";
     q = "";
     max = 40;
@@ -985,7 +994,7 @@
     if (!portable) navigation.replaceState("/", {});
   }
   function search(text) {
-    go("Søg");
+    go("search");
     q = text;
     if (!portable) navigation.replaceState(searchPath(), {});
   }
@@ -1008,7 +1017,7 @@
           }
         },
       );
-      if (modal !== "Scan") stop();
+      if (modal !== "scan") stop();
     } catch {
       scanError =
         "Kameraet kunne ikke åbnes. Brug et billede eller indtast koden.";
@@ -1031,7 +1040,7 @@
     }
   }
   const pack = $derived(
-    page === "Søg" && !showUpcoming && q.trim()
+    page === "search" && !showUpcoming && q.trim()
       ? packRequest(results, q, (kind) =>
           (table.kinds.get(kind) || []).filter(
             (row) => sellerSet.has(row.store) && eligible(row, criteria),
@@ -1117,7 +1126,7 @@
     )
       return;
     e?.preventDefault();
-    show("Detaljer", i, false, 0, null, key);
+    show("details", i, false, 0, null, key);
   }
   function scrollHistory() {
     historyPanel?.scrollIntoView({ block: "start", behavior: "instant" });
@@ -1156,17 +1165,19 @@
 
 <header>
   <div class="wrap bar">
-    <button class="logo" onclick={() => go("Søg")}>
+    <button class="logo" onclick={() => go("search")}>
       <span><Compass size={27} /></span>PriceScout
     </button>
     <nav>
-      {#each tabs as [p, Icon]}<button
-          class={{ active: p === page }}
-          onclick={() => go(p)}
+      {#each tabs as [tab, Icon]}<button
+          class={{ active: tab === page }}
+          onclick={() => go(tab)}
         >
-          <Icon size={20} />{translate(p)}{#if p === "Kurv" && count}<b>
+          <Icon size={20} />{translate(
+            viewLabels[tab],
+          )}{#if tab === "basket" && count}<b>
               {count}
-            </b>{:else if p === "Gemte" && hits}<b aria-hidden="true">
+            </b>{:else if tab === "saved" && hits}<b aria-hidden="true">
               {hits}
             </b>{/if}
         </button>{/each}
@@ -1187,7 +1198,7 @@
       <button
         class="region"
         title={area?.name || translate("Danmark")}
-        onclick={() => show("Butikker")}
+        onclick={() => show("stores")}
       >
         <i></i>
         <span>{area?.name || "DK"}</span>
@@ -1239,9 +1250,9 @@
   {/if}
   {#if opening && !data}
     {#key opening}
-      <SharedProduct id={opening} {date} close={() => go("Søg")} />
+      <SharedProduct id={opening} {date} close={() => go("search")} />
     {/key}
-  {:else if page === "Søg"}
+  {:else if page === "search"}
     <section class={["hero", { compact: q.trim() }]}>
       {#if !q.trim()}<h1>{translate("Find den bedste pris")}<span>.</span></h1>
         <p>
@@ -1291,7 +1302,7 @@
         <button
           type="button"
           class="scan"
-          onclick={() => show("Scan")}
+          onclick={() => show("scan")}
           aria-label={translate("Scan stregkode")}
         >
           <ScanBarcode />
@@ -1320,14 +1331,14 @@
       </p>
     </div>
   {:else}
-    {#if page === "Kurv"}
+    {#if page === "basket"}
       <div class="row cart-heading">
         <h1>{translate("Indkøbskurv")}</h1>
         {#if !portable && Object.keys(cart).some((k) => !done.includes(k))}
           <button
             class="pill"
             aria-label={translate("Del kurv")}
-            onclick={() => show("Del kurv")}
+            onclick={() => show("shareBasket")}
           >
             <ShareIcon size={16} />
             {translate("Del")}
@@ -1345,8 +1356,8 @@
         retailers={data.stores}
         bind:draft
         onapply={applyCart}
-        onselect={(i) => show("Detaljer", i)}
-        onfilters={() => show("Butikker")}
+        onselect={(i) => show("details", i)}
+        onfilters={() => show("stores")}
       />
       <StoreFees
         {fees}
@@ -1475,7 +1486,7 @@
                 </button>
                 <button
                   class={["desc", { strike: done.includes(i.id) }]}
-                  onclick={() => show("Detaljer", i)}
+                  onclick={() => show("details", i)}
                 >
                   {lineTitle(i)}<small>
                     {amount(i)} · {money(cost(i, cart[i.id]))} kr.{i.member
@@ -1505,7 +1516,7 @@
             "Tilføj varer med plusknappen for at samle din indkøbsliste.",
           )}
         </p>
-        <button class="solid" onclick={() => go("Søg")}>
+        <button class="solid" onclick={() => go("search")}>
           {translate("Find varer")}
         </button>{/if}
     {:else}
@@ -1525,7 +1536,7 @@
           </div>
         {:else}
           <h2>
-            {page === "Gemte"
+            {page === "saved"
               ? translate("Gemte varer")
               : showUpcoming
                 ? translate("Kommende tilbud")
@@ -1535,17 +1546,17 @@
                     ? translate("Søgeresultater")
                     : translate("Aktuelle tilbud")}
             {#if !pack?.alternative}<small>
-                {page === "Gemte" ? saved.length : visible.length}
+                {page === "saved" ? saved.length : visible.length}
               </small>{/if}
           </h2>
         {/if}
-        <button class="pill" onclick={() => show("Butikker")}>
+        <button class="pill" onclick={() => show("stores")}>
           <SlidersHorizontal size={16} />
           {translate("Butikker ·")}
           {storeCount}
         </button>
       </div>
-      {#if page === "Søg"}
+      {#if page === "search"}
         <div class="view-toggle">
           <button
             aria-pressed={!showUpcoming}
@@ -1682,11 +1693,11 @@
           {translate("Annoncerede tilbud efter")}
           {date(day)}{translate(". Priserne gælder fra den viste dato.")}
         </p>
-      {:else if page === "Søg"}<p class="caption">
+      {:else if page === "search"}<p class="caption">
           {translate("Udvalgte varer på tværs af butikker ·")}
           {date(data.day)}
         </p>{/if}
-      {#if scanned && page === "Søg" && !showUpcoming}
+      {#if scanned && page === "search" && !showUpcoming}
         {#key scanned}
           <BarcodeLookup
             code={scanned}
@@ -1722,7 +1733,7 @@
               {#each advertised as ad (ad.id)}
                 <a
                   class="row"
-                  href={portable ? "#vare" : productPath(ad)}
+                  href={portable ? "#item" : itemPath(ad)}
                   onclick={(e) => openProduct(e, ad)}
                 >
                   <span>
@@ -1757,7 +1768,7 @@
           {/if}
         {/key}
       {/if}
-      {#if page === "Gemte"}
+      {#if page === "saved"}
         {#if checks.length}
           <details class="check-log">
             <summary>{translate("Mine hyldepriser ·")} {checks.length}</summary>
@@ -1780,7 +1791,7 @@
           stores={data.stores}
           {picture}
           {step}
-          href={(row) => (portable ? "#vare" : productPath(row))}
+          href={(row) => (portable ? "#item" : itemPath(row))}
           {openProduct}
           {toggle}
           {setTarget}
@@ -1824,10 +1835,10 @@
               retailers={data.stores}
               {cart}
               {done}
-              onselect={(o) => show("Detaljer", o)}
+              onselect={(o) => show("details", o)}
               onapply={(value) => {
                 applyCart(value);
-                go("Kurv");
+                go("basket");
               }}
             />
           {/key}
@@ -1849,10 +1860,10 @@
               <a
                 class="product"
                 href={portable
-                  ? "#vare"
+                  ? "#item"
                   : key
                     ? overviewPath(key)
-                    : productPath(i)}
+                    : itemPath(i)}
                 data-sveltekit-preload-data="off"
                 onclick={(e) => openProduct(e, i, key)}
               >
@@ -1958,7 +1969,7 @@
       {/if}
     {/if}
     <footer>
-      <button onclick={() => show("Butikker")}>
+      <button onclick={() => show("stores")}>
         <Info size={16} />
         {translate("Kædepriser · Se kilder og datoer")}
       </button>{#if !portable}<a href="/docs">API ↗</a>{/if}
@@ -2006,7 +2017,7 @@
     ? productName(selected)
     : selected
       ? lineTitle(selected) + " · " + data.stores[selected.store]
-      : translate(modal)}
+      : translate(viewLabels[modal])}
   bind:this={dialog}
   onclose={stop}
   oncancel={(e) => {
@@ -2026,7 +2037,7 @@
       </button>
     {:else}
       <h2 style="margin-right:auto">
-        {overview ? translate("Priser") : translate(modal)}
+        {overview ? translate("Priser") : translate(viewLabels[modal])}
       </h2>
     {/if}
     {#if selected && !portable}
@@ -2070,13 +2081,13 @@
       <X size={20} />
     </button>
   </div>
-  {#if showQR && phoneLink && (selected || modal === "Butikker")}
+  {#if showQR && phoneLink && (selected || modal === "stores")}
     {#key linkOrigin + detailPath}
       <PhoneLink url={linkOrigin + detailPath} />
     {/key}
   {/if}
-  {#if modal === "Butikker" || selected}{@render updateNotice()}{/if}
-  {#if modal === "Del kurv"}
+  {#if modal === "stores" || selected}{@render updateNotice()}{/if}
+  {#if modal === "shareBasket"}
     {#if sharePath}
       <p>
         {translate(
@@ -2102,7 +2113,7 @@
         )}
       </p>
     {/if}
-  {:else if modal === "Delt kurv" && data}
+  {:else if modal === "sharedBasket" && data}
     <SharedBasket
       {incoming}
       {index}
@@ -2119,7 +2130,7 @@
       }}
     />
   {/if}
-  {#if modal === "Butikker" && data}
+  {#if modal === "stores" && data}
     {#if Object.keys(data.areas || {}).length}
       <label class="row area-choice">
         <strong>{translate("Område")}</strong>
@@ -2266,7 +2277,7 @@
     <div class="store-actions">
       <button class="solid" onclick={close}>{translate("Vis varer")}</button>
     </div>
-  {:else if modal === "Scan"}
+  {:else if modal === "scan"}
     {#if liveCamera}<video bind:this={video} autoplay muted playsinline></video>
       <button class="solid" onclick={camera}>
         <ScanBarcode />{translate("Start kamera")}
@@ -2317,7 +2328,7 @@
       retailers={data.stores}
       {day}
       {date}
-      href={(o) => (portable ? "#vare" : productPath(o))}
+      href={(o) => (portable ? "#item" : itemPath(o))}
       onselect={openProduct}
       {picture}
       {step}
@@ -2595,7 +2606,7 @@
         {#if i.memberOffer && index[i.memberOffer.id]}
           <button
             class="alt-evidence"
-            onclick={() => show("Detaljer", index[i.memberOffer.id])}
+            onclick={() => show("details", index[i.memberOffer.id])}
           >
             {i.memberOffer.program} · {money(i.memberOffer.price)}
             {translate("kr. med appen")}
@@ -2604,7 +2615,7 @@
         {:else if i.publicOffer && index[i.publicOffer.id]}
           <button
             class="alt-evidence"
-            onclick={() => show("Detaljer", index[i.publicOffer.id])}
+            onclick={() => show("details", index[i.publicOffer.id])}
           >
             {translate("Uden app ·")}
             {money(i.publicOffer.price)} kr.
@@ -2616,7 +2627,7 @@
             <span>{translate("Varianter i tilbuddet")}</span>
             <select
               value={i.id}
-              onchange={(e) => show("Detaljer", index[e.currentTarget.value])}
+              onchange={(e) => show("details", index[e.currentTarget.value])}
             >
               {#if !i.listedVariant}<option value={i.id} disabled>
                   {translate("Vælg variant")}
@@ -2674,7 +2685,7 @@
         {#if i.suggestedListing && index[i.suggestedListing]}
           <button
             class="alt-evidence"
-            onclick={() => show("Detaljer", index[i.suggestedListing])}
+            onclick={() => show("details", index[i.suggestedListing])}
           >
             {translate("Se længere historik for muligt match hos")}
             {data.stores[i.store]}
@@ -2747,7 +2758,7 @@
           {#if index[i.limitEvidence.id]}
             <button
               class="alt-evidence"
-              onclick={() => show("Detaljer", index[i.limitEvidence.id])}
+              onclick={() => show("details", index[i.limitEvidence.id])}
             >
               {translate("Se tilbuddet i avisen")}
               <ChevronRight size={16} />
@@ -2802,11 +2813,11 @@
             settings={criteria}
             stores={sellerSet}
             retailers={data.stores}
-            onselect={(row, n) => show("Detaljer", row, false, n)}
+            onselect={(row, n) => show("details", row, false, n)}
             onapply={(value) => {
               applyCart(value);
               dismiss();
-              go("Kurv");
+              go("basket");
             }}
           />
           {#if selectedPieces}
@@ -2822,11 +2833,11 @@
               retailers={data.stores}
               {cart}
               {done}
-              onselect={(row) => show("Detaljer", row)}
+              onselect={(row) => show("details", row)}
               onapply={(value) => {
                 applyCart(value);
                 dismiss();
-                go("Kurv");
+                go("basket");
               }}
             />
           {/if}
@@ -2846,7 +2857,7 @@
           {matches}
           future={futurePrices}
           retailers={data.stores}
-          href={(o) => (portable ? "#vare" : productPath(o))}
+          href={(o) => (portable ? "#item" : itemPath(o))}
           onselect={openProduct}
         />
         {#if !i.flyer && !i.upcoming}
@@ -2856,7 +2867,7 @@
               same={matches.same}
               stores={data.stores}
               {day}
-              onselect={(o) => show("Detaljer", o)}
+              onselect={(o) => show("details", o)}
             />
           </div>
         {/if}

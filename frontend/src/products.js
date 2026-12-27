@@ -1,7 +1,7 @@
 import { channel, eligible } from "./filters.js";
 import { lineTitle, norm } from "./search.js";
 
-export const overviewPath = (key) => "/?produkt=" + encodeURIComponent(key);
+export const overviewPath = (key) => "/?product=" + encodeURIComponent(key);
 export const productName = (item) => item.productName || lineTitle(item);
 export const offerOrder = (a, b) =>
   a.price - b.price ||

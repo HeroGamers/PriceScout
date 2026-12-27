@@ -511,6 +511,8 @@ export function gauge(hist, current) {
     return v[Math.floor(k)] + (k % 1) * (v[Math.ceil(k)] - v[Math.floor(k)]);
   };
   const mid = pct(0.5);
+  const level =
+    current < pct(0.25) ? "low" : current > pct(0.75) ? "high" : "normal";
   const min = Math.min(current, v[0]),
     max = Math.max(current, v.at(-1));
   const pos = (n) => (min === max ? 50 : (100 * (n - min)) / (max - min));
@@ -522,11 +524,7 @@ export function gauge(hist, current) {
     high: pos(pct(0.75)),
     pointer: pos(current),
     mid,
-    label:
-      current < pct(0.25)
-        ? "Lav pris"
-        : current > pct(0.75)
-          ? "Høj pris"
-          : "Normal pris",
+    level,
+    label: { low: "Lav pris", high: "Høj pris", normal: "Normal pris" }[level],
   };
 }

@@ -65,7 +65,7 @@ try {
   assert.equal(calls, 1);
   assert.match(await product.innerText(), /Testvare/);
   await product.click();
-  await p.waitForURL(/vare=netto-ean-/);
+  await p.waitForURL(/item=netto-ean-/);
   await p.reload();
   await p.locator("dialog").waitFor();
   assert.match(await p.locator("dialog").innerText(), /Testvare/);

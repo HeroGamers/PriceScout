@@ -54,11 +54,11 @@ try {
       .waitFor();
     const link = await panel.getByLabel("Link til pakkepriser").inputValue();
     const p = new URL(link).searchParams;
-    assert.equal(p.get("stk"), String(amount));
-    assert.equal(p.get("emballage") || "", container);
+    assert.equal(p.get("pieces"), String(amount));
+    assert.equal(p.get("container") || "", container);
     const quote = await api(
       "items/" +
-        p.get("vare") +
+        p.get("item") +
         "/packs?pieces=" +
         amount +
         (container ? "&container=" + container : ""),

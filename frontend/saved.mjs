@@ -19,7 +19,7 @@ try {
   });
   await skipImages(p);
   p.setDefaultTimeout(14000);
-  await p.goto(base + "/?vare=fotex-40065");
+  await p.goto(base + "/?item=fotex-40065");
   const dialog = p.locator("dialog");
   await dialog.getByLabel("Gem vare").click();
   await dialog.getByText("Sæt prisønske").click();
@@ -32,7 +32,7 @@ try {
   await dialog.getByText("Prisønske · 8,00 kr.").waitFor();
   assert.equal(
     new URL(await dialog.getByLabel("Varelink").inputValue()).search,
-    "?vare=fotex-40065",
+    "?item=fotex-40065",
   );
   await dialog.getByRole("button", { name: "Luk", exact: true }).click();
   await p.getByRole("button", { name: "Gemte", exact: true }).click();
@@ -60,7 +60,7 @@ try {
   );
   await cheaper.getByLabel("Fjern én").click();
   await card.locator("a.choice").first().click();
-  await p.waitForURL(/vare=rema1000-213942/);
+  await p.waitForURL(/item=rema1000-213942/);
   await p.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
   await p.reload();

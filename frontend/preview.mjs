@@ -7,7 +7,7 @@ const browser = await chromium.launch({
 });
 try {
   const base = process.env.TEST_URL || "http://127.0.0.1:8765";
-  const product = base + "/?vare=rema1000-213942";
+  const product = base + "/?item=rema1000-213942";
   const p = await browser.newPage({
     viewport: { width: 320, height: 680 },
     hasTouch: true,
@@ -56,7 +56,7 @@ try {
   await input.fill("Pepsi Max");
   release();
   await p
-    .locator("article a[href*='produkt=']")
+    .locator("article a[href*='product=']")
     .filter({ hasText: /Pepsi Max/i })
     .first()
     .waitFor();

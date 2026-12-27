@@ -19,7 +19,7 @@ try {
   });
   await skipImages(p);
   p.setDefaultTimeout(12000);
-  const known = base + "/?vare=rema1000-213942";
+  const known = base + "/?item=rema1000-213942";
   const unknown = "5701234567899";
   const shelf = p.locator(".shelf");
   const price = shelf.getByLabel("Samlet pris i kr.");

@@ -8,14 +8,18 @@ import { cost } from "./search.js";
 
 // Keep the fragment short enough for a QR code. A link contains product IDs
 // and open quantities only. The browser does not send fragments in HTTP.
-const prefix = "#kurv=1~";
+const prefix = "#basket=1~";
+const legacyPrefix = "#kurv=1~";
+export const isBasketLink = (hash) =>
+  hash.startsWith("#basket=") || hash.startsWith("#kurv=");
 const maxLength = 1750;
 const maxLines = 50;
 const format = /^([a-zA-Z0-9][a-zA-Z0-9._:-]{0,87}),([1-9]\d{0,2})$/;
 
 export function readBasket(hash) {
-  if (!hash.startsWith(prefix) || hash.length > maxLength) return null;
-  const lines = hash.slice(prefix.length).split("~");
+  const version = hash.startsWith(legacyPrefix) ? legacyPrefix : prefix;
+  if (!hash.startsWith(version) || hash.length > maxLength) return null;
+  const lines = hash.slice(version.length).split("~");
   if (lines.length > maxLines) return null;
   const ids = new Set();
   const parsed = [];

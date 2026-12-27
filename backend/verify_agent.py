@@ -45,9 +45,9 @@ async def run():
         sku = matches["items"][0]["id"]
         item = matches["items"][0]
         assert item["store_name"] == "REMA 1000"
-        assert item["product_url"] == "http://127.0.0.1:8765/?vare=" + sku
+        assert item["product_url"] == "http://127.0.0.1:8765/?item=" + sku
         if origin := share_origin():
-            assert item["share_url"] == origin + "/?vare=" + sku
+            assert item["share_url"] == origin + "/?item=" + sku
         else:
             assert "share_url" not in item
         code = matches["items"][0]["codes"][0]
@@ -56,7 +56,7 @@ async def run():
         assert sku in grouped["items"][0]["pack_group"]["listing_ids"]
         results = await call("search_prices", q="Fireball", group_by_product=True)
         bottle = results["items"][0]
-        assert bottle["product_group"]["path"] == "/?produkt=fireball-70-cl"
+        assert bottle["product_group"]["path"] == "/?product=fireball-70-cl"
         prices = await call("compare_product", product_key=bottle["productKey"])
         assert prices["items"][0]["price"] == bottle["price"]
         assert len(prices["series"]) >= 2
@@ -90,9 +90,9 @@ async def run():
         eight = await call("compare_prices", item_id=sku, packs=8)
         amount = eight["quantity"]
         assert amount["packs"] == 8 and amount["now"]
-        assert amount["product_url"] == item["product_url"] + "&antal=8"
+        assert amount["product_url"] == item["product_url"] + "&packs=8"
         if origin:
-            assert amount["share_url"] == item["share_url"] + "&antal=8"
+            assert amount["share_url"] == item["share_url"] + "&packs=8"
         assert amount["now"][0]["total"] == min(v["total"] for v in amount["now"])
         offer = next(r for r in amount["now"] if r["item_id"] == sku)
         if item.get("limit") == 6 and item.get("over"):
@@ -113,12 +113,12 @@ async def run():
             assert pair["total"] == 8590 and pair["fee_total"] == 200
             assert pair["savings_vs_single"] == 516
             assert pair["basket_url"].endswith(
-                "/#kurv=1~rema1000-213942,6~spar-5741000123676,2"
+                "/#basket=1~rema1000-213942,6~spar-5741000123676,2"
             )
             if origin:
                 assert (
                     pair["share_url"]
-                    == origin + "/#kurv=1~rema1000-213942,6~spar-5741000123676,2"
+                    == origin + "/#basket=1~rema1000-213942,6~spar-5741000123676,2"
                 )
         history = await call("price_history", item_id=sku, same_code=True)
         assert history["series"][0]["changes"]
@@ -128,13 +128,14 @@ async def run():
         await call("upcoming_offers", limit=2)
         packs = await call("compare_packs", item_id="nemlig-5071552", pieces=9)
         assert (
-            packs["product_url"] == "http://127.0.0.1:8765/?vare=nemlig-5071552&stk=9"
+            packs["product_url"]
+            == "http://127.0.0.1:8765/?item=nemlig-5071552&pieces=9"
         )
         if origin:
-            assert packs["share_url"] == origin + "/?vare=nemlig-5071552&stk=9"
+            assert packs["share_url"] == origin + "/?item=nemlig-5071552&pieces=9"
         assert packs["plans"][0]["total"] > 0
         assert packs["plans"][0]["basket_url"].startswith(
-            "http://127.0.0.1:8765/#kurv=1~"
+            "http://127.0.0.1:8765/#basket=1~"
         )
         food = {
             "lines": [
@@ -151,9 +152,11 @@ async def run():
         batch = await call("price_ingredients", ingredients=food)
         assert {line["id"] for line in batch["lines"]} == {"food", "soda"}
         quote = await call("quote_basket", basket=food)
-        assert quote["best"]["basket_url"].startswith("http://127.0.0.1:8765/#kurv=1~")
+        assert quote["best"]["basket_url"].startswith(
+            "http://127.0.0.1:8765/#basket=1~"
+        )
         if origin := share_origin():
-            assert quote["best"]["share_url"].startswith(origin + "/#kurv=1~")
+            assert quote["best"]["share_url"].startswith(origin + "/#basket=1~")
         assert (
             quote["complete"]
             and quote["best"]["total"] > 0

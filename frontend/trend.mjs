@@ -15,7 +15,7 @@ try {
   p.on("pageerror", (e) => errors.push(e.message));
   p.setDefaultTimeout(14000);
   await skipImages(p);
-  await p.goto(base + "/?vare=rema1000-213942");
+  await p.goto(base + "/?item=rema1000-213942");
   await p.locator("dialog .jump-history").click();
   const dlg = p.locator("dialog");
   const trend = dlg.getByRole("region", { name: "Prishistorik" });

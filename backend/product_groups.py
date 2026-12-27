@@ -403,7 +403,7 @@ def group_rows(index, rows, text, scope):
         found.add(key)
         group = sorted(groups[key], key=order)
         projection = {
-            "path": "/?produkt=" + key,
+            "path": "/?product=" + key,
             "stores": list(dict.fromkeys(r["store"] for r in group)),
             "listing_ids": [r["id"] for r in group],
             "upcoming_saving": saving(

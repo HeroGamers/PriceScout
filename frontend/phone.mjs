@@ -49,7 +49,7 @@ try {
     );
     return new QRCodeReader().decode(bitmap).getText();
   }
-  const path = "/?vare=rema1000-213942";
+  const path = "/?item=rema1000-213942";
   await p.goto(base + path);
   const dialog = p.locator("dialog");
   await dialog.getByLabel("Vis QR-kode").click();
@@ -81,7 +81,7 @@ try {
   await p.locator("nav button").last().click();
   await p.getByLabel("Del kurv", { exact: true }).click();
   const url = await dialog.getByLabel("Kurvlink", { exact: true }).inputValue();
-  const hash = "#kurv=1~rema1000-213942,2~nemlig-5003525,1";
+  const hash = "#basket=1~rema1000-213942,2~nemlig-5003525,1";
   assert.equal(url, lan + "/" + hash);
   assert.equal(await decode(), url);
   await p.screenshot({ path: "/tmp/ps2/cart-link.png" });
@@ -107,7 +107,7 @@ try {
   }, initial);
   const stored = () =>
     m.evaluate(() => JSON.parse(localStorage.getItem("ps-cart")));
-  await m.goto(base + "/" + hash);
+  await m.goto(base + "/" + hash.replace("#basket=", "#kurv="));
   const md = m.locator("dialog[open]");
   const add = md.getByRole("button", { name: "Tilføj 2 varer til min kurv" });
   await add.waitFor();
@@ -129,12 +129,12 @@ try {
   await md.getByText("Der er ingen nye varer at tilføje.").waitFor();
   await md.getByLabel("Luk", { exact: true }).click();
   assert.deepEqual(await stored(), expected);
-  await m.goto(base + "/#kurv=1~constructor,7");
+  await m.goto(base + "/#basket=1~constructor,7");
   await md.getByRole("alert").waitFor();
   assert.deepEqual(await stored(), expected);
   assert.ok(
     requests.every(
-      (url) => !url.includes("kurv=") && !url.includes("213942,2"),
+      (url) => !url.includes("basket=") && !url.includes("213942,2"),
     ),
   );
   assert.deepEqual(errors, []);

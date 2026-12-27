@@ -47,22 +47,26 @@ test("individual drink links keep the count distinct from whole packs", () => {
   assert.equal(pieceRequest(selected, [can, box], null).count, 8);
   assert.equal(pieceRequest(selected, [can], null), null);
   assert.equal(
-    pieceRequest({ ...selected, variants: true }, [can, box], parse("stk=9")),
+    pieceRequest(
+      { ...selected, variants: true },
+      [can, box],
+      parse("pieces=9"),
+    ),
     null,
   );
-  const pick = parse("stk=9&emballage=can");
+  const pick = parse("pieces=9&container=can");
   assert.equal(pieceRequest(selected, [can], pick).initialContainer, "can");
-  assert.equal(piecePath(selected, pick), "/?vare=a&stk=9&emballage=can");
-  assert.equal(parse("stk=48").count, 48);
+  assert.equal(piecePath(selected, pick), "/?item=a&pieces=9&container=can");
+  assert.equal(parse("pieces=48").count, 48);
   for (const input of [
-    "stk=0",
-    "stk=49",
-    "stk=3&stk=4",
-    "stk=-2",
-    "stk=5.1",
-    "stk=9&antal=5",
-    "stk=9&emballage=mug",
-    "stk=2&emballage=can&emballage=bottle",
+    "pieces=0",
+    "pieces=49",
+    "pieces=3&pieces=4",
+    "pieces=-2",
+    "pieces=5.1",
+    "pieces=9&packs=5",
+    "pieces=9&container=mug",
+    "pieces=2&container=can&container=bottle",
   ])
     assert.equal(parse(input), null, input);
 });
@@ -911,7 +915,7 @@ import {
 test("basket handoff is bounded and contains only outstanding product IDs and counts", () => {
   const cart = { "rema1000-213942": 3, "abc:abc-1234": 2, checked: 1 };
   const path = basketPath(cart, ["checked"]);
-  assert.equal(path, "/#kurv=1~rema1000-213942,3~abc:abc-1234,2");
+  assert.equal(path, "/#basket=1~rema1000-213942,3~abc:abc-1234,2");
   const url = new URL(path, "http://localhost:8765");
   assert.equal(url.pathname + url.search, "/");
   assert.deepEqual(readBasket(url.hash), [
@@ -934,9 +938,9 @@ test("basket handoff is bounded and contains only outstanding product IDs and co
     "toString,1",
     "A,1\n",
   ]) {
-    assert.equal(readBasket("#kurv=1~" + bad), null, bad);
+    assert.equal(readBasket("#basket=1~" + bad), null, bad);
   }
-  assert.equal(readBasket("#kurv=2~a,1"), null);
+  assert.equal(readBasket("#basket=2~a,1"), null);
   assert.equal(
     basketPath(
       Object.fromEntries(Array.from({ length: 51 }, (_, j) => ["sku" + j, 1])),
@@ -970,7 +974,7 @@ test("shared basket previews are idempotent and preserve purchases, offer limits
     ].map((i) => [i.id, i]),
   );
   const lines = readBasket(
-    "#kurv=1~a,5~b,3~copy,2~local,1~deal,2~member,1~ended,1~missing,2~new,2",
+    "#basket=1~a,5~b,3~copy,2~local,1~deal,2~member,1~ended,1~missing,2~new,2",
   );
   const plan = previewBasket(lines, items, existing, ["b"], {});
   assert.equal(plan.additions, 6);
@@ -1639,7 +1643,7 @@ test("basket links show only the cost added, including a new multibuy and cap", 
     c: { ...can, id: "c", store: "C", deposit: 100, limit: 2, over: 1800 },
   };
   const result = previewBasket(
-    readBasket("#kurv=1~a,3~c,4"),
+    readBasket("#basket=1~a,3~c,4"),
     index,
     { a: 2, c: 1 },
     [],
@@ -2207,4 +2211,44 @@ test("reported DKK per litre and calculated øre tie at the same shelf price", (
     milk,
     reported,
   ]);
+});
+
+import { itemPath, linkParams } from "./src/links.js";
+import { overviewPath } from "./src/products.js";
+
+test("Danish bookmarks open with English sharing parameters", () => {
+  const params = linkParams("?vare=abc%3A1&antal=8&q=sm%C3%B8r");
+  assert.equal(
+    itemPath({ id: params.get("item") }, params.get("packs")),
+    "/?item=abc%3A1&packs=8",
+  );
+  assert.equal(params.get("q"), "smør");
+  assert.equal(
+    overviewPath(linkParams("?produkt=fireball-70-cl").get("product")),
+    "/?product=fireball-70-cl",
+  );
+  assert.equal(linkParams("?vare=old&item=new").get("item"), "new");
+  const piece = readPieces(linkParams("?stk=9&emballage=can"));
+  assert.equal(
+    piecePath({ id: "a" }, piece),
+    "/?item=a&pieces=9&container=can",
+  );
+  for (const raw of [
+    "pieces=2&stk=3",
+    "pieces=3&antal=4",
+    "stk=2&packs=5",
+    "stk=2&container=can&emballage=bottle",
+  ]) {
+    assert.equal(readPieces(linkParams(raw)), null);
+  }
+  assert.deepEqual(readBasket("#kurv=1~a,2"), readBasket("#basket=1~a,2"));
+  assert.equal(readBasket("#kurv=2~a,2"), null);
+});
+
+test("price levels are independent of their translated labels", () => {
+  const history = [100, 200, 300, 400, 500].map((p) => ({ p }));
+  assert.deepEqual(
+    [100, 300, 500].map((p) => gauge(history, p).level),
+    ["low", "normal", "high"],
+  );
 });
