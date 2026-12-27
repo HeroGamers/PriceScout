@@ -36,14 +36,7 @@ export function shopGroups(keys) {
     }))
     .filter((group) => group.keys.length);
 }
-export function shopName(text) {
-  return text
-    .toLowerCase()
-    .replace(/ø|oe/g, "o")
-    .replace(/æ/g, "ae")
-    .replace(/å/g, "aa")
-    .replace(/[^a-z0-9]/g, "");
-}
+export { placeKey as shopName } from "./spelling.js";
 export const sourceName = (i, stores) => {
   if (i.source === "salling-flyer") return stores[i.store];
   if (i.source === "coop-member") return "Coop Medlem";

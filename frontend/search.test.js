@@ -2123,3 +2123,38 @@ test("one year history includes 365 calendar days, excluding future records", ()
     [100, 130],
   );
 });
+
+test("Danish keyboard alternatives and accents affect discovery only", () => {
+  const rows = [500, 700].map((qty) => ({
+    name: "Rødgrød · Æble Café",
+    unit: "g",
+    qty,
+    store: "A",
+    price: 1200,
+  }));
+  for (const row of rows) row.key = searchKey(row);
+  for (const q of [
+    "rødgrød æble café",
+    "rodgrod aeble cafe",
+    "roedgroed able cafe",
+    "RÖDGRÖD ÆBLE CAFE\u0301",
+    "rōdgrõd àble café",
+    "ròdgród aeble cafe",
+  ]) {
+    assert.deepEqual(lookup(rows, q + " 500 g", "best", ["A"]), [rows[0]]);
+  }
+  assert.equal(rows[0].key, norm(rows[0].name));
+  for (const name of [
+    "sodmalk",
+    "soedmaelk",
+    "sodmaelk",
+    "soedmalk",
+    "södmælk",
+  ]) {
+    assert.deepEqual(querySpec(name), querySpec("sødmælk"));
+  }
+  assert.deepEqual(querySpec("hakket oksekoed"), querySpec("hakket oksekød"));
+  assert.equal(shopName("Lövbjerg"), shopName("Løvbjerg"));
+  assert.equal(shopName("Naestved"), shopName("Næstved"));
+  assert.equal(shopName("Nastved"), shopName("Næstved"));
+});

@@ -203,3 +203,28 @@ def test_loose_produce_needs_a_declared_piece_count():
         {"lines": [{"id": "bananas", "query": "bananer", "amount": 3, "unit": "piece"}]}
     )
     assert quote_basket(db, request)["best"]["total"] == 750
+
+
+def test_danish_spellings_and_accents_preserve_filters():
+    market = index(
+        [
+            ("Rødgrød · Æble Café", 1300, 500, "g"),
+            ("Rødgrød · Æble Café", 2100, 700, "g"),
+            ("Rå saft", 500, 100, "ml"),
+        ]
+    )
+    for q in [
+        "rødgrød æble café",
+        "rodgrod aeble cafe",
+        "roedgroed able cafe",
+        "RÖDGRÖD ÆBLE CAFE\u0301",
+        "rōdgrõd àble café",
+        "ròdgród aeble cafe",
+    ]:
+        assert [r["id"] for r in market.search(q + " 500 g")] == ["0"]
+    for q in ("raa saft", "ra saft", "rå saft"):
+        assert [r["id"] for r in market.search(q)] == ["2"]
+    for name in ("sodmalk", "soedmaelk", "sodmaelk", "soedmalk", "södmælk"):
+        assert parse(name) == parse("sødmælk")
+    assert parse("hakket oksekoed") == parse("hakket oksekød")
+    assert parse("smor") == parse("smør") == parse("smoer")

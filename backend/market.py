@@ -9,6 +9,7 @@ from urllib.parse import quote
 import patterns
 import query
 import references
+import spelling
 from pricing import (
     active_on,
     calendar_status,
@@ -88,6 +89,7 @@ class Market:
         self.rows = {}
         self.expired = {}
         self.keys = {}
+        self.search_keys = {}
         self.current = []
         self.upcoming = []
         self.codes = defaultdict(list)
@@ -114,6 +116,9 @@ class Market:
                     row = {**row, "upcoming": upcoming}
                 key = query.key(row)
                 self.keys[row["id"]] = key
+                self.search_keys[row["id"]] = spelling.searchable(
+                    query.key(row, search=True)
+                )
                 self.rows[row["id"]] = row
                 if row.get("productKey"):
                     self.products[row["productKey"]].append(row)
@@ -220,7 +225,7 @@ class Market:
         matches = []
         first = spec.words[0] if spec.words and not spec.code else ""
         for row in source:
-            key = self.keys[row["id"]]
+            key = self.search_keys[row["id"]]
             if first and first not in key:
                 continue
             if (

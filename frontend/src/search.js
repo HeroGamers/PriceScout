@@ -1,9 +1,11 @@
+import { unaccent, searchable, vocabulary } from "./spelling.js";
 import staples from "../../shared/dk-staples.json" with { type: "json" };
 import beverages from "../../shared/dk-beverages.json" with { type: "json" };
 import soft from "../../shared/dk-softdrinks.json" with { type: "json" };
 
 // These are broad comparisons the shopper explicitly opens. They never
 // supply evidence for a barcode match or a basket substitution.
+const terms = vocabulary([...Object.keys(staples), ...Object.keys(beverages)]);
 const groups = {
   beef: "Hakket oksekød",
   "asparagus-tips": "Aspargessnitter",
@@ -248,7 +250,7 @@ const pieceMl = new Set([
 const genericMonster =
   /^(?:monster|hvid monster|white monster|monster (?:energy|ultra|white|hvid|energi|energidrik)|monster (?:ultra )?(?:white|hvid|vice guava))$/;
 export function querySpec(query) {
-  let text = query.trim().toLowerCase();
+  let text = unaccent(query.trim());
   const size = text.match(sizePattern);
   const pack = text.match(packPattern) || text.match(drinkCount);
   const count = Number(pack?.[1] || size?.[1] || 0);
@@ -261,6 +263,7 @@ export function querySpec(query) {
     .replace(/\b(?:coke|cocacola)\b/g, "coca cola")
     .replace(/\bredbull\b/g, "red bull")
     .replace(/\bfaxekondi\b/g, "faxe kondi");
+  q = terms.get(q) ?? q;
   let container = "";
   const wanted = query.match(/\b(?:på )?(dåser?|flasker?)\b/i);
   const isDrink =
@@ -343,12 +346,29 @@ export function querySpec(query) {
 export const codeKey = (code) => code.padStart(14, "0");
 export const hasCode = (codes, code) =>
   codes?.some((c) => codeKey(c) === codeKey(code));
+// Exact keys also serve comparison logic, so keep spelling variants separate.
+const alternateKeys = new WeakMap();
+function searchText(i) {
+  return [i.name, i.aliases, i.flavour, i.form, i.productName]
+    .filter(Boolean)
+    .join(" ");
+}
 export function searchKey(i) {
-  return norm(
-    [i.name, i.aliases, i.flavour, i.form, i.productName]
-      .filter(Boolean)
-      .join(" "),
-  );
+  const raw = searchText(i);
+  const exact = norm(raw);
+  if (!alternateKeys.has(i)) {
+    const expanded = searchable(norm(unaccent(raw)));
+    alternateKeys.set(i, expanded === exact ? "" : expanded);
+  }
+  return exact;
+}
+function alternateKey(i) {
+  let value = alternateKeys.get(i);
+  if (value === undefined) {
+    searchKey(i);
+    value = alternateKeys.get(i);
+  }
+  return value;
 }
 function categoryMatch(i, kind, t) {
   if (!kind || i.kind === kind) return true;
@@ -423,7 +443,8 @@ export function lookup(items, query, sort, stores, maxFat = 0) {
         const f = i.fatMax || Number(i.name.match(/(\d{1,2})\s*%/)?.[1]);
         if (!f || f > threshold) continue;
       }
-      if (!words.every((w) => t.includes(w))) continue;
+      if (!words.every((w) => t.includes(w) || alternateKey(i).includes(w)))
+        continue;
     }
     result.push(i);
   }

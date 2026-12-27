@@ -74,6 +74,10 @@ curl -fsSG "$api/items/rema1000-213942/offers" -d 'packs=8&fee=bilkatogo:2995&fe
 
 For example, on 27 December 2026 [REMA's 1.5 l Pepsi Max](https://shop.rema1000.dk/varer/213942) was 800 øre for the first six and 2,053 øre per bottle thereafter. Eight cost 8,906 øre and another 2,400 øre in pant. `quantity.product_path` opens [the same calculation](http://127.0.0.1:8765/?vare=rema1000-213942&antal=8) with current prices and the recipient's filters. Use `item.product_path` for just the item.
 
+### Search spelling
+
+Use `o` or `oe` for `ø`, `a` or `ae` for `æ`, and `a` or `aa` for `å`. For example, `sodmaelk` finds `sødmælk`. Common Latin accents are optional, so `cafe` and `café` work alike. Spelling alternatives apply to discovery only. Product identity, barcode matching and display names keep the original evidence.
+
 ### Grouped search
 
 For the default website view use the following requests. API searches return individual listings unless you request grouping.

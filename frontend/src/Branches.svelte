@@ -4,14 +4,7 @@
   let { directory, names, physical, choose, date } = $props();
   let query = $state("");
   let applied = $state("");
-  function normalize(value) {
-    return value
-      .toLowerCase()
-      .replaceAll("ø", "oe")
-      .replaceAll("å", "aa")
-      .replaceAll("æ", "ae")
-      .replace(/[^a-z0-9]/g, "");
-  }
+  import { placeKey as normalize } from "./spelling.js";
   const term = $derived(normalize(query));
   const hits = $derived(
     term.length < 2

@@ -81,7 +81,24 @@ try {
     await page.evaluate(() => localStorage.getItem("ps-language")),
     null,
   );
-  await page.getByLabel("Search products", { exact: true }).fill("");
+  const search = page.getByLabel("Search products", { exact: true });
+  for (const variants of [
+    ["smør", "smor", "smoer", "smör", "smōr", "smõr", "smòr", "smór"],
+    ["sødmælk", "soedmaelk", "sodmalk", "sodmaelk"],
+    ["æbler", "abler", "aebler"],
+  ]) {
+    let expected;
+    for (const text of variants) {
+      await search.fill(text);
+      const urls = await card.evaluateAll((nodes) =>
+        nodes.map((node) => node.getAttribute("href")),
+      );
+      assert.ok(urls.length, text);
+      expected ??= urls;
+      assert.deepEqual(urls, expected, text);
+    }
+  }
+  await search.fill("");
   await page.getByText("Find the best price", { exact: false }).waitFor();
   await check("home");
   await page.getByRole("button", { name: /^Stores ·/ }).click();

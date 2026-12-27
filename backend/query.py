@@ -7,6 +7,7 @@ from pathlib import Path
 
 from products import fold
 from softdrinks import BRANDS, RULES
+from spelling import unaccent, vocabulary
 
 STAPLES: dict[str, list[str]] = json.loads(
     (Path(__file__).resolve().parents[1] / "shared/dk-staples.json").read_bytes()
@@ -14,6 +15,7 @@ STAPLES: dict[str, list[str]] = json.loads(
 DRINKS = json.loads(
     (Path(__file__).resolve().parents[1] / "shared/dk-beverages.json").read_bytes()
 )
+TERMS = vocabulary([*STAPLES, *DRINKS])
 ORGANIC = re.compile(r"\bøko(?:logisk[et]?)?\b")
 
 
@@ -60,13 +62,11 @@ def normalize(text):
     )
 
 
-def key(row):
-    return normalize(
-        " ".join(
-            row.get(k) or ""
-            for k in ("name", "aliases", "flavour", "form", "productName")
-        )
+def key(row, *, search=False):
+    text = " ".join(
+        row.get(k) or "" for k in ("name", "aliases", "flavour", "form", "productName")
     )
+    return normalize(unaccent(text) if search else text)
 
 
 @dataclass(frozen=True)
@@ -143,8 +143,9 @@ def parse(text: str, max_fat: int = 0):
     q = re.sub(
         r"\bpepsimax\b",
         "pepsi max",
-        normalize(PACK.sub(" ", SIZE.sub(" ", DRINK_COUNT.sub(" ", raw)))),
+        normalize(PACK.sub(" ", SIZE.sub(" ", DRINK_COUNT.sub(" ", unaccent(raw))))),
     )
+    q = TERMS.get(q, q)
     q = re.sub(r"\b(?:coke|cocacola)\b", "coca cola", q)
     q = re.sub(r"\bredbull\b", "red bull", q)
     q = re.sub(r"\bfaxekondi\b", "faxe kondi", q)

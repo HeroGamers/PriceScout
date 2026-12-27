@@ -12,6 +12,7 @@ from datetime import date
 from pathlib import Path
 
 from sources.cache import retry_after, save
+from spelling import unaccent
 
 CACHE = Path(__file__).resolve().parents[2] / "data/branches.json"
 EXPORT = "https://pub.fvst.dk/publikationer/Smileydata.xml"
@@ -169,7 +170,8 @@ def load(stores, day, cache=CACHE):
 
 
 def normalize(place):
-    text = place.casefold().replace("ø", "oe").replace("æ", "ae").replace("å", "aa")
+    text = re.sub("ø|oe", "o", unaccent(place.casefold()))
+    text = re.sub("æ|ae|å|aa", "a", text)
     return re.sub("[^a-z0-9]", "", text)
 
 
