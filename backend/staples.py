@@ -23,6 +23,8 @@ PASTA = re.compile(
 )
 MILK = re.compile(r"\b(?:(mini|let|sød|skummet|skole|gård) ?)?mælk\b")
 FRESH = [
+    ("pear", re.compile(r"\b(?:conference|clara|lucas)?pærer?\b")),
+    ("avocado", re.compile(r"\bavocado(?:er|s)?\b")),
     ("banana", re.compile(r"\b(?:baby)?banan(?:er)?\b")),
     ("apple", re.compile(r"\b(?:mad|spise|danske|gala|rød|røde)?æbler?\b")),
     ("potato", re.compile(r"\b(?:bage|små|salat|asparges|pille)?kartof(?:fel|ler)\b")),
@@ -41,7 +43,7 @@ FRESH = [
         ),
     ),
 ]
-PRODUCE = re.compile("banan|æble|kartof|guler|agurk|løg|tomat")
+PRODUCE = re.compile("pære|avocado|banan|æble|kartof|guler|agurk|løg|tomat")
 # Restrict produce to the main product label and recognised qualifiers.
 # "Makrel i tomat" and "yoghurt med banan" both contain a whole fruit name.
 QUALIFIERS = frozenset(
@@ -56,6 +58,8 @@ QUALIFIERS = frozenset(
     """.split()  # noqa: SIM905
 )
 CULTIVARS = {
+    "pear": "conference clara frijs lucas williams abate forelle danske madspild",
+    "avocado": "hass apeel spiseklar spiseklare spisemoden spisemodne formodn formodnet formodnede ready to eat",
     "banana": "fairtrade bananbundt bandarole banderole klase grønne chiquita",
     "apple": "pink lady royal gala fuji granny smith belle de boskoop belle boskop cosmic crisp jazz elstar ingrid marie gråsten discovery braeburn cox orange envy aroma kanzi golden delicious jonagold jonagored æblepose rød gråsten",
     "potato": "bage små nye nemme hurtige samsø vildmose faste asparges heldige lammefjord vaskede vasket til mos land",
@@ -81,6 +85,8 @@ def label_words(row):
 
 
 def fresh_produce(row, text):
+    if re.search(r"smoothie|grød|babymad|frugtmos|yoghurt|lyspære|\bled\b", text):
+        return
     words = label_words(row)
     for kind, pattern in FRESH:
         if not any(pattern.fullmatch(word) for word in words):
@@ -91,7 +97,7 @@ def fresh_produce(row, text):
         ):
             return
         row["kind"] = kind
-        if kind in {"apple", "banana", "cucumber"}:
+        if kind in {"apple", "banana", "cucumber", "pear", "avocado"}:
             piece_count(row, minimum=1)
         if "vej selv" in text:
             row["variableWeight"] = True

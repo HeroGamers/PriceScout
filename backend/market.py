@@ -48,12 +48,13 @@ def distinct(records):
     flyers = {}
     seen = set()
     for row in records:
-        if not row.get("family") or not row["qty"]:
+        family = row.get("family") or row.get("offerKey")
+        if not family or not row["qty"]:
             result.append(row)
             continue
         key = (
             row["store"],
-            row["family"],
+            family,
             row["qty"],
             row["unit"],
             row["price"],

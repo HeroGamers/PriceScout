@@ -15,9 +15,6 @@ REVIEWED = json.loads(
 )
 GTINS = {global_code(r["gtin"]): r for r in REVIEWED}
 LABELS = {fold(label): r for r in REVIEWED for label in r["labels"]}
-LISTINGS = {
-    uid: (r, spec) for r in REVIEWED for uid, spec in r.get("listings", {}).items()
-}
 EXCLUDE = (
     "sizeConflict",
     "variantConflict",
@@ -40,22 +37,7 @@ def candidate(row):
     size = row["qty"]
     count = row.get("pieces") or row.get("packCount") or 1
     codes = {global_code(c) for c in row["codes"] if c not in row.get("localCodes", ())}
-    # A reviewed retailer SKU can bridge a suggested or multi-code listing
-    # for browsing only. Never promote a suggestion to a scanned barcode.
-    if (review := LISTINGS.get(row["id"])) and not row.get("flyer"):
-        rule, spec = review
-        if (
-            row.get("variants")
-            or row.get("groupOffer")
-            or row["name"] != spec["name"]
-            or row.get("localCodes")
-            or any(
-                sorted(row.get(k, [])) != sorted(spec.get(k, []))
-                for k in ("codes", "possibleCodes")
-            )
-        ):
-            return None
-    elif row["codes"]:
+    if row["codes"]:
         if (
             len(codes) != 1
             or None in codes
@@ -78,6 +60,82 @@ def candidate(row):
     if count != 1 or size != rule["qty"] or row["unit"] != rule["unit"]:
         return None
     return rule["key"], rule
+
+
+def pack_label(row):
+    """Compare the full label, allowing a trailing retailer brand field."""
+    text = re.sub(
+        r"\b\d+(?:[.,]\d+)?\s*(?:kg|g|gr|ml|cl|ltr|l)\b",
+        "",
+        row["name"],
+        flags=re.IGNORECASE,
+    )
+    if row.get("kind") == "spirits" and row.get("abv"):
+        text = re.sub(r"\b\d+(?:[.,]\d+)?\s*%", "", text)
+    title, sep, brand = text.partition(" / ")
+    return label(f"{brand} {title}" if sep else title)
+
+
+def link_supported_codes(rows):
+    """Use only independent, single-code shelf evidence for browsing matches."""
+    anchors = defaultdict(list)
+    candidates = []
+    for row in rows:
+        if (
+            row.get("flyer")
+            or row.get("groupOffer")
+            or row.get("variants")
+            or row.get("localCodes")
+            or row.get("upcoming")
+            or not row.get("qty")
+            or row["unit"] not in {"ml", "g"}
+            or (row.get("pieces") or row.get("packCount") or 1) != 1
+            or any(row.get(k) for k in EXCLUDE)
+        ):
+            continue
+        if len(row["codes"]) == 1 and row.get("productKey"):
+            anchors[global_code(row["codes"][0])].append(row)
+        elif len(row["codes"]) > 1 or (
+            not row["codes"] and len(row.get("possibleCodes", [])) == 1
+        ):
+            candidates.append(row)
+
+    for row in candidates:
+        codes = {global_code(c) for c in row["codes"] or row["possibleCodes"]}
+        if None in codes:
+            continue
+        peers = [r for code in codes for r in anchors.get(code, ())]
+        if len({r["productKey"] for r in peers}) != 1:
+            continue
+        if any(
+            (row["qty"], row["unit"]) != (r["qty"], r["unit"])
+            or any(
+                row.get(k) is not None and r.get(k) not in (None, row[k])
+                for k in ("kind", "form", "container", "abv", "flavour")
+            )
+            for r in peers
+        ):
+            continue
+        name = pack_label(row)
+        if len(name.split()) < 2:
+            continue
+        independent = [r for r in peers if r["store"] != row["store"]]
+        if not independent:
+            continue
+        if not row["codes"]:
+            # Suggestions require the same shop's coded label plus another seller.
+            if not any(
+                r["store"] == row["store"] and pack_label(r) == name for r in peers
+            ):
+                continue
+        elif not any(
+            pack_label(r) == name or label(r.get("productName", "")) == name
+            for r in independent
+        ):
+            continue
+        row.update(productKey=peers[0]["productKey"], nameMatch=True)
+        if peers[0].get("productName"):
+            row["productName"] = peers[0]["productName"]
 
 
 def spirit_identity(row):
@@ -145,6 +203,73 @@ def link_store_feeds(rows):
             row.setdefault("productName", names[row["productKey"]])
 
 
+def link_produce_ads(rows):
+    """Collapse duplicate current ad evidence without creating a product identity."""
+    offers = defaultdict(list)
+    organic = re.compile(r"\bøko(?:logisk[et]?)?\b")
+    for row in rows:
+        if (
+            not row.get("flyer")
+            or not row.get("groupOffer")
+            or row.get("upcoming")
+            or row.get("kind")
+            not in {
+                "banana",
+                "apple",
+                "pear",
+                "avocado",
+                "tomato",
+                "cucumber",
+                "potato",
+                "carrot",
+                "onion",
+            }
+            or row.get("family")
+            or row.get("productKey")
+            or row.get("variants")
+            or not row.get("qty")
+            or row["unit"] != "g"
+            or not row.get("starts")
+            or not row.get("ends")
+            or row.get("bundle")
+            or any(row.get(k) for k in EXCLUDE)
+        ):
+            continue
+        title, _, detail = row["name"].partition(" · ")
+        name = label(organic.sub(" ", title.casefold()))
+        if len(name.split()) < 2 or re.search(
+            r"\b(eller|flere|varianter)\b", label(detail)
+        ):
+            continue
+        key = (
+            name,
+            bool(organic.search(label(row["name"]))),
+            row["kind"],
+            row["store"],
+            row["price"],
+            row["qty"],
+            row.get("packCount"),
+            row.get("limit"),
+            row.get("over"),
+            bool(row.get("member")),
+            channel(row),
+            row["ends"],
+        )
+        offers[key].append(row)
+    for pair in offers.values():
+        if len(pair) != 2:
+            continue
+        a, b = pair
+        if (
+            a.get("source") != b.get("source")
+            and abs(
+                (date.fromisoformat(a["starts"]) - date.fromisoformat(b["starts"])).days
+            )
+            <= 1
+        ):
+            a["offerKey"] = b["offerKey"] = "ad:" + a["id"]
+
+
 def assign(rows):
     groups = defaultdict(list)
     mentions = defaultdict(list)
@@ -176,6 +301,9 @@ def assign(rows):
         if target and not any(row.get(k) for k in EXCLUDE):
             row["productKey"] = target
             row["nameMatch"] = True
+
+    link_supported_codes(rows)
+    link_produce_ads(rows)
 
     # A range ad remains searchable for its other products. It can only be
     # collapsed for the named product in a query with a corroborating offer.

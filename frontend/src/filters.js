@@ -76,13 +76,14 @@ export function displayOffers(rows) {
   const seen = new Set();
   const out = [];
   for (const row of rows) {
-    if (!row.family || !row.qty) {
+    const family = row.family || row.offerKey;
+    if (!family || !row.qty) {
       out.push(row);
       continue;
     }
     const key = [
       row.store,
-      row.family,
+      family,
       row.qty,
       row.unit,
       row.price,

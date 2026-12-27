@@ -34,7 +34,14 @@ const measures = {
 const prefix =
   /^(\d+(?:[.,]\d+)?)\s*(kg|g|gr|l|ltr|liter|dl|cl|ml|dåser?|flasker?|stk|styk|pakke[r]?|x|×)\.?\s+(.+)$/i;
 const plainCount = /^(\d{1,3})\s+(.+)$/;
-const pieceKinds = new Set(["egg", "cucumber", "banana", "apple"]);
+const pieceKinds = new Set([
+  "egg",
+  "cucumber",
+  "banana",
+  "apple",
+  "pear",
+  "avocado",
+]);
 const canCodes = ["5060337502290", "5060751218142", "5060947547568"];
 
 function parseLine(text) {

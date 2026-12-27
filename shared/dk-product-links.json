@@ -6,17 +6,7 @@
     "qty": 700,
     "unit": "ml",
     "labels": ["Bacardi Carta Blanca Rom"],
-    "mention": "Bacardi",
-    "listings": {
-      "netto-86011300010-EA": {
-        "name": "Bacardi · Hvid rom",
-        "possibleCodes": ["5010677013147"]
-      },
-      "rema1000-510501": {
-        "name": "Carta blanca rom 37,5% · 70 CL. / BACARDI",
-        "codes": ["5010677013147", "5010677014205"]
-      }
-    }
+    "mention": "Bacardi"
   },
   {
     "key": "07610113007518-700ml-1",

@@ -271,17 +271,17 @@ def test_raastoff_spellings_group_only_named_70cl_offers(monkeypatch):
     assert [r["id"] for r in market.barcode(code)] == ["a1"]
 
 
-def test_bacardi_reviewed_listings_only_affect_comparisons():
+def test_supported_codes_only_affect_comparisons():
     code = "5010677013147"
-    netto = food(
-        "netto-86011300010-EA", "Bacardi · Hvid rom", 7500, 700, possibleCodes=[code]
-    )
+    netto = food("n1", "Bacardi · Hvid rom", 7500, 700, possibleCodes=[code])
     rema = food(
-        "rema1000-510501",
+        "r1",
         "Carta blanca rom 37,5% · 70 CL. / BACARDI",
         7900,
         700,
         codes=["5010677014205", code],
+        kind="spirits",
+        abv=37.5,
     )
     flyer = food("a2", "Bacardi Carta Blanca Rom · 0,7 ltr", 7500, 700, flyer=True)
     spiced = food("b2", "Bacardi Spiced Rom", 7900, 700, flyer=True)
@@ -292,7 +292,9 @@ def test_bacardi_reviewed_listings_only_affect_comparisons():
         dict(flyer, variants=True),
         dict(flyer, qty=1500),
     ]
-    product_groups.assign([netto, rema, flyer, spiced, *other])
+    shelf = food("n2", "Bacardi Hvid rom · 70 cl", 14000, 700, codes=[code])
+    peer = food("f2", "Bacardi Carta Blanca", 8900, 700, codes=[code])
+    product_groups.assign([netto, rema, shelf, peer, flyer, spiced, *other])
     assert (
         netto["productKey"]
         == rema["productKey"]
@@ -302,3 +304,70 @@ def test_bacardi_reviewed_listings_only_affect_comparisons():
     assert spiced["productKey"] != flyer["productKey"]
     assert not any(row.get("productKey") for row in other)
     assert not netto["codes"] and len(rema["codes"]) == 2
+
+
+def test_unreviewed_brand_needs_independent_unambiguous_evidence():
+    code, extra = "5741000123676", "5712871199176"
+    peer = food("b1", "Example Plain", 1800, 500, codes=[code])
+    local = food("a1", "Example Plain · 50 cl", 1700, 500, codes=[code])
+    suggested = food("a2", "Example · Plain", 1500, 500, possibleCodes=[code])
+    multi = food("c1", "Plain · 50 CL. / EXAMPLE", 1400, 500, codes=[extra, code])
+    for rows in (
+        [peer, suggested],
+        [local, suggested],
+        [peer, multi, dict(local, codes=[extra])],
+    ):
+        product_groups.assign(rows)
+        assert not suggested.get("productKey") and not multi.get("productKey")
+    regular = dict(suggested, kind="beer")
+    product_groups.assign([regular, local, dict(peer, kind="beer-free")])
+    assert not regular.get("productKey")
+    other = [
+        dict(multi, qty=300),
+        dict(multi, variants=True),
+        dict(suggested, packCount=2),
+        dict(suggested, name="Example · Lime"),
+    ]
+    product_groups.assign([peer, local, suggested, multi, *other])
+    assert multi["productKey"] == suggested["productKey"] == peer["productKey"]
+    assert suggested["nameMatch"] and multi["nameMatch"]
+    assert not any(r.get("productKey") for r in other)
+
+
+def test_same_produce_ad_with_organic_tag_in_different_fields():
+    from market import distinct
+
+    ad = food(
+        "a1",
+        "Coop økologiske æbler · 1 kg",
+        1600,
+        1000,
+        unit="g",
+        kind="apple",
+        flyer=True,
+        groupOffer=True,
+        source="one",
+        starts=DAY,
+        ends="2026-12-31",
+    )
+    other = dict(
+        ad,
+        id="a2",
+        source="two",
+        name="Coop Æbler · 1 kg / Økologisk",
+        starts="2026-12-26",
+    )
+    for diff in (
+        {"limit": 1},
+        {"name": "Coop Æbler"},
+        {"name": "Coop Gala Æbler · Økologisk"},
+        {"qty": 800},
+        {"upcoming": True},
+        {"store": "b"},
+    ):
+        rows = [ad.copy(), dict(other, **diff)]
+        product_groups.assign(rows)
+        assert len(distinct(rows)) == 2
+    product_groups.assign([ad, other])
+    assert distinct([ad, other]) == [ad]
+    assert not ad.get("productKey")

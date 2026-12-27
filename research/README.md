@@ -230,3 +230,11 @@ The [Føtex weekly page](https://www.foetex.dk/foetex-avis/) and [Bilka weekly p
 Føtex and BilkaToGo item 40561 identify Carta Blanca white rum, 70 cl, with GTIN 5010677013147. REMA 1000 item 510501 explicitly names Carta Blanca 37.5% and supplies that code alongside 5010677014205. Netto item 86011300010-EA says “Bacardi · Hvid rom” and has a suggested match from Madpris. [Netto’s indexed offer](https://www.tilbudsugen.dk/single/11460974) names Carta Blanca at the same size and price of 75 kr. The Netto link is an inference for comparison. Preserve the suggested status for barcode searches.
 
 The cached Føtex flyer for 27–31 December (week 53, page text 26, “Spiritusmarked”) advertises several drinks at 89 kr across 50–150 cl. The [Bacardi](https://www.tilbudsugen.dk/single/11458569) and [Baileys](https://www.tilbudsugen.dk/single/11458571) records use the upper bound. Leave those sizes unknown unless corrected by the source.
+
+## Everyday search checks
+
+The [Coop sales ranking reported by Detailfolk](https://detailfolk.dk/detailnyheder/coop_de_10_mest_solgte_fdevarer_i_2015.html) covers ten foods sold in Coop stores in 2015. [Coop Analyse](https://coopanalyse.dk/analyse/02_678-bananer/) also identifies bananas as a high-volume product in its 2023 sales. Treat the ten queries as a historical Danish test set. Current nationwide popularity remains unknown.
+
+Run `cd backend && uv run --locked --extra agents python audit_search.py` after rebuilding the snapshot. It uses the snapshot day, excludes online and member deals, prints the first three grouped results per search and checks all matches for category errors, misleading terms and inconsistent pack prices. Review warnings against the source listings before adjusting expectations. A passing run cannot establish that every offer was captured.
+
+When combining shelf records, a suggested code needs a matching label in a coded record from the same seller plus confirmation of the code at another seller. A multi-code listing needs one unambiguous product group and an independently matching label. Both checks require matching pack measurements and reject known variant conflicts. These links affect browsing only.

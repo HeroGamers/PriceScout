@@ -560,7 +560,7 @@ test("older undated prices and reduced caps don't understate baskets", () => {
   assert.equal(baskets([available[0]], { a: 1 }, ["A"], new Map()).length, 0);
 });
 
-import { areaStores, eligible } from "./src/filters.js";
+import { areaStores, eligible, displayOffers } from "./src/filters.js";
 test("city shopping must not combine outlets from different cities", () => {
   const areas = {
     aarhus: { branches: { a: "A" } },
@@ -2177,4 +2177,18 @@ test("relevance breaks ties by unit value, then pack price within the selected s
   assert.deepEqual(find("best", ["A"]), [can, unknown, partial]);
   assert.deepEqual(find("price"), [partial, unknown, can, pair, box]);
   assert.deepEqual(find("unit"), [partial, box, can, pair, unknown]);
+});
+
+test("equivalent flyer evidence collapses within the selected offers", () => {
+  const ad = {
+    id: "x",
+    store: "A",
+    offerKey: "ad:x",
+    qty: 1000,
+    price: 1600,
+    groupOffer: true,
+  };
+  const duplicate = { ...ad, id: "y" };
+  assert.deepEqual(displayOffers([ad, duplicate]), [ad]);
+  assert.deepEqual(displayOffers([duplicate]), [duplicate]);
 });
