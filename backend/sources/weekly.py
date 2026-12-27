@@ -160,8 +160,22 @@ def parse(item, stamp):
     if qty <= 0 or qty > 25000 or (per and abs(price * 1000 / qty - ore(per)) > 2):
         unit = ""
         qty = 0
+    # Føtex, 27–31 Dec 2026, p. 26. The 50–150 cl spirits ad includes
+    # Punch Club bag-in-box. Its upper bound cannot size individual bottles.
+    uncertain_size = (
+        store == "fotex"
+        and item["startDate"] == "2026-12-27"
+        and item["endDate"] == "2026-12-31"
+        and price == 8900
+        and (str(item["id"]), name)
+        in {("11458569", "Bacardi Rom"), ("11458571", "Baileys Original Likør")}
+        and qty == 1500
+        and unit == "ml"
+    )
+    if uncertain_size:
+        qty, unit = 0, ""
     details = []
-    if value > 0:
+    if value > 0 and not uncertain_size:
         size = format(value.normalize(), "f").replace(".", ",")
         details.append(
             (str(units) + " × " if units > 1 else "")
@@ -202,6 +216,8 @@ def parse(item, stamp):
         **({"online": True} if "Webshop" in tags or "Online" in tags else {}),
         **({"packCount": units} if units > 1 else {}),
     }
+    if uncertain_size:
+        row.update(sizeConflict=True, variants=True)
     apply_review(row, item)
     return row
 

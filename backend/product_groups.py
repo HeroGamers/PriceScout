@@ -15,6 +15,9 @@ REVIEWED = json.loads(
 )
 GTINS = {global_code(r["gtin"]): r for r in REVIEWED}
 LABELS = {fold(label): r for r in REVIEWED for label in r["labels"]}
+LISTINGS = {
+    uid: (r, spec) for r in REVIEWED for uid, spec in r.get("listings", {}).items()
+}
 EXCLUDE = (
     "sizeConflict",
     "variantConflict",
@@ -37,7 +40,22 @@ def candidate(row):
     size = row["qty"]
     count = row.get("pieces") or row.get("packCount") or 1
     codes = {global_code(c) for c in row["codes"] if c not in row.get("localCodes", ())}
-    if row["codes"]:
+    # A reviewed retailer SKU can bridge a suggested or multi-code listing
+    # for browsing only. Never promote a suggestion to a scanned barcode.
+    if (review := LISTINGS.get(row["id"])) and not row.get("flyer"):
+        rule, spec = review
+        if (
+            row.get("variants")
+            or row.get("groupOffer")
+            or row["name"] != spec["name"]
+            or row.get("localCodes")
+            or any(
+                sorted(row.get(k, [])) != sorted(spec.get(k, []))
+                for k in ("codes", "possibleCodes")
+            )
+        ):
+            return None
+    elif row["codes"]:
         if (
             len(codes) != 1
             or None in codes

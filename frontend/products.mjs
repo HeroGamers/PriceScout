@@ -44,6 +44,30 @@ try {
     await prices.locator("div:first-child strong").allTextContents(),
     ["MENY", "Løvbjerg", "Føtex"],
   );
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "ps-stores",
+      JSON.stringify(["netto", "rema1000", "fotex", "365discount"]),
+    ),
+  );
+  await page.goto(base + "/?q=Bacardi+Carta+Blanca");
+  const carta = page.locator(
+    'article a[href="/?produkt=05010677013147-700ml-1"]',
+  );
+  await carta.waitFor();
+  assert.equal(await page.locator("article").count(), 1);
+  assert.match(await carta.innerText(), /75,00 kr/);
+  assert.match(await carta.innerText(), /4 butikker/);
+  await carta.click();
+  await prices.first().waitFor();
+  assert.deepEqual(
+    (await prices.locator("div:first-child strong").allTextContents()).sort(),
+    ["365discount", "Føtex", "Netto", "REMA 1000"],
+  );
+  assert.doesNotMatch(
+    await page.locator("dialog[open] .overview").innerText(),
+    /Spiced/,
+  );
   await page.evaluate(() => localStorage.removeItem("ps-stores"));
   const path = "/?produkt=fireball-70-cl";
   const result = await (

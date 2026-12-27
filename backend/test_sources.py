@@ -1435,3 +1435,25 @@ def test_wolt_small_shop_uses_one_visible_menu_without_reloading_its_shelves(
         state() + f'<a href="{address}/items/drikkevarer">', location, folder=other
     )
     assert not other.exists()
+
+
+def test_spirits_market_range_is_not_a_bottle_size():
+    offer = {
+        "id": 11458569,
+        "chain": {"id": 93},
+        "countryCode": "DK",
+        "currency": "DKK",
+        "startDate": "2026-12-27",
+        "endDate": "2026-12-31",
+        "brand": {"name": "Bacardi"},
+        "productName": {"productName": "Rom"},
+        "units": 1,
+        "quantity": "1.500",
+        "quantityType": "ltr.",
+        "quantityUnitCode": "LTR",
+        "price": "89.00",
+    }
+    row = weekly.parse(offer, "2026-12-27")
+    assert row["name"] == "Bacardi Rom" and row["sizeConflict"]
+    assert not row["qty"] and not row["unit"]
+    assert weekly.parse(dict(offer, quantity="0.7"), "2026-12-27")["qty"] == 700

@@ -224,3 +224,9 @@ The [Føtex weekly page](https://www.foetex.dk/foetex-avis/) and [Bilka weekly p
 - [Føtex page 16](https://avis.foetex.dk/naeste-uges-avis/uge-53/?page=16) places two Plus amounts between or after ordinary offers. The 700 g bag of baby potatoes costs 18 kr. or 16 kr. with Plus. The 200 g Bimi offer costs 22 kr. or 20 kr. with Plus. Each price was checked against its printed kg rate.
 - [Føtex page 28](https://avis.foetex.dk/naeste-uges-avis/uge-53/?page=28) prints Monster as a group offer. The user's dated app screenshots supplied flavour evidence. The cover excludes føtex Go and føtex City and limits the range at føtex food.
 - [Bilka page 34](https://avis.bilka.dk/bilka/aviser/bilka-2026/uge-53-food/?page=34) lists a 2 × 100 g dessert for 28 kr. The total is 200 g at 140 kr./kg. The decimal punctuation differs from the Føtex edition.
+
+## Bacardi comparisons, 27 December 2026
+
+Føtex and BilkaToGo item 40561 identify Carta Blanca white rum, 70 cl, with GTIN 5010677013147. REMA 1000 item 510501 explicitly names Carta Blanca 37.5% and supplies that code alongside 5010677014205. Netto item 86011300010-EA says “Bacardi · Hvid rom” and has a suggested match from Madpris. [Netto’s indexed offer](https://www.tilbudsugen.dk/single/11460974) names Carta Blanca at the same size and price of 75 kr. The Netto link is an inference for comparison. Preserve the suggested status for barcode searches.
+
+The cached Føtex flyer for 27–31 December (week 53, page text 26, “Spiritusmarked”) advertises several drinks at 89 kr across 50–150 cl. The [Bacardi](https://www.tilbudsugen.dk/single/11458569) and [Baileys](https://www.tilbudsugen.dk/single/11458571) records use the upper bound. Leave those sizes unknown unless corrected by the source.

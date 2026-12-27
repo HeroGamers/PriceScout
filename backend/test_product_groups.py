@@ -269,3 +269,36 @@ def test_raastoff_spellings_group_only_named_70cl_offers(monkeypatch):
         assert len(market.search(brand)) == 5
     assert not rows[3].get("productKey") and not rows[4].get("productKey")
     assert [r["id"] for r in market.barcode(code)] == ["a1"]
+
+
+def test_bacardi_reviewed_listings_only_affect_comparisons():
+    code = "5010677013147"
+    netto = food(
+        "netto-86011300010-EA", "Bacardi · Hvid rom", 7500, 700, possibleCodes=[code]
+    )
+    rema = food(
+        "rema1000-510501",
+        "Carta blanca rom 37,5% · 70 CL. / BACARDI",
+        7900,
+        700,
+        codes=["5010677014205", code],
+    )
+    flyer = food("a2", "Bacardi Carta Blanca Rom · 0,7 ltr", 7500, 700, flyer=True)
+    spiced = food("b2", "Bacardi Spiced Rom", 7900, 700, flyer=True)
+    other = [
+        dict(netto, possibleCodes=[]),
+        dict(rema, codes=[code, "123"]),
+        dict(netto, name="Bacardi Spiced"),
+        dict(flyer, variants=True),
+        dict(flyer, qty=1500),
+    ]
+    product_groups.assign([netto, rema, flyer, spiced, *other])
+    assert (
+        netto["productKey"]
+        == rema["productKey"]
+        == flyer["productKey"]
+        == "05010677013147-700ml-1"
+    )
+    assert spiced["productKey"] != flyer["productKey"]
+    assert not any(row.get("productKey") for row in other)
+    assert not netto["codes"] and len(rema["codes"]) == 2
