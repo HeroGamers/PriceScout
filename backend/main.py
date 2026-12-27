@@ -267,7 +267,7 @@ class Coming(Page):
 
 class HistoryOptions(Filters):
     days: int = Field(
-        default=90,
+        default=365,
         ge=0,
         le=3650,
         description="Calendar days including today. Zero requests all observations.",

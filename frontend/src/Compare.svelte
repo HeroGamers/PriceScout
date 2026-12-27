@@ -1,4 +1,5 @@
 <script>
+  import { translate, dateLocale } from "./language.svelte.js";
   import { untrack } from "svelte";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
@@ -49,7 +50,7 @@
     item.strengthConflict || conflicts.some((r) => r.strengthConflict),
   );
   const start = (str) =>
-    new Date(str + "T12:00:00").toLocaleDateString("da-DK", {
+    new Date(str + "T12:00:00").toLocaleDateString(dateLocale(), {
       day: "numeric",
       month: "short",
     });
@@ -59,32 +60,34 @@
   <a class="line" href={href(row)} onclick={(e) => onselect(e, row)}>
     <span>
       <span class={"dot " + row.store}></span>{retailers[row.store]}
-      {#if row.member}<span class="tag">Medlem</span>{/if}
+      {#if row.member}<span class="tag">{translate("Medlem")}</span>{/if}
       {#if row.stale}<span class="tag">
-          Ældre pris · {start(row.sourceDay)}
+          {translate("Ældre pris ·")}
+          {start(row.sourceDay)}
         </span>{/if}
       {#if row.memberOffer}<small class="bundle">
           {row.memberOffer.program} · {money(row.memberOffer.price)} kr.
         </small>{/if}
       <small>
         {row.picturedVariant
-          ? "Vist i avisen · tjek variant"
+          ? translate("Vist i avisen · tjek variant")
           : row.flyer || row.groupOffer
-            ? "Avis · tjek variant"
-            : reason}
+            ? translate("Avis · tjek variant")
+            : translate(reason)}
         {#if row.upcoming}
-          · Fra {start(row.starts)}{:else if channel(row) === "online"}
+          {translate("· Fra")}
+          {start(row.starts)}{:else if channel(row) === "online"}
           · Online{/if}
         {#if row.limit}
-          · Maks. {row.limit}{/if}
+          {translate("· Maks.")} {row.limit}{/if}
         {#if row.preorder}
-          · Forudbestilling{/if}
+          {translate("· Forudbestilling")}{/if}
       </small>
       {#if row.container && (row.container !== item.container || row.pieceSize !== item.pieceSize)}
         <small>
           {row.container !== item.container && item.container
-            ? "Anden emballage · "
-            : ""}{containerName(row)}
+            ? translate("Anden emballage · ")
+            : ""}{translate(containerName(row))}
         </small>
       {/if}
       {#if row.qty !== item.qty || row.pieces !== item.pieces}<small>
@@ -92,7 +95,9 @@
         </small>{/if}
       {#each leads.filter((lead) => lead.offer === row && lead.observed !== item) as lead}
         <small class="note">
-          Pris med stregkode {money(lead.observed.price)} kr. · Tjek variant
+          {translate("Pris med stregkode")}
+          {money(lead.observed.price)}
+          {translate("kr. · Tjek variant")}
         </small>
       {/each}
     </span>
@@ -103,15 +108,17 @@
   </a>
 {/snippet}
 {#if comparisons.length || matches.packs.length || upcoming.length || future.packs.length || conflicts.length || scope || category}
-  <section aria-label="Sammenlign priser">
+  <section aria-label={translate("Sammenlign priser")}>
     {#if scope}
       <div class="scope">
         <small>{scope}</small>
-        <button class="pill" onclick={onexpand}>Se alle butikker</button>
+        <button class="pill" onclick={onexpand}>
+          {translate("Se alle butikker")}
+        </button>
       </div>
     {/if}
     {#if upcoming.length}
-      <h3><CalendarDays size={17} /> Kommende tilbud</h3>
+      <h3><CalendarDays size={17} /> {translate("Kommende tilbud")}</h3>
       {#each upcoming as row (row.id)}
         {@render listing(
           row,
@@ -121,7 +128,9 @@
     {/if}
     {#if comparisons.length}
       <h3>
-        {item.upcoming ? "Priser nu" : "Andre priser"}{item.qty
+        {item.upcoming
+          ? translate("Priser nu")
+          : translate("Andre priser")}{item.qty
           ? " · " + amount(item)
           : ""}{#if !canFilter}<small>{comparisons.length}</small>{/if}
       </h3>
@@ -129,7 +138,7 @@
         <div
           class="comparison-switch"
           role="group"
-          aria-label="Match på tværs af butikker"
+          aria-label={translate("Match på tværs af butikker")}
         >
           <button
             aria-pressed={!exact}
@@ -138,7 +147,8 @@
               more = false;
             }}
           >
-            Alle {all.length}
+            {translate("Alle")}
+            {all.length}
           </button>
           <button
             aria-pressed={exact}
@@ -147,7 +157,8 @@
               more = false;
             }}
           >
-            Samme stregkode {matches.same.length}
+            {translate("Samme stregkode")}
+            {matches.same.length}
           </button>
         </div>
       {/if}
@@ -159,19 +170,25 @@
             onclick={(e) => onselect(e, offer)}
           >
             <span>
-              <strong>Mulig lavere pris hos {retailers[offer.store]}</strong>
+              <strong>
+                {translate("Mulig lavere pris hos")}
+                {retailers[offer.store]}
+              </strong>
               <small>
                 {sourceName(offer, retailers)} · {start(offer.sourceDay)} · {money(
                   offer.price,
                 )} kr.
                 {#if offer.limit}
-                  · Maks. {offer.limit}{/if}
+                  {translate("· Maks.")} {offer.limit}{/if}
               </small>
               <small>
                 {sourceName(observed, retailers)} · {start(observed.sourceDay)} ·
-                {money(observed.price)} kr. med stregkode
+                {money(observed.price)}
+                {translate("kr. med stregkode")}
               </small>
-              <small class="note">Tjek variant og vilkår før køb</small>
+              <small class="note">
+                {translate("Tjek variant og vilkår før køb")}
+              </small>
             </span>
             <ChevronRight size={17} />
           </a>
@@ -190,30 +207,37 @@
           onclick={() => (more = !more)}
         >
           {more
-            ? "Vis færre priser"
-            : "Vis alle " + comparisons.length + " priser"}
+            ? translate("Vis færre priser")
+            : translate("Vis alle ") +
+              comparisons.length +
+              translate(" priser")}
         </button>
       {/if}
       {#if matches.related.length && !(canFilter && exact)}<p>
-          Navn og størrelse er mulige match. Tjek variant og pakning.
+          {translate(
+            "Navn og størrelse er mulige match. Tjek variant og pakning.",
+          )}
         </p>{/if}
     {/if}
     {#if conflicts.length}
       <details class="conflicts">
         <summary>
           {conflictingVariant
-            ? "Tjek variant"
+            ? translate("Tjek variant")
             : conflictingStrength
-              ? "Tjek alkoholindhold"
-              : "Tjek pakkestørrelse"} ·
+              ? translate("Tjek alkoholindhold")
+              : translate("Tjek pakkestørrelse")} ·
           {conflicts.length}
         </summary>
         <p>
-          Samme stregkode med modstridende oplysninger om {conflictingVariant
-            ? "varianten"
+          {translate("Samme stregkode med modstridende oplysninger om")}
+          {conflictingVariant
+            ? translate("varianten")
             : conflictingStrength
-              ? "alkoholindholdet"
-              : "pakningen"}. Disse priser bruges ikke som erstatning i kurven.
+              ? translate("alkoholindholdet")
+              : translate("pakningen")}{translate(
+            ". Disse priser bruges ikke som erstatning i kurven.",
+          )}
         </p>
         {#each conflicts as row (row.id)}
           {@render listing(
@@ -229,7 +253,10 @@
     {/if}
     {#if matches.packs.length}
       <details>
-        <summary>Andre størrelser · {matches.packs.length}</summary>
+        <summary>
+          {translate("Andre størrelser ·")}
+          {matches.packs.length}
+        </summary>
         {#each matches.packs as row (row.id)}
           {@render listing(row, "Anden størrelse")}
         {/each}
@@ -238,7 +265,8 @@
     {#if future.packs.length}
       <details>
         <summary>
-          Kommende tilbud i andre størrelser · {future.packs.length}
+          {translate("Kommende tilbud i andre størrelser ·")}
+          {future.packs.length}
         </summary>
         {#each future.packs as row (row.id)}
           {@render listing(row, "Anden størrelse")}
@@ -248,7 +276,11 @@
     {#if category}
       <button class="category" onclick={oncategory}>
         <span>
-          <small>Sammenlign {category.unit}</small>Alle varer · {category.name}
+          <small>
+            {translate("Sammenlign")}
+            {translate(category.unit)}
+          </small>{translate("Alle varer ·")}
+          {translate(category.name)}
         </span>
         <ChevronRight size={17} />
       </button>

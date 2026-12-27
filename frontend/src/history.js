@@ -16,7 +16,7 @@ export function changes(i) {
   return points;
 }
 
-export function recentChanges(item, end, days = 90) {
+export function recentChanges(item, end, days = 365) {
   const cutoff = days
     ? new Date(Date.parse(end) - (days - 1) * 86400000)
         .toISOString()

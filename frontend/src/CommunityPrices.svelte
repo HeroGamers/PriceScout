@@ -1,4 +1,5 @@
 <script>
+  import { translate } from "./language.svelte.js";
   import { money } from "./search.js";
   import { sightings } from "./community.js";
   let { index, codes, datestamp } = $props();
@@ -9,12 +10,14 @@
   <details class="community">
     <summary>
       Open Prices · {prices.length}
-      {prices.length === 1 ? "prisobservation" : "prisobservationer"}
+      {prices.length === 1
+        ? translate("prisobservation")
+        : translate("prisobservationer")}
     </summary>
     <p>
-      Indberettet af andre for samme stregkode. Viser alle områder og butikker,
-      uanset dine filtre. Pant og vilkår kan variere. Indgår ikke i kurven eller
-      prishistorikkens beregninger.
+      {translate(
+        "Indberettet af andre for samme stregkode. Viser alle områder og butikker, uanset dine filtre. Pant og vilkår kan variere. Indgår ikke i kurven eller prishistorikkens beregninger.",
+      )}
     </p>
     {#each prices as r (r.id)}
       <div class="observation">
@@ -22,7 +25,7 @@
           {r.store}
           <small>
             {r.city ? r.city + " · " : ""}{datestamp(r.date)}{r.discounted
-              ? " · Tilbud"
+              ? translate(" · Tilbud")
               : ""}
           </small>
         </span>
@@ -51,7 +54,7 @@
         target="_blank"
         rel="noreferrer"
       >
-        © OpenStreetMap-bidragydere
+        {translate("© OpenStreetMap-bidragydere")}
       </a>
     </small>
   </details>

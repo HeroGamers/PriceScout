@@ -2105,3 +2105,21 @@ test("price benchmarks use prior dates, latest tied low and no flyer history", (
   );
   assert.deepEqual(priorLows([], "2026-12-27"), []);
 });
+
+test("one year history includes 365 calendar days, excluding future records", () => {
+  const year = recentChanges(
+    {
+      h: [
+        ["20261228", 200],
+        ["20261227", 100],
+        ["20251228", 130],
+        ["20251227", 50],
+      ],
+    },
+    "2026-12-27",
+  );
+  assert.deepEqual(
+    year.map((p) => p.p),
+    [100, 130],
+  );
+});

@@ -138,13 +138,13 @@ function secondaryDrinkName(i) {
     return "";
   return second;
 }
-export function lineDetail(i) {
-  if (i.ratePack && i.sizeConflict) return "Tjek pakkestørrelse";
+export function lineDetail(i, translate = (s) => s) {
+  if (i.ratePack && i.sizeConflict) return translate("Tjek pakkestørrelse");
   if (i.kind === "beer" || i.kind === "beer-free" || i.kind === "spirits") {
     return [
       amount(i),
       i.abv != null ? (i.abv === 0 ? "0,0" : num.format(i.abv)) + " %" : "",
-      i.kind === "beer-free" && i.abv !== 0 ? "Alkoholfri" : "",
+      i.kind === "beer-free" && i.abv !== 0 ? translate("Alkoholfri") : "",
       secondaryDrinkName(i),
     ]
       .filter(Boolean)
@@ -153,22 +153,32 @@ export function lineDetail(i) {
   if (i.preparedMl)
     return [
       amount(i),
-      "Giver " + num.format(i.preparedMl / 1000) + " l blandet",
+      translate("Giver ") +
+        num.format(i.preparedMl / 1000) +
+        translate(" l blandet"),
     ]
       .filter(Boolean)
       .join(" · ");
   if (i.weightBasis === "drained")
-    return amount(i) + " drænet · " + num.format(i.totalWeightG) + " g i alt";
+    return (
+      amount(i) +
+      translate(" drænet · ") +
+      num.format(i.totalWeightG) +
+      translate(" g i alt")
+    );
   if (i.weightBasis === "retailer")
     return (
-      amount(i) + " til kg-pris · " + num.format(i.totalWeightG) + " g i alt"
+      amount(i) +
+      translate(" til kg-pris · ") +
+      num.format(i.totalWeightG) +
+      translate(" g i alt")
     );
   if (i.weightBasis === "unknown")
-    return num.format(i.totalWeightG) + " g · Drænet vægt ukendt";
+    return num.format(i.totalWeightG) + translate(" g · Drænet vægt ukendt");
   if ((i.kind === "pepsi-max" || i.drinkName) && !i.groupOffer && amount(i))
-    return [amount(i), containerName(i)].filter(Boolean).join(" · ");
+    return [amount(i), translate(containerName(i))].filter(Boolean).join(" · ");
   if (i.packSource && amount(i))
-    return [amount(i), containerName(i)].filter(Boolean).join(" · ");
+    return [amount(i), translate(containerName(i))].filter(Boolean).join(" · ");
   const parts = i.name.split(" · ");
   return !i.flyer &&
     !i.source &&

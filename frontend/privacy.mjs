@@ -7,6 +7,7 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({
+    locale: "da-DK",
     viewport: { width: 1200, height: 815 },
     hasTouch: true,
   });

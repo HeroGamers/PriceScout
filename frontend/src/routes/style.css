@@ -1361,3 +1361,33 @@ dialog .membership {
 .member-toggle:hover {
   text-decoration: underline;
 }
+.preferences {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.locale {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 12px;
+}
+.locale:focus-within,
+.locale:hover {
+  background: var(--light);
+  outline: 1px solid var(--green);
+}
+.locale select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}

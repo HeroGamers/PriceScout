@@ -4,6 +4,12 @@ PriceScout runs on one machine with one FastAPI worker. It serves a static Svelt
 
 ## Local browsing
 
+The **DA / EN** selector beside the market follows the first supported language in the browser preference list. English is the fallback. Selecting a language saves only the functional `ps-language` preference. **Automatic** clears the override. Product names, flyer text, Danish search terms and DKK amounts stay local to the market.
+
+Price history opens at one year. Horizontal segments hold the last observed price until the next change, with vertical steps on the change date. Dashed segments flag gaps longer than seven days. Only real observations count toward the median and lows.
+
+Netto can list a spirit by store ID while Madpris lists the same bottle by barcode. We combine a unique same-store pair for browsing when the normalized brand and type, volume, price and conditions agree. Individual listings and scan results retain their original code evidence.
+
 The browser loads the app, fonts, Swagger UI and thumbnails from the same origin. The local photo route accepts a listing ID and resolves its catalogue URL against a fixed host and path allowlist. It rejects redirects, oversized responses and unrecognised formats. Up to 256 image responses are cached in memory across visitors and expire at the UTC day boundary or on eviction. Hosts can impose longer pauses. Missing pictures use a placeholder. Offline copies make no photo requests.
 
 For branch search the collector reads the [Fødevarestyrelsen export](https://www.findsmiley.dk/om-smiley/statistik-og-data/hent-smileydata) weekly. It retains public grocery addresses for supported chains and drops inspection details. The 27 December directory has 2,619 addresses across 16 chains. After 35 days the directory is hidden until updated. Entering a town or postcode searches that directory in memory. Only the chain and channel filters persist.

@@ -89,6 +89,8 @@ Each combined hit represents the cheapest matching pack. `product_group` include
 
 Product keys normally require a shared unrestricted GTIN, size and count. Reviewed named flyer options in `shared/dk-product-links.json` can join a comparison without acquiring a barcode. A matching mixed ad stays searchable for its other products. Flyer rows stay out of historical series. Keep basket actions tied to the listing ID.
 
+Product comparisons and item history default to 365 calendar days including today. Pass `days=0` for all recorded history.
+
 The comparison also returns `prior_lows` for the preceding 30, 60, 120 and 365 complete days. These fixed windows are independent of the chart's `days` option. Each entry gives the minimum recorded change in øre, its latest date, the seller and the number of distinct dates observed. Missing windows are omitted. Today's prices, flyers and inferred historical sizes are excluded.
 
 The importer also checks flyer titles against catalogue listings for brands in `shared/dk-flyer-brands.json`. A `nameMatch` indicates a single candidate product with matching normalized title and metric size. Verify the variant and conditions before purchase. To inspect unresolved names locally, run `uv run --locked python flyer_matches.py` from `backend/`. Review candidate titles against the original offer before expanding the brand list.

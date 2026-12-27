@@ -1,4 +1,5 @@
 <script>
+  import { translate } from "./language.svelte.js";
   import { money } from "./search.js";
   let { item, day, stores, series, cross, fmt } = $props();
   const known = $derived(
@@ -12,53 +13,68 @@
 </script>
 
 {#if known.length}
-  <section aria-label="Tidligere prisfald" class="drops">
-    <h4>Tidligere prisfald <small>Seneste 365 dage</small></h4>
+  <section aria-label={translate("Tidligere prisfald")} class="drops">
+    <h4>
+      {translate("Tidligere prisfald")}
+      <small>{translate("Seneste 365 dage")}</small>
+    </h4>
     {#if cross}
       {#each known as row}
         <div class="line">
           <span>
-            {stores[row.store]}<small>{row.drops.count} prisfald</small>
-          </span><strong>Typisk {money(row.drops.typical_low)} kr.</strong>
+            {stores[row.store]}<small>
+              {row.drops.count}
+              {translate("prisfald")}
+            </small>
+          </span><strong>
+            {translate("Typisk")}
+            {money(row.drops.typical_low)} kr.
+          </strong>
         </div>
       {/each}
     {:else if offer}
       <p>
-        Ved {offer.count} afsluttede prisfald var den typiske lave pris
+        {translate("Ved")}
+        {offer.count}
+        {translate("afsluttede prisfald var den typiske lave pris")}
         <b>{money(offer.typical_low)} kr.</b>
-        {#if delta}Prisen nu er <b>
-            {money(Math.abs(delta))} kr. {delta < 0 ? "lavere" : "højere"}
+        {#if delta}{translate("Prisen nu er")}
+          <b>
+            {money(Math.abs(delta))} kr. {delta < 0
+              ? translate("lavere")
+              : translate("højere")}
           </b>.
-        {:else}Prisen nu er den samme.{/if}
+        {:else}{translate("Prisen nu er den samme.")}{/if}
       </p>
       <p>
-        Seneste fald begyndte {fmt(offer.last_start)}. Der gik typisk {String(
-          offer.median_interval_days,
-        ).replace(".", ",")} dage mellem prisfaldene.
+        {translate("Seneste fald begyndte")}
+        {fmt(offer.last_start)}{translate(". Der gik typisk")}
+        {String(offer.median_interval_days).replace(".", ",")}
+        {translate("dage mellem prisfaldene.")}
       </p>
       {#if offer.estimate}
         <p class="estimate">
           <strong>
-            Muligt prisfald · {fmt(offer.estimate.from)} – {fmt(
-              offer.estimate.through,
-            )}
+            {translate("Muligt prisfald ·")}
+            {fmt(offer.estimate.from)} – {fmt(offer.estimate.through)}
           </strong>
-          Skøn ud fra gentagne prisfald. Butikken har ikke bekræftet et tilbud.
+          {translate(
+            "Skøn ud fra gentagne prisfald. Butikken har ikke bekræftet et tilbud.",
+          )}
         </p>
       {/if}
     {/if}
     <details>
-      <summary>Sådan finder vi prisfaldene</summary>
+      <summary>{translate("Sådan finder vi prisfaldene")}</summary>
       <p>
-        Vi måler fald på mindst 15 % efterfulgt af en stigning til mindst 95 %
-        af udgangsprisen inden for 35 dage. Den typiske lave pris er medianen af
-        periodernes laveste priser. Vi kræver fem afsluttede fald hos samme
-        butik i det seneste år. Tallene bygger på registrerede prisændringer.
-        Der kan mangle perioder.
+        {translate(
+          "Vi måler fald på mindst 15 % efterfulgt af en stigning til mindst 95 % af udgangsprisen inden for 35 dage. Den typiske lave pris er medianen af periodernes laveste priser. Vi kræver fem afsluttede fald hos samme butik i det seneste år. Tallene bygger på registrerede prisændringer. Der kan mangle perioder.",
+        )}
       </p>
       {#if offer?.estimate}<p>
-          Et skøn kræver mindst syv fald. Af de seneste seks til otte mellemrum
-          må højst ét afvige mere end tre dage fra det typiske mellemrum.
+          {translate(
+            "Et skøn kræver mindst syv fald. Af de seneste seks til otte mellemrum må højst ét afvige mere end tre dage fra det typiske mellemrum.",
+          )}
         </p>{/if}
     </details>
   </section>

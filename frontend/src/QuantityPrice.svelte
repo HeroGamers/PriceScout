@@ -1,4 +1,5 @@
 <script>
+  import { translate } from "./language.svelte.js";
   import { untrack } from "svelte";
   import { amount, money } from "./search.js";
   import { specific, quantityPrices } from "./timing.js";
@@ -83,14 +84,18 @@
   {#if single.firstLower}
     <p class="timing">
       <strong>
-        Fra {shortDate(single.firstLower.row.starts)} · {money(
+        {translate("Fra")}
+        {shortDate(single.firstLower.row.starts)} · {money(
           single.firstLower.total,
-        )} kr. hos {retailers[single.firstLower.row.store]}
+        )}
+        {translate("kr. hos")}
+        {retailers[single.firstLower.row.store]}
       </strong>
-      {money(single.now[0].total - single.firstLower.total)} kr. under laveste pris
-      nu for én pakning før pant. {withFees
-        ? "Dine tillæg er med."
-        : "Evt. fragt kommer oveni."}
+      {money(single.now[0].total - single.firstLower.total)}
+      {translate("kr. under laveste pris nu for én pakning før pant.")}
+      {withFees
+        ? translate("Dine tillæg er med.")
+        : translate("Evt. fragt kommer oveni.")}
     </p>
   {/if}
   <details
@@ -103,19 +108,19 @@
       onquantity(open && explicit && valid ? n : 0);
     }}
   >
-    <summary>Hvad koster flere?</summary>
+    <summary>{translate("Hvad koster flere?")}</summary>
     <div class="picker">
-      <label for="package-count">Antal pakninger</label>
+      <label for="package-count">{translate("Antal pakninger")}</label>
       <div>
         <button
-          aria-label="Én pakning mindre"
+          aria-label={translate("Én pakning mindre")}
           disabled={!valid || n <= 1}
           onclick={() => choose(n - 1)}
         >
           <Minus size={16} />
         </button>
         <input
-          aria-label="Antal pakninger"
+          aria-label={translate("Antal pakninger")}
           id="package-count"
           bind:value={() => n, choose}
           type="number"
@@ -125,7 +130,7 @@
           inputmode="numeric"
         />
         <button
-          aria-label="Én pakning mere"
+          aria-label={translate("Én pakning mere")}
           disabled={!valid || n >= 999}
           onclick={() => choose(n + 1)}
         >
@@ -134,52 +139,63 @@
       </div>
     </div>
     {#if !valid}
-      <p>Vælg et helt antal fra 1 til 999.</p>
+      <p>{translate("Vælg et helt antal fra 1 til 999.")}</p>
     {:else}
       {#if mixed}
         <label class="physical">
-          <input type="checkbox" bind:checked={physicalOnly} /> Kun fysiske butikker
+          <input type="checkbox" bind:checked={physicalOnly} />
+          {translate("Kun fysiske butikker")}
         </label>
       {/if}
       <small>
         {amount(item) ? n + " × " + amount(item) + " · " : ""}
-        Samme vare eller stregkode. {withFees
-          ? "Før pant. Nye tillæg fra din kurv er medregnet."
-          : "Før pant og fragt."} Kun oplyste rabatter og grænser.
+        {translate("Samme vare eller stregkode.")}
+        {withFees
+          ? translate("Før pant. Nye tillæg fra din kurv er medregnet.")
+          : translate("Før pant og fragt.")}
+        {translate("Kun oplyste rabatter og grænser.")}
       </small>
       {#if split}
-        <section class="two" aria-label="Fordel på to butikker">
-          <strong>To butikker · {money(split.total)} kr.</strong>
+        <section class="two" aria-label={translate("Fordel på to butikker")}>
+          <strong>{translate("To butikker ·")} {money(split.total)} kr.</strong>
           {#each split.lines as { row, packs, total, fee } (row.id)}
             <button onclick={() => onselect(row, packs)}>
               <span>
                 {packs} × {retailers[row.store]}
                 {#if channel(row) === "online"}<small>Online</small>{/if}
-                {#if row.member}<small>Medlem</small>{/if}
-                {#if fee}<small>Heraf {money(fee)} kr. i tillæg</small>{/if}
+                {#if row.member}<small>{translate("Medlem")}</small>{/if}
+                {#if fee}<small>
+                    {translate("Heraf")}
+                    {money(fee)}
+                    {translate("kr. i tillæg")}
+                  </small>{/if}
               </span>
               <span>{money(total)} kr.</span>
             </button>
           {/each}
           {#if split.savings}<p>
-              Spar {money(split.savings)} kr. i forhold til én butik.
+              {translate("Spar")}
+              {money(split.savings)}
+              {translate("kr. i forhold til én butik.")}
             </p>{/if}
           {#if split.deposit}
             <small>
-              {money(split.total + split.deposit)} kr. inkl. pant{split.lines.some(
+              {money(split.total + split.deposit)}
+              {translate("kr. inkl. pant")}{split.lines.some(
                 (q) => q.row.expectedDeposit,
               )
-                ? " · Tjek beløb"
+                ? translate(" · Tjek beløb")
                 : split.lines.some((q) => q.row.depositSource === "pant-rate")
-                  ? " · Beregnet pant"
+                  ? translate(" · Beregnet pant")
                   : ""}
             </small>
           {:else if split.deposit == null && split.lines.some((q) => q.row.deposit || q.row.container)}
-            <small>Tjek pant i butikkerne.</small>
+            <small>{translate("Tjek pant i butikkerne.")}</small>
           {/if}
           {#if !inCart}
             <button class="pill" onclick={applySplit}>
-              <Plus size={16} /> Læg begge i kurven
+              <Plus size={16} />
+              {translate("Læg begge i kurven")}
             </button>
           {/if}
         </section>
@@ -190,26 +206,38 @@
             <span>
               {retailers[row.store]}
               {#if row.member}<small>
-                  Medlem
+                  {translate("Medlem")}
                 </small>{:else if channel(row) === "online"}<small>
                   Online
                 </small>{/if}
               {#if above}<small>
-                  {above} til {money(row.over)} kr. efter grænsen
+                  {above}
+                  {translate("til")}
+                  {money(row.over)}
+                  {translate("kr. efter grænsen")}
                 </small>
-              {:else if row.limit}<small>Maks. {row.limit} til prisen</small>
+              {:else if row.limit}<small>
+                  {translate("Maks.")}
+                  {row.limit}
+                  {translate("til prisen")}
+                </small>
               {:else if row.bundle && n >= row.bundle.count}<small>
-                  Mængderabat
+                  {translate("Mængderabat")}
                 </small>{/if}
             </span>
             <span>
               <strong>{money(total)} kr.</strong>
-              {#if fee}<small>Heraf {money(fee)} kr. i tillæg</small>{/if}
+              {#if fee}<small>
+                  {translate("Heraf")}
+                  {money(fee)}
+                  {translate("kr. i tillæg")}
+                </small>{/if}
               {#if deposit}<small>
-                  + {money(deposit)} kr. pant{row.expectedDeposit
-                    ? " · Tjek beløb"
+                  + {money(deposit)}
+                  {translate("kr. pant")}{row.expectedDeposit
+                    ? translate(" · Tjek beløb")
                     : row.depositSource === "pant-rate"
-                      ? " · Beregnet"
+                      ? translate(" · Beregnet")
                       : ""}
                 </small>{/if}
             </span>
@@ -217,11 +245,11 @@
           {#if !inCart}
             <button
               class="add"
-              aria-label={"Læg " +
+              aria-label={translate("Læg ") +
                 n +
-                " pakninger fra " +
+                translate(" pakninger fra ") +
                 retailers[row.store] +
-                " i kurven"}
+                translate(" i kurven")}
               onclick={() => onapply({ ...cart, [row.id]: n })}
             >
               <Plus size={17} />
@@ -229,32 +257,41 @@
           {/if}
         </div>
       {:else}
-        <p>Ingen sikker pris for alle {n} pakninger i én butik.</p>
+        <p>
+          {translate("Ingen sikker pris for alle")}
+          {n}
+          {translate("pakninger i én butik.")}
+        </p>
       {/each}
       {#if inCart}<small>
-          Varen er i kurven. Ret antal eller sammenlign butikker der.
+          {translate(
+            "Varen er i kurven. Ret antal eller sammenlign butikker der.",
+          )}
         </small>{/if}
       {#if prices.announced.length}
-        <h4>Annoncerede priser</h4>
+        <h4>{translate("Annoncerede priser")}</h4>
         {#each futureRows as { offer, current }}
           <div class="later">
             <span>
               {retailers[offer.row.store]} · {shortDate(offer.row.starts)}{offer
                 .row.member
-                ? " · Medlem"
+                ? translate(" · Medlem")
                 : ""}
             </span>
             <span>
               {money(offer.total)} kr.
               {#if offer.fee}<small>
-                  Heraf {money(offer.fee)} kr. i tillæg
+                  {translate("Heraf")}
+                  {money(offer.fee)}
+                  {translate("kr. i tillæg")}
                 </small>{/if}
               {#if current && current.total !== offer.total}
                 <small>
                   {money(Math.abs(offer.total - current.total))} kr. {offer.total <
                   current.total
-                    ? "mindre"
-                    : "mere"} end nu
+                    ? translate("mindre")
+                    : translate("mere")}
+                  {translate("end nu")}
                 </small>
               {/if}
             </span>

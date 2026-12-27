@@ -1,24 +1,16 @@
 <script>
+  import { translate, dateLocale } from "./language.svelte.js";
   import { untrack } from "svelte";
   import { monthlyDrops } from "./seasonality.js";
   import { money } from "./search.js";
 
   let { item, day, fmt } = $props();
   const result = $derived(monthlyDrops(item, day));
-  const names = [
-    "januar",
-    "februar",
-    "marts",
-    "april",
-    "maj",
-    "juni",
-    "juli",
-    "august",
-    "september",
-    "oktober",
-    "november",
-    "december",
-  ];
+  const names = $derived(
+    Array.from({ length: 12 }, (_, month) =>
+      new Date(2020, month, 1).toLocaleString(dateLocale(), { month: "long" }),
+    ),
+  );
   const monthOf = (stamp) => Number(stamp.slice(5, 7)) - 1;
   let month = $state(untrack(() => monthOf(day)));
   const byMonth = $derived(
@@ -30,18 +22,24 @@
     names[monthOf(stamp)].slice(0, 3) + ". " + stamp.slice(0, 4);
   const title = (n) => names[n].charAt(0).toUpperCase() + names[n].slice(1);
   const count = (m) =>
-    m.records ? m.starts.length + " fald" : "ingen registreringer";
+    m.records
+      ? m.starts.length + translate(" fald")
+      : translate("ingen registreringer");
 </script>
 
 {#if result}
   <details class="season">
-    <summary>Prisfald måned for måned</summary>
+    <summary>{translate("Prisfald måned for måned")}</summary>
     <p>
-      {result.count} afsluttede prisfald fra {short(result.from)} til {short(
-        result.through,
-      )}. Vælg en måned for at se datoer og laveste priser.
+      {result.count}
+      {translate("afsluttede prisfald fra")}
+      {short(result.from)}
+      {translate("til")}
+      {short(result.through)}{translate(
+        ". Vælg en måned for at se datoer og laveste priser.",
+      )}
     </p>
-    <div role="group" class="months" aria-label="Vælg måned">
+    <div role="group" class="months" aria-label={translate("Vælg måned")}>
       {#each byMonth as pair, n}
         <button
           aria-pressed={month === n}
@@ -62,27 +60,28 @@
       {/each}
     </div>
     <small>
-      Antal fald i de to år, ældste først. En streg betyder, at vi mangler
-      registreringer.
+      {translate(
+        "Antal fald i de to år, ældste først. En streg betyder, at vi mangler registreringer.",
+      )}
     </small>
     <div class="chosen" aria-live="polite">
       {#each byMonth[month] as entry}
         <div>
           <strong>{title(month)} {entry.month.slice(0, 4)}</strong>
-          <span>{entry.records ? count(entry) : "Ingen data"}</span>
+          <span>{entry.records ? count(entry) : translate("Ingen data")}</span>
         </div>
         {#each entry.starts as event}
           <div class="event">
-            <span>Fra {fmt(event.day, false)}</span>
-            <b>Lavest {money(event.low)} kr.</b>
+            <span>{translate("Fra")} {fmt(event.day, false)}</span>
+            <b>{translate("Lavest")} {money(event.low)} kr.</b>
           </div>
         {/each}
       {/each}
     </div>
     <small>
-      Hvert fald tæller i den måned, det begyndte. Vi ser på 24 hele måneder med
-      mindst 35 dage til at registrere en efterfølgende stigning. Der kan mangle
-      priser. Tidligere fald garanterer ikke et nyt tilbud.
+      {translate(
+        "Hvert fald tæller i den måned, det begyndte. Vi ser på 24 hele måneder med mindst 35 dage til at registrere en efterfølgende stigning. Der kan mangle priser. Tidligere fald garanterer ikke et nyt tilbud.",
+      )}
     </small>
   </details>
 {/if}

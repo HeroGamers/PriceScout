@@ -1,4 +1,11 @@
 <script>
+  import {
+    translate,
+    dateLocale,
+    language,
+    startLanguage,
+    chooseLanguage,
+  } from "../language.svelte.js";
   import "@fontsource-variable/inter";
   import { getContext, onMount, tick } from "svelte";
   import { recentChanges } from "../history.js";
@@ -368,12 +375,12 @@
   ];
 
   const shortDate = (s) =>
-    new Date(s + "T12:00:00").toLocaleDateString("da-DK", {
+    new Date(s + "T12:00:00").toLocaleDateString(dateLocale(), {
       day: "numeric",
       month: "short",
     });
   const date = (s) =>
-    new Date(s + "T12:00:00").toLocaleDateString("da-DK", {
+    new Date(s + "T12:00:00").toLocaleDateString(dateLocale(), {
       day: "numeric",
       month: "short",
       year: "numeric",
@@ -406,6 +413,7 @@
       return prefs?.values[k] ?? d;
     }
   }
+  onMount(startLanguage);
   onMount(() => {
     // Let SvelteKit restore page.state before reading the destination's
     // comparison filters and scroll position. A hash traversal may emit both events.
@@ -642,7 +650,7 @@
     }
   }
   const scanned = $derived(numericCode(q.trim()) ? q.trim() : "");
-  const beef = $derived(/hakket okse|oksefars/.test(norm(q)));
+  const beef = $derived(spec.kind === "beef");
   const spec = $derived(querySpec(q));
   const beerMode = $derived(
     spec.zeroOnly ? 2 : spec.kind === "beer-free" ? 1 : 0,
@@ -837,12 +845,16 @@
     undoCart = null;
     if (n > 0 && repeatsListing(i, reserved)) {
       alert(
-        "Samme stregkode fra butikken er allerede i kurven. Ret antallet dér.",
+        translate(
+          "Samme stregkode fra butikken er allerede i kurven. Ret antallet dér.",
+        ),
       );
       return;
     }
     if (n > 0 && i.limit && !i.over && (cart[i.id] || 0) + n > i.limit) {
-      alert("Maks. " + i.limit + " til denne pris.");
+      alert(
+        translate("Maks. ") + i.limit + " " + translate("til denne pris") + ".",
+      );
       return;
     }
     const k = i.id;
@@ -1053,14 +1065,17 @@
   const comparisonScope = $derived(
     [
       storeCount < available.length
-        ? storeCount + " af " + available.length + " butikker"
+        ? storeCount +
+          translate(" af ") +
+          available.length +
+          translate(" butikker")
         : "",
       settings.channel === "store"
-        ? "Kun fysiske butikker"
+        ? translate("Kun fysiske butikker")
         : settings.channel === "online"
-          ? "Kun online"
+          ? translate("Kun online")
           : "",
-      settings.onlyOffers ? "Kun tilbud" : "",
+      settings.onlyOffers ? translate("Kun tilbud") : "",
     ]
       .filter(Boolean)
       .join(" · "),
@@ -1091,7 +1106,7 @@
   );
   const indication = $derived(
     selected && !selected.upcoming && !selected.flyer
-      ? gauge(recentChanges(selected, day, 90), selected.price)
+      ? gauge(recentChanges(selected, day, 365), selected.price)
       : null,
   );
   function openProduct(e, i, key = "") {
@@ -1118,7 +1133,7 @@
           " · " +
           data.stores[selected.store] +
           " | PriceScout"
-        : "PriceScout · Sammenlign dagligvarer"}</title
+        : translate("PriceScout · Sammenlign dagligvarer")}</title
   >
 </svelte:head>
 
@@ -1149,22 +1164,36 @@
           class={{ active: p === page }}
           onclick={() => go(p)}
         >
-          <Icon size={20} />{p}{#if p === "Kurv" && count}<b>
+          <Icon size={20} />{translate(p)}{#if p === "Kurv" && count}<b>
               {count}
             </b>{:else if p === "Gemte" && hits}<b aria-hidden="true">
               {hits}
             </b>{/if}
         </button>{/each}
     </nav>
-    <button
-      class="region"
-      title={area?.name || "Danmark"}
-      onclick={() => show("Butikker")}
-    >
-      <i></i>
-      <span>{area?.name || "DK"}</span>
-      <ChevronDown size={16} />
-    </button>
+    <div class="preferences">
+      <label class="locale">
+        <span>{language.current.toUpperCase()}</span>
+        <select
+          aria-label={translate("Sprog")}
+          value={language.preference}
+          onchange={(e) => chooseLanguage(e.currentTarget.value)}
+        >
+          <option value="auto">{translate("Automatisk")}</option>
+          <option value="da">Dansk</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <button
+        class="region"
+        title={area?.name || translate("Danmark")}
+        onclick={() => show("Butikker")}
+      >
+        <i></i>
+        <span>{area?.name || "DK"}</span>
+        <ChevronDown size={16} />
+      </button>
+    </div>
   </div>
 </header>
 {#snippet updateNotice()}
@@ -1172,11 +1201,11 @@
     <div class="latest-prices" role="status">
       <span>
         {updateError
-          ? "Ingen forbindelse. Tidligere priser vises stadig."
-          : "Der er nye priser klar."}
+          ? translate("Ingen forbindelse. Tidligere priser vises stadig.")
+          : translate("Der er nye priser klar.")}
       </span>
       <button class="pill" onclick={load} disabled={updating}>
-        {updating ? "Henter…" : "Opdatér priser"}
+        {updating ? translate("Henter…") : translate("Opdatér priser")}
       </button>
     </div>
   {/if}
@@ -1186,11 +1215,13 @@
   {#if !modal}{@render updateNotice()}{/if}
   {#if data && (portable || data.day < day)}
     <p class="notice">
-      Priser fra {date(data.day)} · Udløbne tilbud med kendt slutdato er skjult.
+      {translate("Priser fra")}
+      {date(data.day)}
+      {translate("· Udløbne tilbud med kendt slutdato er skjult.")}
     </p>
   {/if}
   {#if missingOverview}<p role="status">
-      Varen findes ikke længere i kataloget.
+      {translate("Varen findes ikke længere i kataloget.")}
     </p>{/if}
   {#if missingProduct && data}
     {#key missingProduct}
@@ -1212,17 +1243,17 @@
     {/key}
   {:else if page === "Søg"}
     <section class={["hero", { compact: q.trim() }]}>
-      {#if !q.trim()}<h1>Find den bedste pris<span>.</span></h1>
+      {#if !q.trim()}<h1>{translate("Find den bedste pris")}<span>.</span></h1>
         <p>
           {storeCount === 1
-            ? "Viser priser fra " +
+            ? translate("Viser priser fra ") +
               data.stores[available.find((k) => stores.includes(k))] +
               "."
             : storeCount
-              ? "Sammenlign dagligvarer på tværs af " +
+              ? translate("Sammenlign dagligvarer på tværs af ") +
                 storeCount +
-                " butikker."
-              : "Sammenlign danske dagligvarepriser."}
+                translate(" butikker.")
+              : translate("Sammenlign danske dagligvarepriser.")}
         </p>{/if}
       <form
         class="search"
@@ -1247,12 +1278,12 @@
             size = "";
             flavour = "";
           }}
-          placeholder="Søg efter varer eller stregkode"
-          aria-label="Søg efter varer"
+          placeholder={translate("Søg efter varer eller stregkode")}
+          aria-label={translate("Søg efter varer")}
         />
         {#if q}<button
             type="button"
-            aria-label="Ryd"
+            aria-label={translate("Ryd")}
             onclick={() => search("")}
           >
             <X />
@@ -1261,44 +1292,45 @@
           type="button"
           class="scan"
           onclick={() => show("Scan")}
-          aria-label="Scan stregkode"
+          aria-label={translate("Scan stregkode")}
         >
           <ScanBarcode />
         </button>
       </form>
       {#if !q.trim()}<div class="chips">
           {#each popular as word}<button onclick={() => search(word)}>
-              {word}
+              {translate(word)}
             </button>{/each}
         </div>{/if}
     </section>
   {/if}
-  {#if error}<p>{error}</p>
-    <button class="solid" onclick={load}>Prøv igen</button>
+  {#if error}<p>{translate(error)}</p>
+    <button class="solid" onclick={load}>{translate("Prøv igen")}</button>
   {:else if !data}
     <div class="loading">
       <progress
-        aria-label="Henter priser"
+        aria-label={translate("Henter priser")}
         max="100"
         value={loading || undefined}
       ></progress>
       <p>
-        {opening ? "Henter sammenligninger…" : "Henter priser…"}{loading
-          ? " " + loading + " %"
-          : ""}
+        {opening
+          ? translate("Henter sammenligninger…")
+          : translate("Henter priser…")}{loading ? " " + loading + " %" : ""}
       </p>
     </div>
   {:else}
     {#if page === "Kurv"}
       <div class="row cart-heading">
-        <h1>Indkøbskurv</h1>
+        <h1>{translate("Indkøbskurv")}</h1>
         {#if !portable && Object.keys(cart).some((k) => !done.includes(k))}
           <button
             class="pill"
-            aria-label="Del kurv"
+            aria-label={translate("Del kurv")}
             onclick={() => show("Del kurv")}
           >
-            <ShareIcon size={16} /> Del
+            <ShareIcon size={16} />
+            {translate("Del")}
           </button>
         {/if}
       </div>
@@ -1326,23 +1358,26 @@
           remember("fees", updated);
         }}
       />
-      {#if missing.length}<p>Disse varer er udeladt af summen.</p>
+      {#if missing.length}<p>
+          {translate("Disse varer er udeladt af summen.")}
+        </p>
         {#each missing as k}
           <div class="line">
             <span>
               {cart[k]} × {cartLabels[k] || k}
-              <small>{basketIssue(k)}</small>
+              <small>{translate(basketIssue(k))}</small>
             </span>
             {#if index[k]?.limit && cart[k] > index[k].limit && !index[k].stale && !index[k].upcoming}
               <button
                 class="pill"
                 onclick={() => change(index[k], index[k].limit - cart[k])}
               >
-                Brug {index[k].limit}
+                {translate("Brug")}
+                {index[k].limit}
               </button>
             {/if}
             <button class="pill" onclick={() => change({ id: k }, -cart[k])}>
-              Fjern
+              {translate("Fjern")}
             </button>
           </div>
         {/each}{/if}
@@ -1350,39 +1385,44 @@
         <div class="total">
           <div>
             <small>
-              Varer med pris · {lines.reduce(
-                (sum, row) => sum + cart[row.id],
-                0,
-              )} stk.
+              {translate("Varer med pris ·")}
+              {lines.reduce((sum, row) => sum + cart[row.id], 0)}
+              {translate("stk.")}
             </small>
             <h2>{money(total)} kr.</h2>
           </div>
           <div class="charges">
-            {#if fee}<div>Mine tillæg <span>+{money(fee)} kr.</span></div>{/if}
-            <div>Kendt pant <span>+{money(pant)} kr.</span></div>
+            {#if fee}<div>
+                {translate("Mine tillæg")} <span>+{money(fee)} kr.</span>
+              </div>{/if}
+            <div>{translate("Kendt pant")} <span>+{money(pant)} kr.</span></div>
             <strong>
-              {missing.length ? "Delsum" : "I alt"}
+              {missing.length ? translate("Delsum") : translate("I alt")}
               {money(total + fee + pant)} kr.
             </strong>
           </div>
         </div>
         <p>
           {Object.keys(fees).length
-            ? "Vejledende. Kun dine egne tillæg er medregnet. Tjek pant og minimumskøb."
-            : "Vejledende. Pant kan mangle, og fragt er ikke medregnet."}
+            ? translate(
+                "Vejledende. Kun dine egne tillæg er medregnet. Tjek pant og minimumskøb.",
+              )
+            : translate(
+                "Vejledende. Pant kan mangle, og fragt er ikke medregnet.",
+              )}
         </p>
         {#if lines.some((i) => i.variants || i.member || i.limited)}<p
             class="notice"
           >
-            Tjek variant, butik og medlemskrav for de valgte tilbud.
+            {translate(
+              "Tjek variant, butik og medlemskrav for de valgte tilbud.",
+            )}
           </p>{/if}
         {#if undoCart}
           <div class="notice cart-updated" role="status">
-            Kurv opdateret. <button
-              class="pill"
-              onclick={() => applyCart(undoCart, true)}
-            >
-              Fortryd
+            {translate("Kurv opdateret.")}
+            <button class="pill" onclick={() => applyCart(undoCart, true)}>
+              {translate("Fortryd")}
             </button>
           </div>
         {/if}
@@ -1405,7 +1445,8 @@
           {#if group.length}<div class="row store-sum">
               <h2>
                 {data.stores[s]}{#if fees[s]}<small>
-                    + {money(fees[s])} kr. i tillæg
+                    + {money(fees[s])}
+                    {translate("kr. i tillæg")}
                   </small>{/if}
               </h2>
               <strong>
@@ -1420,7 +1461,7 @@
             {#each group as i}<div class="line">
                 <button
                   class={["box", { checked: done.includes(i.id) }]}
-                  aria-label="Købt"
+                  aria-label={translate("Købt")}
                   aria-pressed={done.includes(i.id)}
                   onclick={() => {
                     undoCart = null;
@@ -1438,8 +1479,8 @@
                 >
                   {lineTitle(i)}<small>
                     {amount(i)} · {money(cost(i, cart[i.id]))} kr.{i.member
-                      ? " · Medlem"
-                      : ""}{i.variants ? " · Tjek variant" : ""}
+                      ? translate(" · Medlem")
+                      : ""}{i.variants ? translate(" · Tjek variant") : ""}
                   </small>
                 </button>
                 {@render step(i)}
@@ -1457,39 +1498,51 @@
             }
           }}
         >
-          <Trash2 size={16} />Tøm kurv
+          <Trash2 size={16} />{translate("Tøm kurv")}
         </button>
-      {:else}<p>Tilføj varer med plusknappen for at samle din indkøbsliste.</p>
-        <button class="solid" onclick={() => go("Søg")}>Find varer</button>{/if}
+      {:else}<p>
+          {translate(
+            "Tilføj varer med plusknappen for at samle din indkøbsliste.",
+          )}
+        </p>
+        <button class="solid" onclick={() => go("Søg")}>
+          {translate("Find varer")}
+        </button>{/if}
     {:else}
       <div class="row">
         {#if canGroup}
-          <div class="group-results" role="group" aria-label="Søgeresultater">
+          <div
+            class="group-results"
+            role="group"
+            aria-label={translate("Søgeresultater")}
+          >
             <button aria-pressed={!grouped} onclick={() => groupResults(false)}>
-              Alle <span>{results.length}</span>
+              {translate("Alle")} <span>{results.length}</span>
             </button>
             <button aria-pressed={grouped} onclick={() => groupResults(true)}>
-              Samlet <span>{groupedHits.rows.length}</span>
+              {translate("Samlet")} <span>{groupedHits.rows.length}</span>
             </button>
           </div>
         {:else}
           <h2>
             {page === "Gemte"
-              ? "Gemte varer"
+              ? translate("Gemte varer")
               : showUpcoming
-                ? "Kommende tilbud"
+                ? translate("Kommende tilbud")
                 : pack?.alternative
-                  ? "Kombinationer"
+                  ? translate("Kombinationer")
                   : q.trim()
-                    ? "Søgeresultater"
-                    : "Aktuelle tilbud"}
+                    ? translate("Søgeresultater")
+                    : translate("Aktuelle tilbud")}
             {#if !pack?.alternative}<small>
                 {page === "Gemte" ? saved.length : visible.length}
               </small>{/if}
           </h2>
         {/if}
         <button class="pill" onclick={() => show("Butikker")}>
-          <SlidersHorizontal size={16} /> Butikker · {storeCount}
+          <SlidersHorizontal size={16} />
+          {translate("Butikker ·")}
+          {storeCount}
         </button>
       </div>
       {#if page === "Søg"}
@@ -1501,7 +1554,7 @@
               max = 40;
             }}
           >
-            Nu
+            {translate("Nu")}
           </button>
           <button
             aria-pressed={showUpcoming}
@@ -1510,7 +1563,9 @@
               max = 40;
             }}
           >
-            <CalendarDays size={15} /> Kommende · {nextMatches.length}
+            <CalendarDays size={15} />
+            {translate("Kommende ·")}
+            {nextMatches.length}
           </button>
           <button
             aria-pressed={settings.onlyOffers}
@@ -1520,7 +1575,7 @@
               max = 40;
             }}
           >
-            Kun tilbud
+            {translate("Kun tilbud")}
           </button>
         </div>
       {/if}
@@ -1530,23 +1585,29 @@
               class={{ chosen: sort === v }}
               onclick={() => (sort = v)}
             >
-              {l}
+              {translate(l)}
             </button>{/each}
-          {#if beef}<select aria-label="Fedt" bind:value={fat}>
-              <option value={0}>Alle fedtprocenter</option><option value={12}>
-                Maks. 12 %
-              </option><option value={7}>Maks. 7 %</option>
+          {#if beef}<select aria-label={translate("Fedt")} bind:value={fat}>
+              <option value={0}>
+                {translate("Alle fedtprocenter")}
+              </option><option value={12}>
+                {translate("Maks. 12 %")}
+              </option><option value={7}>{translate("Maks. 7 %")}</option>
             </select>{/if}
         </div>
         {#if beerSwitch}
-          <div class="chips beer-filter" role="group" aria-label="Vælg øl">
+          <div
+            class="chips beer-filter"
+            role="group"
+            aria-label={translate("Vælg øl")}
+          >
             {#each [["Øl", "Øl"], ["Alkoholfri", "Alkoholfri øl"], ["Kun 0,0 %", "Øl 0,0 %"]] as [label, term], position}
               <button
                 class={{ chosen: beerMode === position }}
                 aria-pressed={beerMode === position}
                 onclick={() => chooseBeer(term)}
               >
-                {label}
+                {translate(label)}
               </button>
             {/each}
           </div>
@@ -1564,8 +1625,8 @@
               >
                 <option value="">
                   {beerSwitch || spec.kind === "spirits" || norm(q) === "kaffe"
-                    ? "Alle typer"
-                    : "Alle varianter"}
+                    ? translate("Alle typer")
+                    : translate("Alle varianter")}
                 </option>
                 {#each facets.flavours as option}
                   <option value={option}>{option}</option>
@@ -1574,11 +1635,11 @@
             {/if}
             {#if facets.sizes.length > 1}
               <select
-                aria-label="Størrelse"
+                aria-label={translate("Størrelse")}
                 bind:value={size}
                 onchange={() => (max = 40)}
               >
-                <option value="">Alle størrelser</option>
+                <option value="">{translate("Alle størrelser")}</option>
                 {#each facets.sizes as [k, row]}
                   <option value={k}>{amount(row)}</option>
                 {/each}
@@ -1596,27 +1657,34 @@
             }}
           >
             <span>{settings.member ? "−" : "+"}</span>
-            {settings.member ? "Skjul" : "Vis"}
+            {settings.member ? translate("Skjul") : translate("Vis")}
             {memberCount}
-            {memberCount === 1 ? "medlemspris" : "medlemspriser"}
+            {memberCount === 1
+              ? translate("medlemspris")
+              : translate("medlemspriser")}
           </button>
         {/if}
         {#if spec.kind === "beer-free"}
           <p class="caption">
             {spec.zeroOnly
-              ? "Kun varer med 0,0 % på butikkens prislinje."
-              : "Alkoholfri omfatter også øl mærket fx 0,5 %. Tjek etiketten."}
+              ? translate("Kun varer med 0,0 % på butikkens prislinje.")
+              : translate(
+                  "Alkoholfri omfatter også øl mærket fx 0,5 %. Tjek etiketten.",
+                )}
           </p>
         {/if}
         {#if /asparg/.test(q.toLowerCase())}<p>
-            Se efter drænet vægt. Vægt og emballage kan variere mellem butikker.
+            {translate(
+              "Se efter drænet vægt. Vægt og emballage kan variere mellem butikker.",
+            )}
           </p>{/if}
       {:else if showUpcoming}<p class="caption">
-          Annoncerede tilbud efter {date(day)}. Priserne gælder fra den viste
-          dato.
+          {translate("Annoncerede tilbud efter")}
+          {date(day)}{translate(". Priserne gælder fra den viste dato.")}
         </p>
       {:else if page === "Søg"}<p class="caption">
-          Udvalgte varer på tværs af butikker · {date(data.day)}
+          {translate("Udvalgte varer på tværs af butikker ·")}
+          {date(data.day)}
         </p>{/if}
       {#if scanned && page === "Søg" && !showUpcoming}
         {#key scanned}
@@ -1641,10 +1709,15 @@
             onreset={resetFilters}
           />
           {#if advertised.length}
-            <section class="ad-matches" aria-label="Tilbud på varianten">
-              <strong>Tilbud på varianten</strong>
+            <section
+              class="ad-matches"
+              aria-label={translate("Tilbud på varianten")}
+            >
+              <strong>{translate("Tilbud på varianten")}</strong>
               <small>
-                Samme variant og størrelse. Stregkoden står ikke i avisen.
+                {translate(
+                  "Samme variant og størrelse. Stregkoden står ikke i avisen.",
+                )}
               </small>
               {#each advertised as ad (ad.id)}
                 <a
@@ -1653,7 +1726,11 @@
                   onclick={(e) => openProduct(e, ad)}
                 >
                   <span>
-                    <b>{data.stores[ad.store]}{ad.member ? " · Medlem" : ""}</b>
+                    <b>
+                      {data.stores[ad.store]}{ad.member
+                        ? translate(" · Medlem")
+                        : ""}
+                    </b>
                     <small>
                       {ad.listedVariant || ad.picturedVariant} · {amount(ad)}
                     </small>
@@ -1683,10 +1760,11 @@
       {#if page === "Gemte"}
         {#if checks.length}
           <details class="check-log">
-            <summary>Mine hyldepriser · {checks.length}</summary>
+            <summary>{translate("Mine hyldepriser ·")} {checks.length}</summary>
             <p>
-              Priser, du selv har noteret, før pant. Tryk på varen for at søge
-              på stregkoden.
+              {translate(
+                "Priser, du selv har noteret, før pant. Tryk på varen for at søge på stregkoden.",
+              )}
             </p>
             <CheckLog
               rows={checks}
@@ -1712,17 +1790,22 @@
       {:else}
         {#if pack?.alternative}
           <p class="caption">
-            Ingen samlet pakke i den størrelse. Se, hvordan du kan kombinere
-            andre pakker og løse varer.
+            {translate(
+              "Ingen samlet pakke i den størrelse. Se, hvordan du kan kombinere andre pakker og løse varer.",
+            )}
           </p>
         {:else if !visible.length && (!scanned || showUpcoming)}<p>
             {memberCount && !settings.member
-              ? "Kun medlemspriser matcher din søgning."
+              ? translate("Kun medlemspriser matcher din søgning.")
               : q.trim()
-                ? "Ingen match i de valgte butikker. Prøv et kortere navn eller vælg flere butikker."
+                ? translate(
+                    "Ingen match i de valgte butikker. Prøv et kortere navn eller vælg flere butikker.",
+                  )
                 : showUpcoming
-                  ? "Ingen kommende tilbud i de valgte butikker."
-                  : "Ingen markerede tilbud. Søg efter en vare for at se priser."}
+                  ? translate("Ingen kommende tilbud i de valgte butikker.")
+                  : translate(
+                      "Ingen markerede tilbud. Søg efter en vare for at se priser.",
+                    )}
           </p>{/if}
         {#if pack}
           {#key [pack.family, pack.container, pack.volumes, pack.count, pack.explicitCount].join(":")}
@@ -1751,8 +1834,9 @@
         {/if}
         {#if groupActive}
           <p class="group-hint">
-            Billigste pris pr. pakke. Åbn varen for at se butikker og
-            prishistorik.
+            {translate(
+              "Billigste pris pr. pakke. Åbn varen for at se butikker og prishistorik.",
+            )}
           </p>
         {/if}
         <div class={q.trim() ? "results" : "grid"}>
@@ -1774,33 +1858,35 @@
               >
                 {@render picture(i)}
                 {#if !q.trim() && !showUpcoming && dealBadge(i, day)}
-                  <span class="deal-badge">{dealBadge(i, day)}</span>
+                  <span class="deal-badge">{translate(dealBadge(i, day))}</span>
                 {/if}
                 <div class="copy">
                   <small class="seller">
                     <span class={"dot " + i.store}></span>{data.stores[
                       i.store
                     ]}{i.member
-                      ? " · Medlem"
+                      ? translate(" · Medlem")
                       : i.flyer
-                        ? " · Avis"
+                        ? translate(" · Avis")
                         : i.online
                           ? " · Online"
                           : ""}{hasCode(i.possibleCodes, q.trim())
-                      ? " · Muligt match"
+                      ? translate(" · Muligt match")
                       : ""}
                   </small>
                   {#if i.stale}<small class="starts">
-                      Ældre pris · {date(i.sourceDay)}
+                      {translate("Ældre pris ·")}
+                      {date(i.sourceDay)}
                     </small>
                   {:else if i.upcoming}<small class="starts">
-                      Fra {shortDate(i.starts)}
+                      {translate("Fra")}
+                      {shortDate(i.starts)}
                     </small>{/if}
                   <strong>{key ? productName(i) : lineTitle(i)}</strong>
                   {#if lead}<small class="bundle">
                       −{money(lead.saving)} kr. {lead.days === 1
-                        ? "i morgen"
-                        : "om " + lead.days + " dage"}
+                        ? translate("i morgen")
+                        : translate("om ") + lead.days + translate(" dage")}
                     </small>{/if}
                   <small>
                     {#if key}
@@ -1813,26 +1899,28 @@
                             i.kind === "spirits" ||
                             i.abv != null ||
                             i.kind === "beer-free"
-                          ? lineDetail(i)
+                          ? lineDetail(i, translate)
                           : amount(i)} ·
                       <span class="seller-count">
                         {groupedHits.counts.get(i.id)}
                         {groupedHits.counts.get(i.id) === 1
-                          ? "butik"
-                          : "butikker"}
+                          ? translate("butik")
+                          : translate("butikker")}
                       </span>
                     {:else}
                       {i.variantConflict === "caffeine"
-                        ? "Tjek koffein på etiketten"
+                        ? translate("Tjek koffein på etiketten")
                         : i.variantConflict
-                          ? "Tjek varianten på etiketten"
+                          ? translate("Tjek varianten på etiketten")
                           : i.sizeConflict
-                            ? "Tjek pakkestørrelse"
-                            : lineDetail(i)}
+                            ? translate("Tjek pakkestørrelse")
+                            : lineDetail(i, translate)}
                     {/if}
                   </small>
                   {#if i.bundle}<small class="bundle">
-                      {i.bundle.count} stk. for {money(i.bundle.price)} kr.
+                      {i.bundle.count}
+                      {translate("stk. for")}
+                      {money(i.bundle.price)} kr.
                     </small>{/if}
                   {#if i.memberOffer}<small class="bundle member-note">
                       {i.memberOffer.program} · {money(i.memberOffer.price)} kr.
@@ -1840,7 +1928,8 @@
                 </div>
                 <div class="price">
                   <strong>
-                    {i.fromPrice ? "Fra " : ""}{money(i.price)} <em>kr.</em>
+                    {i.fromPrice ? translate("Fra ") : ""}{money(i.price)}
+                    <em>kr.</em>
                   </strong><small>
                     {unit(i) || amount(i)}
                   </small>
@@ -1849,7 +1938,7 @@
               <button
                 class={["heart", { liked: saved.includes(i.id) }]}
                 onclick={() => toggle(i)}
-                aria-label="Gem vare"
+                aria-label={translate("Gem vare")}
               >
                 <Heart
                   size={19}
@@ -1864,13 +1953,14 @@
             class="solid more"
             onclick={() => (max += 40)}
           >
-            Vis flere
+            {translate("Vis flere")}
           </button>{/if}
       {/if}
     {/if}
     <footer>
       <button onclick={() => show("Butikker")}>
-        <Info size={16} /> Kædepriser · Se kilder og datoer
+        <Info size={16} />
+        {translate("Kædepriser · Se kilder og datoer")}
       </button>{#if !portable}<a href="/docs">API ↗</a>{/if}
     </footer>
   {/if}
@@ -1897,12 +1987,15 @@
       class={["step", { added: cart[i.id] }]}
     >
       {#if cart[i.id]}<button
-          aria-label="Fjern én"
+          aria-label={translate("Fjern én")}
           onclick={() => change(i, -1)}
         >
           <Minus size={16} />
         </button>{cart[i.id]}{/if}
-      <button aria-label="Tilføj til kurv" onclick={() => change(i, 1)}>
+      <button
+        aria-label={translate("Tilføj til kurv")}
+        onclick={() => change(i, 1)}
+      >
         <Plus size={19} />
       </button>
     </div>{/if}
@@ -1913,7 +2006,7 @@
     ? productName(selected)
     : selected
       ? lineTitle(selected) + " · " + data.stores[selected.store]
-      : modal}
+      : translate(modal)}
   bind:this={dialog}
   onclose={stop}
   oncancel={(e) => {
@@ -1925,21 +2018,24 @@
     {#if selected && productDepth > 1}
       <button
         class="pill product-back"
-        aria-label="Tilbage til forrige vare"
+        aria-label={translate("Tilbage til forrige vare")}
         onclick={() => history.back()}
       >
-        <ChevronLeft size={18} /> Tilbage
+        <ChevronLeft size={18} />
+        {translate("Tilbage")}
       </button>
     {:else}
-      <h2 style="margin-right:auto">{overview ? "Priser" : modal}</h2>
+      <h2 style="margin-right:auto">
+        {overview ? translate("Priser") : translate(modal)}
+      </h2>
     {/if}
     {#if selected && !portable}
       {#if !overview}<button
           class="pill save-detail"
           aria-pressed={saved.includes(selected.id)}
           aria-label={saved.includes(selected.id)
-            ? "Fjern fra gemte"
-            : "Gem vare"}
+            ? translate("Fjern fra gemte")
+            : translate("Gem vare")}
           onclick={() => toggle(selected)}
         >
           <Heart
@@ -1951,7 +2047,7 @@
       {#if phoneLink}
         <button
           class="pill qr-toggle"
-          aria-label="Vis QR-kode"
+          aria-label={translate("Vis QR-kode")}
           aria-expanded={showQR}
           onclick={() => {
             showQR = !showQR;
@@ -1970,7 +2066,7 @@
         />
       {/key}
     {/if}
-    <button class="pill" aria-label="Luk" onclick={close}>
+    <button class="pill" aria-label={translate("Luk")} onclick={close}>
       <X size={20} />
     </button>
   </div>
@@ -1983,23 +2079,28 @@
   {#if modal === "Del kurv"}
     {#if sharePath}
       <p>
-        Linket indeholder kun varenumre og antal for de varer, du mangler at
-        købe. Åbn det på samme Wi-Fi, mens computeren er tændt.
+        {translate(
+          "Linket indeholder kun varenumre og antal for de varer, du mangler at købe. Åbn det på samme Wi-Fi, mens computeren er tændt.",
+        )}
       </p>
       {#key linkOrigin + sharePath}
         <Share
           basket
-          title="Min indkøbskurv · PriceScout"
+          title={translate("Min indkøbskurv · PriceScout")}
           url={linkOrigin + sharePath}
         />
         {#if phoneLink}
           <PhoneLink url={linkOrigin + sharePath} />
         {:else}
-          <p>Dette link virker kun på denne computer.</p>
+          <p>{translate("Dette link virker kun på denne computer.")}</p>
         {/if}
       {/key}
     {:else}
-      <p>Kurven er for stor til et kort link. Prøv med færre varer.</p>
+      <p>
+        {translate(
+          "Kurven er for stor til et kort link. Prøv med færre varer.",
+        )}
+      </p>
     {/if}
   {:else if modal === "Delt kurv" && data}
     <SharedBasket
@@ -2021,13 +2122,13 @@
   {#if modal === "Butikker" && data}
     {#if Object.keys(data.areas || {}).length}
       <label class="row area-choice">
-        <strong>Område</strong>
+        <strong>{translate("Område")}</strong>
         <select
-          aria-label="Område"
+          aria-label={translate("Område")}
           value={settings.area}
           onchange={(e) => chooseArea(e.currentTarget.value)}
         >
-          <option value="">Danmark</option>
+          <option value="">{translate("Danmark")}</option>
           {#each Object.entries(data.areas).sort( (a, b) => a[1].name.localeCompare(b[1].name, "da") ) as [key, details]}
             <option value={key}>{details.name}</option>
           {/each}
@@ -2035,24 +2136,29 @@
       </label>
       <small class="area-help">
         {area
-          ? "Tjek afhentning, leveringsområde og gebyrer."
-          : "Vælg en by for lokale priser og afhentning."}
+          ? translate("Tjek afhentning, leveringsområde og gebyrer.")
+          : translate("Vælg en by for lokale priser og afhentning.")}
       </small>
     {/if}
-    <div class="chips channel" role="group" aria-label="Vis priser fra">
+    <div
+      class="chips channel"
+      role="group"
+      aria-label={translate("Vis priser fra")}
+    >
       {#each [["all", "Alle"], ["store", "Fysisk butik"], ["online", "Online"]] as [key, text]}
         <button
           class={{ chosen: settings.channel === key }}
           aria-pressed={settings.channel === key}
           onclick={() => chooseChannel(key)}
         >
-          {text}
+          {translate(text)}
         </button>
       {/each}
     </div>
     <label class="line membership">
-      <input type="checkbox" bind:checked={settings.member} />Vis også
-      medlemspriser
+      <input type="checkbox" bind:checked={settings.member} />{translate(
+        "Vis også medlemspriser",
+      )}
     </label>
     {#if data.directory?.branches.length && day >= data.directory.day && Date.parse(day) - Date.parse(data.directory.day) <= 35 * 86400000}
       <Branches
@@ -2091,32 +2197,40 @@
           }}
         >
           <QrCode size={17} />{showQR
-            ? "Skjul QR-kode"
-            : "Åbn PriceScout på telefonen"}
+            ? translate("Skjul QR-kode")
+            : translate("Åbn PriceScout på telefonen")}
         </button>
       {/if}
       <button class="pill offline" disabled={downloading} onclick={offlineCopy}>
-        {downloading ? "Henter …" : "Hent offlinekopi med min liste"}
+        {downloading
+          ? translate("Henter …")
+          : translate("Hent offlinekopi med min liste")}
       </button>
       <p>
-        Indeholder priser, din kurv, hyldepriser, gemte varer og filtre. Åbn
-        filen i en browser før du går. Ændringer bliver i kopien.
+        {translate(
+          "Indeholder priser, din kurv, hyldepriser, gemte varer og filtre. Åbn filen i en browser før du går. Ændringer bliver i kopien.",
+        )}
       </p>
-      <a href="/offline.html" download="PriceScout.html">Hent kun kataloget</a>
+      <a href="/offline.html" download="PriceScout.html">
+        {translate("Hent kun kataloget")}
+      </a>
       {#if failedDownload}<p role="status">
-          Kunne ikke hente din liste. Prøv igen eller hent kun kataloget.
+          {translate(
+            "Kunne ikke hente din liste. Prøv igen eller hent kun kataloget.",
+          )}
         </p>{/if}
     {/if}
     <details class="store-sources">
-      <summary>Privatliv og produktbilleder</summary>
+      <summary>{translate("Privatliv og produktbilleder")}</summary>
       <p>
-        Ingen cookies, annoncer eller besøgsstatistik. Kurv, gemte varer,
-        filtre, gebyrer og egne hyldepriser gemmes i denne browser. Du kan
-        slette dem ved at rydde webstedsdata.
+        {translate(
+          "Ingen cookies, annoncer eller besøgsstatistik. Kurv, gemte varer, filtre, gebyrer og egne hyldepriser gemmes i denne browser. Du kan slette dem ved at rydde webstedsdata.",
+        )}
       </p>
       <p>
-        Stregkodebilleder aflæses på enheden. Når du beder om et eksternt
-        opslag, kan stregkoden sendes til Madpris.
+        {translate(
+          "Stregkodebilleder aflæses på enheden. Når du beder om et eksternt opslag, kan stregkoden sendes til Madpris.",
+        )}
       </p>
       {#if !portable}
         <label class="line membership">
@@ -2127,48 +2241,49 @@
               photos = e.currentTarget.checked;
               remember("photos", photos);
             }}
-          />Vis produktbilleder
+          />{translate("Vis produktbilleder")}
         </label>
         <p>
-          PriceScout henter billeder fra udvalgte leverandører via den lokale
-          server. Den sender hverken din søgning eller browserens cookies
-          videre.
+          {translate(
+            "PriceScout henter billeder fra udvalgte leverandører via den lokale server. Den sender hverken din søgning eller browserens cookies videre.",
+          )}
         </p>
       {/if}
     </details>
     <details class="store-sources">
-      <summary>Om priser og kilder</summary>
+      <summary>{translate("Om priser og kilder")}</summary>
       <p>
-        Danmark · DKK · Datoen viser den seneste registrering i kilden. Butikken
-        kan være udsolgt. Tjek tilbud, pant og begrænsninger.
+        {translate(
+          "Danmark · DKK · Datoen viser den seneste registrering i kilden. Butikken kan være udsolgt. Tjek tilbud, pant og begrænsninger.",
+        )}
       </p>
       <p>
-        Priser fra butikkernes egne kataloger og tilbudsaviser, Coop Medlem,
-        Netto+, Hverdag, Tilbudsugen, MineTilbud, Madpris og Daglige Priser.
-        Lokale netpriser fra blandt andre Wolt, SPARtid og Min Købmand Klik &
-        Hent. Vareudvalg og dækning varierer. Åbn en vare for at se kilden.
+        {translate(
+          "Priser fra butikkernes egne kataloger og tilbudsaviser, Coop Medlem, Netto+, Hverdag, Tilbudsugen, MineTilbud, Madpris og Daglige Priser. Lokale netpriser fra blandt andre Wolt, SPARtid og Min Købmand Klik & Hent. Vareudvalg og dækning varierer. Åbn en vare for at se kilden.",
+        )}
       </p>
     </details>
     <div class="store-actions">
-      <button class="solid" onclick={close}>Vis varer</button>
+      <button class="solid" onclick={close}>{translate("Vis varer")}</button>
     </div>
   {:else if modal === "Scan"}
     {#if liveCamera}<video bind:this={video} autoplay muted playsinline></video>
       <button class="solid" onclick={camera}>
-        <ScanBarcode />Start kamera
+        <ScanBarcode />{translate("Start kamera")}
       </button>{:else}<p>
-        Tag et skarpt billede af hele stregkoden, eller indtast nummeret.
-        Livekamera kræver HTTPS.
+        {translate(
+          "Tag et skarpt billede af hele stregkoden, eller indtast nummeret. Livekamera kræver HTTPS.",
+        )}
       </p>{/if}
     <label class="pill">
-      <Camera />Tag eller vælg billede<input
+      <Camera />{translate("Tag eller vælg billede")}<input
         hidden
         type="file"
         accept="image/*"
         onchange={photo}
       />
     </label>
-    {#if scanError}<p>{scanError}</p>{/if}
+    {#if scanError}<p>{translate(scanError)}</p>{/if}
     <form
       class="search"
       onsubmit={(e) => {
@@ -2181,18 +2296,18 @@
       }}
     >
       <input
-        aria-label="Stregkode"
+        aria-label={translate("Stregkode")}
         inputmode="numeric"
         pattern={"[0-9]{8,14}"}
         required
-        placeholder="Indtast stregkode"
+        placeholder={translate("Indtast stregkode")}
         bind:value={manual}
       /><button><Search /></button>
     </form>
     <p>
-      Søger i registrerede stregkoder. Ikke alle butikker oplyser stregkoder.
-      Billeder læses kun på din enhed. Du kan vælge et eksternt opslag, hvis
-      varen mangler.
+      {translate(
+        "Søger i registrerede stregkoder. Ikke alle butikker oplyser stregkoder. Billeder læses kun på din enhed. Du kan vælge et eksternt opslag, hvis varen mangler.",
+      )}
     </p>
   {:else if selected && overview && products.get(overview)}
     <ProductOverview
@@ -2231,183 +2346,250 @@
             <p>
               {amount(i)}
               {i.container === "bottle"
-                ? " · Flaske"
+                ? translate(" · Flaske")
                 : i.container === "can"
-                  ? " · Dåse"
+                  ? translate(" · Dåse")
                   : ""}
-              {i.limited ? "· Ikke i alle butikker" : ""}
+              {i.limited ? translate("· Ikke i alle butikker") : ""}
             </p>
           </div>
         </div>
         {#if i.area}<p class="notice">
-            Lokal pris · {i.branch}. Tjek afhentning, levering og dagens pris
-            hos butikken.
+            {translate("Lokal pris ·")}
+            {i.branch}{translate(
+              ". Tjek afhentning, levering og dagens pris hos butikken.",
+            )}
             {#if i.area !== settings.area && data.areas[i.area]}
               <button class="pill" onclick={() => chooseArea(i.area)}>
-                Vælg {data.areas[i.area].name}
+                {translate("Vælg")}
+                {data.areas[i.area].name}
               </button>
             {/if}
           </p>{/if}
         {#if i.variantConflict === "caffeine"}
           <p class="notice">
-            Butikken kalder varen koffeinfri, men andre butikker oplyser koffein
-            for samme stregkode. Tjek etiketten. Vi udelader denne pris fra
-            kurven.
+            {translate(
+              "Butikken kalder varen koffeinfri, men andre butikker oplyser koffein for samme stregkode. Tjek etiketten. Vi udelader denne pris fra kurven.",
+            )}
           </p>
         {:else if i.variantConflict}
           <p class="notice">
-            Butikkens varenavn og producentens stregkode peger på forskellige
-            varianter. Tjek etiketten. Vi udelader denne pris fra kurven.
+            {translate(
+              "Butikkens varenavn og producentens stregkode peger på forskellige varianter. Tjek etiketten. Vi udelader denne pris fra kurven.",
+            )}
           </p>
         {:else if i.strengthConflict}
           <p class="notice">
-            Forskellige oplysninger om alkoholindholdet. Tjek etiketten.
+            {translate(
+              "Forskellige oplysninger om alkoholindholdet. Tjek etiketten.",
+            )}
           </p>
         {:else if i.kind === "beer-free" && i.abv !== 0}
           <p class="notice">
             {#if i.freeSource === "gtin"}
-              En anden butik viser samme stregkode som alkoholfri.
+              {translate(
+                "En anden butik viser samme stregkode som alkoholfri.",
+              )}
             {:else}
-              Vist som alkoholfri hos butikken.
+              {translate("Vist som alkoholfri hos butikken.")}
             {/if}
             {#if i.abv != null}
-              Oplyst alkoholindhold er {String(i.abv).replace(".", ",")} %.
+              {translate("Oplyst alkoholindhold er")}
+              {String(i.abv).replace(".", ",")} %.
             {:else}
-              Den præcise alkoholprocent er ukendt.
+              {translate("Den præcise alkoholprocent er ukendt.")}
             {/if}
-            Tjek etiketten.
+            {translate("Tjek etiketten.")}
           </p>
         {/if}
         {#if i.preparedMl}<p class="notice">
-            Giver {amount({ qty: i.preparedMl, unit: "ml" })} efter opblanding.
+            {translate("Giver")}
+            {amount({ qty: i.preparedMl, unit: "ml" })}
+            {translate("efter opblanding.")}
             {#if i.qty && !i.sizeConflict}
-              Literprisen gælder koncentratet i flasken.
+              {translate("Literprisen gælder koncentratet i flasken.")}
             {:else}
-              Flaskens indhold er ukendt, så vi viser kun prisen pr. pakke.
+              {translate(
+                "Flaskens indhold er ukendt, så vi viser kun prisen pr. pakke.",
+              )}
             {/if}
           </p>{/if}
         {#if i.weightBasis}<p class="notice">
             {#if i.weightBasis === "drained"}
-              {i.totalWeightG} g i alt · {i.qty} g drænet. Kilopris og indkøbsliste
-              bruger den drænede vægt.
+              {i.totalWeightG}
+              {translate("g i alt ·")}
+              {i.qty}
+              {translate(
+                "g drænet. Kilopris og indkøbsliste bruger den drænede vægt.",
+              )}
             {:else if i.weightBasis === "retailer"}
-              {i.totalWeightG} g i alt. Butikkens kilopris er beregnet på {i.qty}
-              g. Listen bruger denne vægt.
+              {i.totalWeightG}
+              {translate("g i alt. Butikkens kilopris er beregnet på")}
+              {i.qty}
+              {translate("g. Listen bruger denne vægt.")}
             {:else}
-              Butikken oplyser {i.totalWeightG} g. Drænet vægt er ukendt, så vi viser
-              kun prisen pr. pakke.
+              {translate("Butikken oplyser")}
+              {i.totalWeightG}
+              {translate(
+                "g. Drænet vægt er ukendt, så vi viser kun prisen pr. pakke.",
+              )}
             {/if}
           </p>{/if}
         {#if i.stale}<p class="notice">
-            Ældre pris fra {date(i.sourceDay)}. Tjek den i butikken. Prisen er
-            udeladt af kurvens beregninger.
+            {translate("Ældre pris fra")}
+            {date(i.sourceDay)}{translate(
+              ". Tjek den i butikken. Prisen er udeladt af kurvens beregninger.",
+            )}
           </p>{/if}
         {#if i.reportedMeasure && i.sizeConflict}<p class="notice">
-            Wolt oplyser {amount(i.reportedMeasure)}. Mængden er usikker, så vi
-            udelader enhedsprisen. Tjek etiketten i butikken.
+            {translate("Wolt oplyser")}
+            {amount(i.reportedMeasure)}{translate(
+              ". Mængden er usikker, så vi udelader enhedsprisen. Tjek etiketten i butikken.",
+            )}
           </p>
         {:else if i.reportedMeasure && i.sizeSource === "volume-gtin"}<p>
-            Wolt oplyser {amount(i.reportedMeasure)}. Vi bruger
-            {amount({ qty: i.qty, unit: i.unit })} i alt fra samme stregkode hos en
-            anden butik.
+            {translate("Wolt oplyser")}
+            {amount(i.reportedMeasure)}{translate(". Vi bruger")}
+            {amount({ qty: i.qty, unit: i.unit })}
+            {translate("i alt fra samme stregkode hos en anden butik.")}
           </p>
         {:else if i.ratePack && i.sizeConflict}<p class="notice">
-            Butikkens enhedspris og mængde passer ikke sammen. Tjek
-            pakkestørrelsen i butikken.
+            {translate(
+              "Butikkens enhedspris og mængde passer ikke sammen. Tjek pakkestørrelsen i butikken.",
+            )}
           </p>
         {:else if i.sizeConflict}<p class="notice">
-            Uenighed om pakkestørrelse. Tjek etiketten før du sammenligner.
+            {translate(
+              "Uenighed om pakkestørrelse. Tjek etiketten før du sammenligner.",
+            )}
           </p>{/if}
         {#if i.packSource && !i.sizeConflict}<p>
-            {i.packCount} stk. i pakken · {amount({ qty: i.qty, unit: i.unit })} i
-            alt.
+            {i.packCount}
+            {translate("stk. i pakken ·")}
+            {amount({ qty: i.qty, unit: i.unit })}
+            {translate("i alt.")}
             {#if i.packSource === "sku-rate"}
-              Antallet er beregnet ud fra den samlede mængde og kontrolleret med
-              butikkens enhedspris.
+              {translate(
+                "Antallet er beregnet ud fra den samlede mængde og kontrolleret med butikkens enhedspris.",
+              )}
             {:else if i.packSource === "gtin-rate"}
-              Mængden er kontrolleret med stregkoden og butikkens enhedspris.
+              {translate(
+                "Mængden er kontrolleret med stregkoden og butikkens enhedspris.",
+              )}
             {:else if i.packSource === "photo-rate"}
-              Antallet er tjekket på butikkens billede og med enhedsprisen.
+              {translate(
+                "Antallet er tjekket på butikkens billede og med enhedsprisen.",
+              )}
             {/if}
           </p>
         {:else if i.reportedUnitMl && !i.sizeConflict}<p>
-            Butikken angiver {i.reportedUnitMl} ml pr. stk. Pakken er knyttet til
-            samme stregkode hos andre butikker. Tjek antallet.
+            {translate("Butikken angiver")}
+            {i.reportedUnitMl}
+            {translate(
+              "ml pr. stk. Pakken er knyttet til samme stregkode hos andre butikker. Tjek antallet.",
+            )}
           </p>{/if}
         {#if i.scheduled}<p class="notice">
-            Planlagt pris fra {date(i.starts)}. Tjek den i butikken.
+            {translate("Planlagt pris fra")}
+            {date(i.starts)}{translate(". Tjek den i butikken.")}
           </p>{/if}
         {#if i.upcoming}<p class="notice">
-            Kommende tilbud · Gælder først {date(i.starts)}
+            {translate("Kommende tilbud · Gælder først")}
+            {date(i.starts)}
           </p>{/if}
         {#if i.listedVariant}
           <p>
             {i.picturedVariant
-              ? "Varianten er vist i avisen."
-              : "Varianten står i appens liste."}
-            Tjek lageret i din butik.
+              ? translate("Varianten er vist i avisen.")
+              : translate("Varianten står i appens liste.")}
+            {translate("Tjek lageret i din butik.")}
           </p>
         {:else if i.picturedVariant}
           <p class="notice">
-            Avisen viser {i.picturedVariant}. Tilbuddet gælder flere varianter.
-            Kontrollér pakken i butikken.
+            {translate("Avisen viser")}
+            {i.picturedVariant}{translate(
+              ". Tilbuddet gælder flere varianter. Kontrollér pakken i butikken.",
+            )}
           </p>
         {/if}
         {#if i.source === "coop-member" || i.source === "netto-plus"}<p>
-            {sourceName(i, data.stores)} · Fra {date(i.starts)}. Tjek variant og
-            pakning hos butikken.
+            {sourceName(i, data.stores)}
+            {translate("· Fra")}
+            {date(i.starts)}{translate(
+              ". Tjek variant og pakning hos butikken.",
+            )}
           </p>
         {:else if i.flyer}<p>
-            Tilbudsavis via {sourceName(i, data.stores)} · Fra {date(i.starts)}.
-            Tjek variant og pakning i avisen.
+            {translate("Tilbudsavis via")}
+            {sourceName(i, data.stores)}
+            {translate("· Fra")}
+            {date(i.starts)}{translate(". Tjek variant og pakning i avisen.")}
           </p>{:else if coop.includes(i.store)}<p>
-            Udvalgt tilbud. Kontrollér varianter, betingelser og dato i avisen.
+            {translate(
+              "Udvalgt tilbud. Kontrollér varianter, betingelser og dato i avisen.",
+            )}
           </p>{/if}
         {#if i.storeNotice}<p class="notice">{i.storeNotice}</p>{/if}
         {#if i.machineRead}<small>
-            Automatisk aflæst fra avisen. Kontrollér pris og vilkår på side {i.flyerPage}.
+            {translate(
+              "Automatisk aflæst fra avisen. Kontrollér pris og vilkår på side",
+            )}
+            {i.flyerPage}.
           </small>{/if}
         {#if i.variableWeight}<small>
-            Vej selv eller variabel vægt. Slutprisen afhænger af pakken.
+            {translate(
+              "Vej selv eller variabel vægt. Slutprisen afhænger af pakken.",
+            )}
           </small>{/if}
         {#if i.online || onlineStores.includes(i.store)}<p>
-            Onlinepris før levering og gebyrer.
+            {translate("Onlinepris før levering og gebyrer.")}
           </p>{/if}
         {#if i.preorder}<p class="notice">
-            Bestil på forhånd. Aftal tidspunkt for afhentning eller levering med
-            butikken.
+            {translate(
+              "Bestil på forhånd. Aftal tidspunkt for afhentning eller levering med butikken.",
+            )}
           </p>{/if}
         <div class="row">
           <div>
-            <h2>{i.fromPrice ? "Fra " : ""}{money(i.price)} kr.</h2>
+            <h2>{i.fromPrice ? translate("Fra ") : ""}{money(i.price)} kr.</h2>
             {unit(i)}
-            {i.deposit ? " + " + money(i.deposit) + " kr. pant" : ""}
+            {i.deposit ? " + " + money(i.deposit) + translate(" kr. pant") : ""}
           </div>
           {#if !i.member || settings.member}{@render step(i)}{/if}
         </div>
         {#if i.minimumUnits}
           <p>
-            Mindstekøb på {i.minimumUnits} stk. Butikken viser {money(
-              i.listedUnitPrice,
-            )} kr. pr. stk. inkl. pant. Hele købet koster {money(
-              i.price + i.deposit,
-            )} kr. inkl. pant.
+            {translate("Mindstekøb på")}
+            {i.minimumUnits}
+            {translate("stk. Butikken viser")}
+            {money(i.listedUnitPrice)}
+            {translate("kr. pr. stk. inkl. pant. Hele købet koster")}
+            {money(i.price + i.deposit)}
+            {translate("kr. inkl. pant.")}
           </p>
         {:else if i.depositIncluded}
           <p>
-            Butikken viser {money(i.price + i.deposit)} kr. inkl. pant. Her vises
-            panten separat.
+            {translate("Butikken viser")}
+            {money(i.price + i.deposit)}
+            {translate("kr. inkl. pant. Her vises panten separat.")}
           </p>
         {:else if i.depositSource === "no-dk-pant"}
-          <p>Butikken oplyser, at varen sælges uden dansk pant.</p>
+          <p>
+            {translate("Butikken oplyser, at varen sælges uden dansk pant.")}
+          </p>
         {:else if i.expectedDeposit}
           <p class="notice">
-            Tjek pant ved betaling. Butikken viser {money(i.deposit)} kr. Ud fra emballagen
-            forventer vi {money(i.expectedDeposit)} kr. Kurven bruger butikkens beløb.
+            {translate("Tjek pant ved betaling. Butikken viser")}
+            {money(i.deposit)}
+            {translate("kr. Ud fra emballagen forventer vi")}
+            {money(i.expectedDeposit)}
+            {translate("kr. Kurven bruger butikkens beløb.")}
           </p>
         {:else if i.depositSource === "pant-rate"}
           <small>
-            Pant beregnet ud fra emballage og antal. Tjek beløbet ved betaling.
+            {translate(
+              "Pant beregnet ud fra emballage og antal. Tjek beløbet ved betaling.",
+            )}
           </small>
         {/if}
         {#if i.memberOffer && index[i.memberOffer.id]}
@@ -2415,7 +2597,8 @@
             class="alt-evidence"
             onclick={() => show("Detaljer", index[i.memberOffer.id])}
           >
-            {i.memberOffer.program} · {money(i.memberOffer.price)} kr. med appen
+            {i.memberOffer.program} · {money(i.memberOffer.price)}
+            {translate("kr. med appen")}
             <ChevronRight size={16} />
           </button>
         {:else if i.publicOffer && index[i.publicOffer.id]}
@@ -2423,19 +2606,20 @@
             class="alt-evidence"
             onclick={() => show("Detaljer", index[i.publicOffer.id])}
           >
-            Uden app · {money(i.publicOffer.price)} kr.
+            {translate("Uden app ·")}
+            {money(i.publicOffer.price)} kr.
             <ChevronRight size={16} />
           </button>
         {/if}
         {#if i.flyerChoices?.length}
           <label class="ad-choice">
-            <span>Varianter i tilbuddet</span>
+            <span>{translate("Varianter i tilbuddet")}</span>
             <select
               value={i.id}
               onchange={(e) => show("Detaljer", index[e.currentTarget.value])}
             >
               {#if !i.listedVariant}<option value={i.id} disabled>
-                  Vælg variant
+                  {translate("Vælg variant")}
                 </option>{/if}
               {#each i.flyerChoices as id}
                 {#if index[id]?.listedVariant}<option value={id}>
@@ -2447,7 +2631,9 @@
         {/if}
         {#if i.crate && i.deposit == null}
           <small>
-            Pant for både kasse og flasker kan komme oveni. Beløbet er ukendt.
+            {translate(
+              "Pant for både kasse og flasker kan komme oveni. Beløbet er ukendt.",
+            )}
           </small>
         {/if}
         {#if saved.includes(i.id) && !i.variants && !i.groupOffer && !i.fromPrice && !i.variableWeight && !i.sizeConflict && !i.variantConflict && !i.strengthConflict}
@@ -2460,13 +2646,17 @@
         {/if}
         {#if !i.flyer && !i.upcoming}
           <button class="jump-history" onclick={scrollHistory}>
-            <span>{indication?.label || "Se prishistorik"}</span>
+            <span>
+              {translate(indication?.label) || translate("Se prishistorik")}
+            </span>
             {#if indication || i.drops?.window_365_ends === day}<small>
-                {#if indication}90 dage · Median {money(indication.mid)} kr.{/if}
+                {#if indication}{translate("1 år · Median")}
+                  {money(indication.mid)} kr.{/if}
                 {#if i.drops?.window_365_ends === day && !i.stale}<span
                     class="low-usual"
                   >
-                    Typisk ved prisfald · {money(i.drops.typical_low)} kr.
+                    {translate("Typisk ved prisfald ·")}
+                    {money(i.drops.typical_low)} kr.
                   </span>{/if}
               </small>{/if}
             <ChevronDown size={16} />
@@ -2474,7 +2664,8 @@
         {/if}
         {#if i.drops?.estimate && i.drops.window_365_ends === day && !i.stale}
           <button class="estimate-link" onclick={scrollHistory}>
-            Skøn · Muligt prisfald {shortDate(i.drops.estimate.from)} – {shortDate(
+            {translate("Skøn · Muligt prisfald")}
+            {shortDate(i.drops.estimate.from)} – {shortDate(
               i.drops.estimate.through,
             )}
             <ChevronDown size={14} />
@@ -2485,85 +2676,116 @@
             class="alt-evidence"
             onclick={() => show("Detaljer", index[i.suggestedListing])}
           >
-            Se længere historik for muligt match hos {data.stores[i.store]}
+            {translate("Se længere historik for muligt match hos")}
+            {data.stores[i.store]}
             <ChevronRight size={16} />
           </button>
         {/if}
         {#if i.bestBefore}<p class="notice">
-            Bedst før {date(i.bestBefore)}. Tjek dato og vilkår hos butikken.
+            {translate("Bedst før")}
+            {date(i.bestBefore)}{translate(
+              ". Tjek dato og vilkår hos butikken.",
+            )}
           </p>{/if}
         {#if i.discountThreshold}<p>
-            Butikken viser mængderabat fra {i.discountThreshold} stk. Den præcise
-            rabat er ukendt. Kurven bruger enkeltprisen.
+            {translate("Butikken viser mængderabat fra")}
+            {i.discountThreshold}
+            {translate(
+              "stk. Den præcise rabat er ukendt. Kurven bruger enkeltprisen.",
+            )}
           </p>{/if}
         {#if i.member}
           <p class="notice">
-            Medlemspris. {i.memberProgram
-              ? "Kræver " + i.memberProgram + " appen."
+            {translate("Medlemspris.")}
+            {i.memberProgram
+              ? translate("Kræver ") + i.memberProgram + translate(" appen.")
               : i.source === "coop-member"
-                ? "Kræver medlemskab af Coop."
+                ? translate("Kræver medlemskab af Coop.")
                 : i.source === "netto-plus"
-                  ? "Kræver Netto+ appen."
-                  : "Kræver medlemskab."}
+                  ? translate("Kræver Netto+ appen.")
+                  : translate("Kræver medlemskab.")}
             {#if !settings.member}
               <button class="pill" onclick={() => (settings.member = true)}>
-                Vis også medlemspriser
+                {translate("Vis også medlemspriser")}
               </button>
             {/if}
           </p>
         {/if}
         {#if i.bundle}<p class="bundle">
-            {i.bundle.count} stk. for {money(i.bundle.price)} kr. · {money(
+            {i.bundle.count}
+            {translate("stk. for")}
+            {money(i.bundle.price)} kr. · {money(
               i.bundle.price / i.bundle.count,
-            )} kr. pr. stk. ved køb af {i.bundle.count}
+            )}
+            {translate("kr. pr. stk. ved køb af")}
+            {i.bundle.count}
           </p>{/if}
         {#if i.otherObservation}<small>
-            En anden kilde, Madpris, viste {money(i.otherObservation.price)} kr. den
-            {date(i.otherObservation.day)}. Priser kan variere lokalt.
+            {translate("En anden kilde, Madpris, viste")}
+            {money(i.otherObservation.price)}
+            {translate("kr. den")}
+            {date(i.otherObservation.day)}{translate(
+              ". Priser kan variere lokalt.",
+            )}
           </small>{/if}
         {#if i.fromPrice}<small>
-            Fra-pris · Vælg variant i butikken for at se den præcise pris.
+            {translate(
+              "Fra-pris · Vælg variant i butikken for at se den præcise pris.",
+            )}
           </small>{/if}
         {#if i.limitEvidence}
           <p>
-            En avis med samme navn, størrelse og pris angiver maks. {i.limit} stk.
-            Vi bruger den grænse i kurven til og med {date(
-              i.limitEvidence.through,
-            )}. Tjek variant og vilkår.
+            {translate(
+              "En avis med samme navn, størrelse og pris angiver maks.",
+            )}
+            {i.limit}
+            {translate("stk. Vi bruger den grænse i kurven til og med")}
+            {date(i.limitEvidence.through)}{translate(
+              ". Tjek variant og vilkår.",
+            )}
           </p>
           {#if index[i.limitEvidence.id]}
             <button
               class="alt-evidence"
               onclick={() => show("Detaljer", index[i.limitEvidence.id])}
             >
-              Se tilbuddet i avisen
+              {translate("Se tilbuddet i avisen")}
               <ChevronRight size={16} />
             </button>
           {/if}
         {:else if i.limit}<p>
-            Maks. {i.limit} stk. til prisen. {i.over
-              ? "Derefter " + money(i.over) + " kr. pr. stk."
+            {translate("Maks.")}
+            {i.limit}
+            {translate("stk. til prisen.")}
+            {i.over
+              ? translate("Derefter ") +
+                money(i.over) +
+                translate(" kr. pr. stk.")
               : ""}
           </p>{/if}
         {#if i.ends && i.ends < "2099"}<p>
-            Registreret til {date(i.ends)}
+            {translate("Registreret til")}
+            {date(i.ends)}
           </p>{/if}
         {#each i.future || [] as f}<p>
-            Fra {date(f.day)} · {money(f.price)} kr.
+            {translate("Fra")}
+            {date(f.day)} · {money(f.price)} kr.
           </p>{/each}
         {#if i.flyerLink || i.machineRead}<a
             href={i.flyerLink || i.link}
             target="_blank"
             rel="noreferrer"
           >
-            Se side {i.flyerPage} i avisen ↗
+            {translate("Se side")}
+            {i.flyerPage}
+            {translate("i avisen ↗")}
           </a>
         {:else if i.link}<a href={i.link} target="_blank" rel="noreferrer">
             {i.shelfLink
-              ? "Se hylden hos butikken"
+              ? translate("Se hylden hos butikken")
               : i.source === "tilbudsugen"
-                ? "Se tilbuddet"
-                : "Se hos butikken"} ↗
+                ? translate("Se tilbuddet")
+                : translate("Se hos butikken")} ↗
           </a>{/if}
         {#key i.id}
           <QuantityPrice
@@ -2648,13 +2870,16 @@
           />
         {/key}
         <p class="evidence">
-          Kilde · {sourceName(i, data.stores)}
-          {i.codeSource === "madpris-sku" ? " · Stregkode fra Madpris" : ""}
+          {translate("Kilde ·")}
+          {sourceName(i, data.stores)}
+          {i.codeSource === "madpris-sku"
+            ? translate(" · Stregkode fra Madpris")
+            : ""}
         </p>
         <small>{i.codes.join(" · ") || i.id}</small>
         {#if i.packLabels?.length}
           <small>
-            Emballage og variant ·
+            {translate("Emballage og variant ·")}
             {#each i.packLabels as label, n}
               {n ? " · " : ""}
               <a href={label.url} target="_blank" rel="noreferrer">
@@ -2664,14 +2889,16 @@
           </small>
         {/if}
         {#if i.possibleCodes?.length}<small>
-            Mulig stregkode · {i.possibleCodes.join(" · ")}. Matchet på navn,
-            mærke og størrelse.
+            {translate("Mulig stregkode ·")}
+            {i.possibleCodes.join(" · ")}{translate(
+              ". Matchet på navn, mærke og størrelse.",
+            )}
           </small>{/if}
         {#if i.name !== lineTitle(i)}<small>{i.name}</small>{/if}
         {#if i.choiceSource}<small>Variant · {i.choiceSource}</small>{/if}
         {#if i.variantLink}<small>
             <a href={i.variantLink} target="_blank" rel="noreferrer">
-              Se varianten hos Tilbudsugen ↗
+              {translate("Se varianten hos Tilbudsugen ↗")}
             </a>
           </small>{/if}
       </div>

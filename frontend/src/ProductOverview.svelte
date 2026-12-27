@@ -1,4 +1,5 @@
 <script>
+  import { translate } from "./language.svelte.js";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
   import History from "./History.svelte";
@@ -25,7 +26,13 @@
     all.filter((r) => stores.has(r.store) && eligible(r, settings)),
   );
   const active = $derived(view === "all" ? all : mine);
-  const now = $derived(active.filter((r) => !r.upcoming).sort(offerOrder));
+  const now = $derived.by(() => {
+    const current = active.filter((r) => !r.upcoming);
+    const duplicates = new Set(
+      current.map((r) => r.storeMatch).filter(Boolean),
+    );
+    return current.filter((r) => !duplicates.has(r.id)).sort(offerOrder);
+  });
   const upcoming = $derived(active.filter((r) => r.upcoming));
   const best = $derived(now[0]);
   const vendors = $derived([...new Set(now.map((i) => i.store))]);
@@ -41,7 +48,7 @@
       .filter(Boolean),
   );
   const lows = $derived(priorLows(now, day));
-  const reference = $derived(lows.find((r) => r.dates >= 3));
+  const reference = $derived(lows.findLast((r) => r.dates >= 3));
   const usual = $derived(
     history
       .filter((r) => r.drops?.window_365_ends === day)
@@ -62,22 +69,30 @@
       <strong>{retailers[row.store]}</strong>
       <small>
         {row.flyer
-          ? "Tilbudsavis"
+          ? translate("Tilbudsavis")
           : channel(row) === "online"
             ? "Online"
-            : "Butik"}{row.member ? " · Medlem" : ""}{row.ends &&
-        row.ends < "2099"
-          ? " · Til " + date(row.ends)
+            : translate("Butik")}{row.member
+          ? translate(" · Medlem")
+          : ""}{row.ends && row.ends < "2099"
+          ? translate(" · Til ") + date(row.ends)
           : ""}
       </small>
-      {#if row.nameMatch}<small>Navn og størrelse · tjek variant</small>
+      {#if row.nameMatch}<small>
+          {translate("Navn og størrelse · tjek variant")}
+        </small>
       {:else if !row.flyer && row.sourceDay}<small>
-          Set {date(row.sourceDay)}
+          {translate("Set")}
+          {date(row.sourceDay)}
         </small>{/if}
       {#if row.memberOffer && !settings.member}<small>
           {row.memberOffer.program} · {money(row.memberOffer.price)} kr.
         </small>{/if}
-      {#if row.limit}<small>Maks. {row.limit} til denne pris</small>{/if}
+      {#if row.limit}<small>
+          {translate("Maks.")}
+          {row.limit}
+          {translate("til denne pris")}
+        </small>{/if}
     </div>
     <div class="cost">
       <strong>{money(row.price)} kr.</strong><small>{unit(row)}</small>
@@ -85,43 +100,48 @@
     <ChevronRight size={16} />
   </a>
 {/snippet}
-<section class="overview" aria-label="Priser på varen">
+<section class="overview" aria-label={translate("Priser på varen")}>
   <div class="heading">
     {@render picture(heading)}
     <div>
       <h2>{productName(heading)}</h2>
       <small>
         {amount(heading)}{heading.container === "can"
-          ? " · Dåse"
+          ? translate(" · Dåse")
           : heading.container === "bottle"
-            ? " · Flaske"
+            ? translate(" · Flaske")
             : ""}
       </small>
     </div>
   </div>
   {#if excluded}
-    <div class="stores" role="group" aria-label="Butikker i sammenligningen">
+    <div
+      class="stores"
+      role="group"
+      aria-label={translate("Butikker i sammenligningen")}
+    >
       <button aria-pressed={view !== "all"} onclick={() => (view = "mine")}>
-        Mine butikker
+        {translate("Mine butikker")}
       </button>
       <button aria-pressed={view === "all"} onclick={() => (view = "all")}>
-        Alle butikker
+        {translate("Alle butikker")}
       </button>
     </div>
     {#if view === "all"}<small>
-        Alle i dit område. Medlemsfilteret er uændret.
+        {translate("Alle i dit område. Medlemsfilteret er uændret.")}
       </small>{/if}
   {/if}
   {#if best}
     <div class="best">
       <div>
         <small>
-          Billigst nu · {retailers[best.store]}{best.member ? " · Medlem" : ""}
+          {translate("Billigst nu ·")}
+          {retailers[best.store]}{best.member ? translate(" · Medlem") : ""}
         </small>
         <strong>{money(best.price)} kr.</strong>
         <small>
           {unit(best)}{best.deposit
-            ? " + " + money(best.deposit) + " kr. pant"
+            ? " + " + money(best.deposit) + translate(" kr. pant")
             : ""}
         </small>
       </div>
@@ -135,14 +155,15 @@
       >
         <CalendarDays size={18} /><span>
           <b>
-            Spar {money(lead.saving)} kr. {lead.days === 1
-              ? "i morgen"
-              : "om " + lead.days + " dage"}
+            {translate("Spar")}
+            {money(lead.saving)} kr. {lead.days === 1
+              ? translate("i morgen")
+              : translate("om ") + lead.days + translate(" dage")}
           </b>
           <small>
-            {retailers[lead.row.store]} · {money(lead.price)} kr. fra {date(
-              lead.day,
-            )}{lead.row.member ? " · Medlem" : ""}
+            {retailers[lead.row.store]} · {money(lead.price)}
+            {translate("kr. fra")}
+            {date(lead.day)}{lead.row.member ? translate(" · Medlem") : ""}
           </small>
         </span><ChevronRight size={16} />
       </a>
@@ -152,55 +173,71 @@
         <summary>
           {#if reference}
             {const difference = $derived(best.price - reference.p)}
-            {#if difference === 0}På niveau med laveste pris{:else}{money(
-                Math.abs(difference),
-              )} kr. {difference < 0 ? "under" : "over"} laveste pris{/if} · {reference.days}
-            dage
-          {:else}Tidligere priser · få målinger{/if}
+            {#if difference === 0}{translate(
+                "På niveau med laveste pris",
+              )}{:else}{money(Math.abs(difference))} kr. {difference < 0
+                ? translate("under")
+                : translate("over")}
+              {translate("laveste pris")}{/if} · {reference.days}
+            {translate("dage")}
+          {:else}{translate("Tidligere priser · få målinger")}{/if}
         </summary>
         <p>
-          Laveste registrerede pris før i dag. Kun datoer med prisændringer fra
-          varekataloger.
+          {translate(
+            "Laveste registrerede pris før i dag. Kun datoer med prisændringer fra varekataloger.",
+          )}
         </p>
         {#each lows as low}
           <div class="low">
             <div>
-              <strong>{low.days} dage</strong><small>
+              <strong>{low.days} {translate("dage")}</strong><small>
                 {retailers[low.store]} · {date(low.day)}
               </small>
             </div>
             <div class="cost">
               <strong>{money(low.p)} kr.</strong><small>
                 {low.dates}
-                {low.dates === 1 ? "dato" : "datoer"}
+                {low.dates === 1 ? translate("dato") : translate("datoer")}
               </small>
             </div>
           </div>
         {/each}
         {#if usual}
           <p>
-            Hos {retailers[usual.store]} faldt prisen typisk til
+            {translate("Hos")}
+            {retailers[usual.store]}
+            {translate("faldt prisen typisk til")}
             <b>{money(usual.drops.typical_low)} kr.</b>
-            ved {usual.drops.count} afsluttede prisfald det seneste år. Der gik typisk
-            {Math.round(usual.drops.median_interval_days)} dage mellem faldene.
+            {translate("ved")}
+            {usual.drops.count}
+            {translate("afsluttede prisfald det seneste år. Der gik typisk")}
+            {Math.round(usual.drops.median_interval_days)}
+            {translate("dage mellem faldene.")}
           </p>
           {#if usual.drops.estimate && !lead && usual.drops.typical_low < best.price}
             <p>
-              Muligt prisfald hos {retailers[usual.store]} fra {date(
-                usual.drops.estimate.from,
-              )} til {date(usual.drops.estimate.through)}. Skøn ud fra tidligere
-              prisfald, intet bekræftet tilbud.
+              {translate("Muligt prisfald hos")}
+              {retailers[usual.store]}
+              {translate("fra")}
+              {date(usual.drops.estimate.from)}
+              {translate("til")}
+              {date(usual.drops.estimate.through)}{translate(
+                ". Skøn ud fra tidligere prisfald, intet bekræftet tilbud.",
+              )}
             </p>
           {/if}
         {/if}
       </details>
     {/if}
     <div class="head">
-      <h3>{vendors.length} {vendors.length === 1 ? "butik" : "butikker"}</h3>
+      <h3>
+        {vendors.length}
+        {vendors.length === 1 ? translate("butik") : translate("butikker")}
+      </h3>
       {#if history.length}<button
           onclick={() => chart?.scrollIntoView({ block: "start" })}
         >
-          Prishistorik ↓
+          {translate("Prishistorik ↓")}
         </button>{/if}
     </div>
     {#each options as group (group[0].store)}
@@ -208,14 +245,19 @@
       {#if group.length > 1}
         <details>
           <summary>
-            Andre priser hos {retailers[group[0].store]} · {group.length - 1}
+            {translate("Andre priser hos")}
+            {retailers[group[0].store]} · {group.length - 1}
           </summary>
           {#each group.slice(1) as row}{@render listing(row, true)}{/each}
         </details>
       {/if}
     {/each}
     {#if now.some((r) => r.flyer)}
-      <p>Avispriser er matchet på navn og størrelse. Tjek variant og lager.</p>
+      <p>
+        {translate(
+          "Avispriser er matchet på navn og størrelse. Tjek variant og lager.",
+        )}
+      </p>
     {/if}
     {#each [...new Set(now
           .map((r) => r.storeNotice)
@@ -235,12 +277,13 @@
         {/key}
       </div>
     {:else}
-      <p>Ingen prishistorik for de viste butikker endnu.</p>
+      <p>{translate("Ingen prishistorik for de viste butikker endnu.")}</p>
     {/if}
   {:else}
     <p>
-      Ingen aktuelle priser med dine filtre. Tjek område, butikker og
-      medlemspriser.
+      {translate(
+        "Ingen aktuelle priser med dine filtre. Tjek område, butikker og medlemspriser.",
+      )}
     </p>
   {/if}
 </section>

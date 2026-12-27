@@ -1,10 +1,11 @@
 <script>
+  import { translate, dateLocale } from "./language.svelte.js";
   import { amount, lineTitle, money } from "./search.js";
   import { basketHistory } from "./basket.js";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   let { lines, cart, stores, byCode, settings, day, subtotal, retailers } =
     $props();
-  let days = $state(30);
+  let days = $state(365);
   let detail = $state("");
   const chosen = $derived(basketHistory(lines, cart, day, days));
   const cross = $derived(
@@ -12,7 +13,7 @@
   );
   const multi = $derived(lines.length > 1);
   const fmt = (stamp) =>
-    new Date(stamp + "T12:00:00").toLocaleDateString("da-DK", {
+    new Date(stamp + "T12:00:00").toLocaleDateString(dateLocale(), {
       day: "numeric",
       month: "short",
       year: "numeric",
@@ -23,42 +24,53 @@
 
 {#snippet result(key, title, report)}
   <div class="historic">
-    <strong>{title}</strong>
+    <strong>{translate(title)}</strong>
     <div class="entry">
-      <span>{multi ? "Hver vare billigst" : "Laveste pris"}</span>
+      <span>
+        {multi ? translate("Hver vare billigst") : translate("Laveste pris")}
+      </span>
       <b>
         {report.independent
           ? money(report.independent.total) + " kr."
-          : "Ukendt"}
+          : translate("Ukendt")}
       </b>
     </div>
     {#if multi}
       <div class="entry">
-        <span>Lavest samme dag</span>
-        <b>{report.common ? money(report.common.total) + " kr." : "Ukendt"}</b>
+        <span>{translate("Lavest samme dag")}</span>
+        <b>
+          {report.common
+            ? money(report.common.total) + " kr."
+            : translate("Ukendt")}
+        </b>
       </div>
       {#if report.common}
         <small>
           {fmt(report.common.day)} · {report.sharedDays}
-          {report.sharedDays === 1 ? "fælles dato" : "fælles datoer"}
+          {report.sharedDays === 1
+            ? translate("fælles dato")
+            : translate("fælles datoer")}
         </small>
       {:else if report.independent}
-        <small>Ingen fælles dato med priser på alle varer.</small>
+        <small>
+          {translate("Ingen fælles dato med priser på alle varer.")}
+        </small>
       {/if}
     {/if}
     {#if report.missing.length}
       <p>
-        Der mangler registreringer for {report.missing
-          .map(lineTitle)
-          .join(", ")}.
+        {translate("Der mangler registreringer for")}
+        {report.missing.map(lineTitle).join(", ")}.
       </p>
     {:else}
       <button
         aria-expanded={detail === key}
-        aria-label={"Se prisgrundlag · " + title}
+        aria-label={translate("Se prisgrundlag · ") + title}
         onclick={() => (detail = detail === key ? "" : key)}
       >
-        {detail === key ? "Skjul priser" : "Se priser og datoer"}
+        {detail === key
+          ? translate("Skjul priser")
+          : translate("Se priser og datoer")}
         <ChevronDown size={16} />
       </button>
       {#if detail === key}
@@ -73,9 +85,10 @@
               </span>
               {#if multi && report.common}
                 <span>
-                  Fælles dato · {point.packs} × {money(
-                    report.common.lines[j].price,
-                  )} kr. · {retailers[report.common.lines[j].row.store]}
+                  {translate("Fælles dato ·")}
+                  {point.packs} × {money(report.common.lines[j].price)} kr. · {retailers[
+                    report.common.lines[j].row.store
+                  ]}
                 </span>
               {/if}
             </div>
@@ -86,15 +99,20 @@
   </div>
 {/snippet}
 
-<section aria-label="Kurvens prishistorik">
+<section aria-label={translate("Kurvens prishistorik")}>
   <div class="period">
-    <strong>Historisk laveste</strong>
-    <select aria-label="Historisk periode" bind:value={days}>
-      {#each [30, 60, 120, 365] as n}<option value={n}>{n} dage</option>{/each}
+    <strong>{translate("Historisk laveste")}</strong>
+    <select aria-label={translate("Historisk periode")} bind:value={days}>
+      {#each [30, 60, 120, 365] as n}<option value={n}>
+          {n}
+          {translate("dage")}
+        </option>{/each}
     </select>
   </div>
   <div class="entry today">
-    <span>Din kurv nu</span><strong>{money(subtotal)} kr.</strong>
+    <span>{translate("Din kurv nu")}</span><strong>
+      {money(subtotal)} kr.
+    </strong>
   </div>
   <div class="columns">
     {@render result("chosen", "Kurvens butikker", chosen)}
@@ -102,12 +120,13 @@
   </div>
   <p>
     {#if multi}
-      Den laveste pris for hver vare kan være fra forskellige dage. Samme dag
-      kræver en registrering for alle varer på én dato.
+      {translate(
+        "Den laveste pris for hver vare kan være fra forskellige dage. Samme dag kræver en registrering for alle varer på én dato.",
+      )}
     {/if}
-    Vi har kun registrerede prisændringer. Der kan mangle dage. På tværs følger vi
-    samme vare eller stregkode i de valgte butikker. Alle beløb er før pant og tillæg.
-    Kun dagens beløb tager højde for kendte købsgrænser og mængderabatter.
+    {translate(
+      "Vi har kun registrerede prisændringer. Der kan mangle dage. På tværs følger vi samme vare eller stregkode i de valgte butikker. Alle beløb er før pant og tillæg. Kun dagens beløb tager højde for kendte købsgrænser og mængderabatter.",
+    )}
   </p>
 </section>
 

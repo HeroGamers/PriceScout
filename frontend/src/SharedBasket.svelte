@@ -1,4 +1,5 @@
 <script>
+  import { translate } from "./language.svelte.js";
   import { previewBasket } from "./shareBasket.js";
   import { feeTotal } from "./basket.js";
   import { amount, lineTitle, money } from "./search.js";
@@ -35,18 +36,23 @@
 
 {#if plan}
   <p>
-    Du får de aktuelle priser. Vi supplerer kun op til antallet på listen og
-    beholder dine andre varer og afkrydsninger.
+    {translate(
+      "Du får de aktuelle priser. Vi supplerer kun op til antallet på listen og beholder dine andre varer og afkrydsninger.",
+    )}
   </p>
   {#each locations as key}
     <button class="pill" onclick={() => onarea(key)}>
-      Vælg {areas[key].name} for at se lokale priser
+      {translate("Vælg")}
+      {areas[key].name}
+      {translate("for at se lokale priser")}
     </button>
   {/each}
   {#each plan.lines as { row: i, ...line }}
     <div class={["entry", { skipped: !line.add }]}>
       <div>
-        <strong>{line.count} × {i ? lineTitle(i) : "Ukendt vare"}</strong>
+        <strong>
+          {line.count} × {i ? lineTitle(i) : translate("Ukendt vare")}
+        </strong>
         <small>
           {i
             ? [
@@ -60,16 +66,17 @@
             : line.id}
         </small>
         {#if line.reason}
-          <small>{line.reason} · Springes over</small>
+          <small>{line.reason} {translate("· Springes over")}</small>
         {:else if line.add < line.count}
-          <small>Tilføjer {line.add} mere</small>
+          <small>{translate("Tilføjer")} {line.add} {translate("mere")}</small>
         {/if}
       </div>
       {#if i && line.add}
         <div class="price">
           {money(line.price)} kr.
           {#if line.pant}<small>
-              + {money(line.pant)} kr. pant
+              + {money(line.pant)}
+              {translate("kr. pant")}
             </small>{/if}
         </div>
       {/if}
@@ -77,24 +84,36 @@
   {/each}
   {#if plan.additions}
     <div class="summary">
-      <strong>Ændring i kurven</strong>
+      <strong>{translate("Ændring i kurven")}</strong>
       <strong>{money(plan.total + plan.deposit + fee)} kr.</strong>
-      {#if fee}<small>Heraf dine tillæg {money(fee)} kr.</small>{/if}
+      {#if fee}<small>
+          {translate("Heraf dine tillæg")}
+          {money(fee)} kr.
+        </small>{/if}
       {#if plan.deposit}<small>
-          Heraf kendt pant {money(plan.deposit)} kr.
+          {translate("Heraf kendt pant")}
+          {money(plan.deposit)} kr.
         </small>{/if}
     </div>
-    <p>Kun dine egne tillæg tæller med. Tjek pant og eventuel fragt.</p>
+    <p>
+      {translate(
+        "Kun dine egne tillæg tæller med. Tjek pant og eventuel fragt.",
+      )}
+    </p>
     <button class="solid" onclick={() => onapply(plan.next)}>
-      Tilføj {plan.additions}
-      {plan.additions === 1 ? "vare" : "varer"} til min kurv
+      {translate("Tilføj")}
+      {plan.additions}
+      {plan.additions === 1 ? translate("vare") : translate("varer")}
+      {translate("til min kurv")}
     </button>
   {:else}
-    <p class="notice">Der er ingen nye varer at tilføje.</p>
+    <p class="notice">{translate("Der er ingen nye varer at tilføje.")}</p>
   {/if}
 {:else}
   <p role="alert">
-    Kurvlinket er ugyldigt eller ufuldstændigt. Din kurv er uændret.
+    {translate(
+      "Kurvlinket er ugyldigt eller ufuldstændigt. Din kurv er uændret.",
+    )}
   </p>
 {/if}
 

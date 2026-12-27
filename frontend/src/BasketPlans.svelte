@@ -1,4 +1,5 @@
 <script>
+  import { translate, dateLocale } from "./language.svelte.js";
   import { money, lineTitle, amount } from "./search.js";
   import { baskets, cartFor, distinctPlans } from "./basket.js";
   import BasketHistory from "./BasketHistory.svelte";
@@ -21,7 +22,7 @@
   } = $props();
   const changes = $derived(basketChanges(lines, cart, done, day));
   const shortDate = (stamp) =>
-    new Date(stamp + "T12:00:00").toLocaleDateString("da-DK", {
+    new Date(stamp + "T12:00:00").toLocaleDateString(dateLocale(), {
       day: "numeric",
       month: "short",
     });
@@ -39,18 +40,18 @@
 {#if changes.length}
   <details class="packs dated-costs">
     <summary>
-      Prisændringer{#if changes.length === 1}
+      {translate("Prisændringer")}{#if changes.length === 1}
         · {shortDate(changes[0].day)}{/if}
       <span>
         {#if changes.length === 1}{changes[0].delta > 0 ? "+" : ""}{money(
             changes[0].delta,
           )} kr.
-        {:else}{changes.length} datoer{/if}
+        {:else}{changes.length} {translate("datoer")}{/if}
       </span>
     </summary>
     {#each changes as group}
       {#if changes.length > 1}<div class="date-heading">
-          <strong>Fra {shortDate(group.day)}</strong>
+          <strong>{translate("Fra")} {shortDate(group.day)}</strong>
           <strong>{group.delta > 0 ? "+" : ""}{money(group.delta)} kr.</strong>
         </div>{/if}
       {#each group.changes as { current, next }}
@@ -62,22 +63,26 @@
             </small>
           </span>
           <strong>
-            <small>Nu {money(current.total)} kr.</small>
+            <small>{translate("Nu")} {money(current.total)} kr.</small>
             {money(next.total)} kr.
           </strong>
         </div>
       {/each}
     {/each}
     <p>
-      Kun varer, du mangler at købe, med en oplyst ny pris. Forskellen gælder i
-      forhold til i dag, før pant og fragt. Andre priser kan også ændre sig.
+      {translate(
+        "Kun varer, du mangler at købe, med en oplyst ny pris. Forskellen gælder i forhold til i dag, før pant og fragt. Andre priser kan også ændre sig.",
+      )}
     </p>
   </details>
 {/if}
 
 <details class="packs compare-cart">
   <summary>
-    Sammenlign kurven{#if save > 0}<span>Spar {money(save)} kr.</span>{/if}
+    {translate("Sammenlign kurven")}{#if save > 0}<span>
+        {translate("Spar")}
+        {money(save)} kr.
+      </span>{/if}
   </summary>
   <div class="plans">
     {#each plans as plan}
@@ -87,10 +92,10 @@
             {plan.kind === "single"
               ? retailers[plan.store]
               : plan.kind === "pair"
-                ? "To butikker"
+                ? translate("To butikker")
                 : Object.keys(fees).length
-                  ? "Fordelt indkøb"
-                  : "Billigst pr. vare"}
+                  ? translate("Fordelt indkøb")
+                  : translate("Billigst pr. vare")}
             {#if !plan.store}<small>
                 {plan.sellers.map((k) => retailers[k]).join(" + ")}
               </small>{/if}
@@ -99,11 +104,17 @@
         </div>
         {#if plan.fee}
           <small>
-            {money(plan.subtotal)} kr. i varer + {money(plan.fee)} kr. i tillæg
+            {money(plan.subtotal)}
+            {translate("kr. i varer +")}
+            {money(plan.fee)}
+            {translate("kr. i tillæg")}
           </small>
         {/if}
         {#if plan.deposit}
-          <small>Med kendt pant {money(plan.total + plan.deposit)} kr.</small>
+          <small>
+            {translate("Med kendt pant")}
+            {money(plan.total + plan.deposit)} kr.
+          </small>
         {/if}
         {#if !plan.store}
           {#each plan.rows as r}
@@ -117,28 +128,30 @@
           <button
             class="pill"
             onclick={() => onapply(cartFor(plan))}
-            aria-label={"Brug kurv fra " +
+            aria-label={translate("Brug kurv fra ") +
               plan.sellers.map((k) => retailers[k]).join(" og ")}
           >
             {plan.total < total
-              ? "Spar " + money(total - plan.total) + " kr."
-              : "Brug denne kurv"}
+              ? translate("Spar ") + money(total - plan.total) + " kr."
+              : translate("Brug denne kurv")}
             <ArrowRight size={15} />
           </button>
         {/if}
       </div>
     {:else}
-      <p>Ingen sikker sammenligning for hele kurven.</p>
+      <p>{translate("Ingen sikker sammenligning for hele kurven.")}</p>
     {/each}
   </div>
   <p>
-    Kun valgte butikker med hele kurven. Samme vare eller stregkode. Købte varer
-    bliver i den valgte butik. {Object.keys(fees).length
-      ? "Besparelsen er med dine tillæg, før pant. Tjek minimumskøb."
-      : "Vi sammenligner før pant og fragt."}
+    {translate(
+      "Kun valgte butikker med hele kurven. Samme vare eller stregkode. Købte varer bliver i den valgte butik.",
+    )}
+    {Object.keys(fees).length
+      ? translate("Besparelsen er med dine tillæg, før pant. Tjek minimumskøb.")
+      : translate("Vi sammenligner før pant og fragt.")}
   </p>
   {#if plans[0]?.limited}<p class="notice">
-      Kun nogle af de mulige fordelinger er sammenlignet.
+      {translate("Kun nogle af de mulige fordelinger er sammenlignet.")}
     </p>{/if}
   {#if lines.length && !missing.length}
     <BasketHistory

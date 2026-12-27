@@ -1,4 +1,5 @@
 <script>
+  import { translate } from "./language.svelte.js";
   import { money } from "./search.js";
   import { desiredPrice } from "./watch.js";
   import Target from "@lucide/svelte/icons/target";
@@ -30,33 +31,35 @@
     }}
   >
     <label>
-      Prisønske i kr. før pant
+      {translate("Prisønske i kr. før pant")}
       <input
         inputmode="decimal"
         bind:value={draft}
-        placeholder="Fx 12,00"
+        placeholder={translate("Fx 12,00")}
         aria-invalid={invalid}
         oninput={() => (invalid = false)}
         maxlength="8"
       />
     </label>
     {#if invalid}<small role="alert">
-        Brug en positiv pris med højst to decimaler.
+        {translate("Brug en positiv pris med højst to decimaler.")}
       </small>{/if}
     <div>
-      <button class="pill primary">Gem pris</button>
+      <button class="pill primary">{translate("Gem pris")}</button>
       <button class="pill" type="button" onclick={() => (editing = false)}>
-        Annullér
+        {translate("Annullér")}
       </button>
       {#if target}<button class="pill" type="button" onclick={() => save(null)}>
-          Fjern prisønske
+          {translate("Fjern prisønske")}
         </button>{/if}
     </div>
   </form>
 {:else}
   <button class="pill wish" onclick={start}>
     <Target size={16} />
-    {target ? "Prisønske · " + money(target) + " kr." : "Sæt prisønske"}
+    {target
+      ? translate("Prisønske · ") + money(target) + " kr."
+      : translate("Sæt prisønske")}
   </button>
 {/if}
 

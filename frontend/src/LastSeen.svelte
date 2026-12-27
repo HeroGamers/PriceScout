@@ -1,4 +1,5 @@
 <script>
+  import { translate } from "./language.svelte.js";
   import { onMount } from "svelte";
   import { amount } from "./search.js";
   let { id, day, datestamp, search, portable, local, retailers } = $props();
@@ -42,36 +43,37 @@
     <small>
       {listing.seller}{amount(listing) ? " · " + amount(listing) : ""}
     </small>
-    {#if current}<p>Der er et nyere katalog med varen.</p>
+    {#if current}<p>{translate("Der er et nyere katalog med varen.")}</p>
       <button class="pill" onclick={() => location.reload()}>
-        Hent nye priser
+        {translate("Hent nye priser")}
       </button>
     {:else}
       <p>
-        Varen er ikke længere i det aktuelle katalog.{listing.ends &&
-        listing.ends < "2099" &&
-        listing.ends < day
-          ? " Tilbuddet sluttede " + datestamp(listing.ends) + "."
+        {translate(
+          "Varen er ikke længere i det aktuelle katalog.",
+        )}{listing.ends && listing.ends < "2099" && listing.ends < day
+          ? translate(" Tilbuddet sluttede ") + datestamp(listing.ends) + "."
           : listing.last_seen
-            ? " Sidst set " + datestamp(listing.last_seen) + "."
+            ? translate(" Sidst set ") + datestamp(listing.last_seen) + "."
             : ""}
       </p>
       {#if listing.codes.length}<button
           class="pill"
           onclick={() => search(listing.codes[0])}
         >
-          Find samme stregkode
+          {translate("Find samme stregkode")}
         </button>{/if}
       <button
         class="pill"
         onclick={() => search(listing.name.split(" · ")[0].slice(0, 100))}
       >
-        Søg på navnet
+        {translate("Søg på navnet")}
       </button>
     {/if}
   {:else}
-    Varen findes ikke længere i kataloget. Tilbuddet kan være udløbet. Søg efter
-    varen igen.
+    {translate(
+      "Varen findes ikke længere i kataloget. Tilbuddet kan være udløbet. Søg efter varen igen.",
+    )}
   {/if}
 </section>
 

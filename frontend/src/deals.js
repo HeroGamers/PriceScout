@@ -91,6 +91,9 @@ export function dealBadge(i, day) {
   if (i.ends === day) return "Slutter i dag";
   if (i.flyer || i.groupOffer || i.sizeConflict || i.variableWeight || i.bundle)
     return "";
-  const indication = gauge(recentChanges(i, day, 90), i.price);
+  const points = recentChanges(i, day, 365);
+  if (!points.some((p) => Date.parse(day) - Date.parse(p.day) < 90 * 86400000))
+    return "";
+  const indication = gauge(points, i.price);
   return indication?.label === "Lav pris" ? "Lav pris" : "";
 }

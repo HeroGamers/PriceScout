@@ -1,4 +1,5 @@
 <script>
+  import { translate } from "./language.svelte.js";
   import { money } from "./search.js";
   import Trash from "@lucide/svelte/icons/trash-2";
   let { rows, retailers, date, onremove, onsearch = null } = $props();
@@ -18,13 +19,15 @@
       </strong>
       <small>
         {date(row.day)} · {row.packs}
-        {row.packs === 1 ? "pakke" : "pakker"}
-        {row.packs > 1 ? " · " + money(row.total / row.packs) + " kr./pk." : ""}
+        {row.packs === 1 ? translate("pakke") : translate("pakker")}
+        {row.packs > 1
+          ? " · " + money(row.total / row.packs) + translate(" kr./pk.")
+          : ""}
       </small>
     </div>
     <button
       class="remove"
-      aria-label={"Slet hyldepris hos " +
+      aria-label={translate("Slet hyldepris hos ") +
         (retailers[row.store] || row.store) +
         " " +
         date(row.day)}
@@ -36,7 +39,7 @@
 {/each}
 {#if rows.length > max}
   <button class="pill" onclick={() => (max += 12)}>
-    Vis flere hyldepriser
+    {translate("Vis flere hyldepriser")}
   </button>
 {/if}
 

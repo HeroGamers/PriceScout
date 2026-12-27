@@ -195,3 +195,31 @@ def test_prior_lows_exclude_today_ads_and_missing_dates():
     }
     assert two["price"] == 300
     assert product_groups.prior_lows([], DAY) == []
+
+
+def test_reversed_spirit_name_links_only_in_same_store():
+    attrs = {"kind": "spirits", "form": "Vodka", "family": "kryznikox vodka"}
+    local = food("a1", "Kryznikox · Vodka", 7295, 700, **attrs)
+    barcode = food(
+        "a2",
+        "Kryznikox Vodka · 70 cl",
+        7295,
+        700,
+        codes=["5712871199176"],
+        source="madpris",
+        **attrs,
+    )
+    for diff in (
+        {"store": "b"},
+        {"qty": 500},
+        {"name": "Kryznikox · Vodka Lime"},
+        {"abv": 40},
+        {"member": True},
+        {"price": 9999},
+    ):
+        other = {**local, **diff}
+        product_groups.assign([other, barcode])
+        assert not other.get("productKey")
+    product_groups.assign([local, barcode])
+    assert local["storeMatch"] == barcode["id"]
+    assert local["productKey"] == barcode["productKey"] and not local["codes"]

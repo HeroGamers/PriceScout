@@ -20,6 +20,33 @@ try {
   const dlg = p.locator("dialog");
   const trend = dlg.getByRole("region", { name: "Prishistorik" });
   await trend.waitFor();
+  assert.equal(
+    await trend
+      .getByRole("button", { name: "1 år", exact: true })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  const steps = trend.locator(".graph path");
+  assert.ok((await steps.count()) > 1);
+  assert.ok(
+    await steps.evaluateAll((paths) =>
+      paths.every((p) =>
+        /^M[\d.,]+ H[\d.]+ V[\d.]+$/.test(p.getAttribute("d")),
+      ),
+    ),
+  );
+  const first = await steps.first().getAttribute("d");
+  const points = await trend
+    .locator(".graph circle")
+    .evaluateAll((rows) =>
+      rows
+        .slice(0, 2)
+        .map((el) => [el.getAttribute("cx"), el.getAttribute("cy")]),
+    );
+  assert.equal(
+    first,
+    `M${points[1].join(",")} H${points[0][0]} V${points[0][1]}`,
+  );
   await trend.getByLabel("Tidligere prisfald").waitFor();
   await p.waitForTimeout(100);
   await p.screenshot({ path: "/tmp/ps2/local-chart.png" });
@@ -77,7 +104,7 @@ try {
   await dlg.getByRole("button", { name: "Alle", exact: true }).click();
   await trend
     .locator("summary")
-    .filter({ hasText: /Se [0-9]+ registreringer/ })
+    .filter({ hasText: /Se\s+\d+\s+registreringer/ })
     .click();
   assert.ok((await trend.locator("details .line").count()) > 50);
   assert.deepEqual(errors, []);

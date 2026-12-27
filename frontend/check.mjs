@@ -30,7 +30,9 @@ try {
   await p.screenshot({ path: "/tmp/ps-monster.png" });
   await field.fill("hakket oksekød");
   await button("Kg / liter").click();
-  await p.locator("select").selectOption({ label: "Maks. 12 %" });
+  await p
+    .getByLabel("Fedt", { exact: true })
+    .selectOption({ label: "Maks. 12 %" });
   console.log((await p.locator("article").allTextContents()).slice(0, 3));
   await field.fill("apargessnitter");
   await p.locator("article .product").first().click();

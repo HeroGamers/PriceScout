@@ -81,5 +81,15 @@
   "penne": ["pasta", "penne"],
   "fusilli": ["pasta", "fusilli"],
   "makaroni": ["pasta", "makaroni"],
-  "rugbrød": ["rye-bread", ""]
+  "rugbrød": ["rye-bread", ""],
+  "coffee": ["coffee", ""],
+  "butter": ["butter", ""],
+  "asparagus cuts": ["asparagus-tips", ""],
+  "minced beef": ["beef", ""],
+  "ground beef": ["beef", ""],
+  "milk": ["milk", ""],
+  "whole milk": ["milk", "sødmælk"],
+  "skimmed milk": ["milk", "skummetmælk"],
+  "eggs": ["egg", ""],
+  "free range eggs": ["egg", "friland"]
 }

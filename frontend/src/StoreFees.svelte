@@ -1,4 +1,5 @@
 <script>
+  import { translate } from "./language.svelte.js";
   import { money } from "./search.js";
   import { desiredPrice } from "./watch.js";
   import Truck from "@lucide/svelte/icons/truck";
@@ -43,20 +44,22 @@
 <details class="fees">
   <summary>
     <span>
-      <Truck size={18} /> Fragt og transport
+      <Truck size={18} />
+      {translate("Fragt og transport")}
       {#if configured.length}<strong>{configured.length}</strong>{/if}
     </span>
   </summary>
   <p>
-    Sæt et beløb pr. butik for fx pakning, levering eller kørsel. Det tæller én
-    gang i kurven og på indkøbslisten. Andre butikker får 0 kr. i tillæg.
+    {translate(
+      "Sæt et beløb pr. butik for fx pakning, levering eller kørsel. Det tæller én gang i kurven og på indkøbslisten. Andre butikker får 0 kr. i tillæg.",
+    )}
   </p>
   {#each configured as key}
     <div class="record">
       <button
         type="button"
         class="edit"
-        aria-label={"Ret tillæg for " + retailers[key]}
+        aria-label={translate("Ret tillæg for ") + retailers[key]}
         onclick={() => choose(key)}
       >
         <span>{retailers[key]}</span><b>{money(fees[key])} kr.</b>
@@ -64,64 +67,69 @@
       <button
         type="button"
         class="pill"
-        aria-label={"Fjern tillæg for " + retailers[key]}
+        aria-label={translate("Fjern tillæg for ") + retailers[key]}
         onclick={() => remove(key)}
       >
-        Fjern
+        {translate("Fjern")}
       </button>
     </div>
   {/each}
   <form onsubmit={save}>
     <select
-      aria-label="Butik med tillæg"
+      aria-label={translate("Butik med tillæg")}
       value={seller}
       onchange={(e) => choose(e.currentTarget.value)}
     >
-      <option value="">Vælg en butik</option>
+      <option value="">{translate("Vælg en butik")}</option>
       {#each options as id}
         <option value={id}>
-          {retailers[id]}{inCart.has(id) ? " · I kurven" : ""}
+          {retailers[id]}{inCart.has(id) ? translate(" · I kurven") : ""}
         </option>
       {/each}
     </select>
     <input
-      aria-label="Tillæg i kr."
+      aria-label={translate("Tillæg i kr.")}
       inputmode="decimal"
       bind:value={draft}
-      placeholder="Fx 29,95 kr."
+      placeholder={translate("Fx 29,95 kr.")}
       aria-invalid={invalid}
       maxlength="8"
       oninput={() => (invalid = false)}
     />
-    <button class="pill primary" disabled={!seller}>Gem tillæg</button>
+    <button class="pill primary" disabled={!seller}>
+      {translate("Gem tillæg")}
+    </button>
   </form>
   {#if invalid}<small role="alert">
-      Brug et positivt beløb med højst to decimaler.
+      {translate("Brug et positivt beløb med højst to decimaler.")}
     </small>{/if}
   {#if seller === "bilkatogo"}
     <small>
-      Husk pakkeservice. <a
+      {translate("Husk pakkeservice.")}
+      <a
         href="https://support.bilkatogo.dk/hc/da/articles/115005596069-Gebyrer"
         target="_blank"
         rel="noreferrer"
       >
-        Se BilkaToGos gebyrer ↗
+        {translate("Se BilkaToGos gebyrer ↗")}
       </a>
     </small>
   {:else if seller === "nemlig"}
     <small>
-      Prisen varierer med adresse og tidspunkt. <a
+      {translate("Prisen varierer med adresse og tidspunkt.")}
+      <a
         href="https://www.nemlig.com/kundeservice/levering"
         target="_blank"
         rel="noreferrer"
       >
-        Se levering hos Nemlig ↗
+        {translate("Se levering hos Nemlig ↗")}
       </a>
     </small>
   {/if}
   <small>
-    Gemmes kun på denne enhed og i din personlige offlinekopi. Tjek minimumskøb
-    hos butikken.
+    {translate(
+      "Gemmes kun på denne enhed og i din personlige offlinekopi. Tjek minimumskøb hos butikken.",
+    )}
   </small>
 </details>
 

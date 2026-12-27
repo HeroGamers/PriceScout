@@ -1,4 +1,5 @@
 <script>
+  import { translate } from "./language.svelte.js";
   import { onDestroy } from "svelte";
   import { validCode, localCode, checkCode } from "./barcode.js";
   import Search from "@lucide/svelte/icons/search";
@@ -40,38 +41,48 @@
 </script>
 
 {#if !found || !visible || status}
-  <section class="lookup" aria-label="Pristjek">
+  <section class="lookup" aria-label={translate("Pristjek")}>
     {#if !validCode(code)}
-      <p>Tjek cifrene i stregkoden. Kontrolcifret passer ikke.</p>
+      <p>
+        {translate("Tjek cifrene i stregkoden. Kontrolcifret passer ikke.")}
+      </p>
     {:else if found && !visible}
-      <p>Vi fandt varen uden for dine valgte filtre.</p>
+      <p>{translate("Vi fandt varen uden for dine valgte filtre.")}</p>
       {#if here}<button class="pill" onclick={onreset}>
-          Vis alle butikker og priser
+          {translate("Vis alle butikker og priser")}
         </button>{/if}
       {#each locations as [key, details]}
         <button class="pill" onclick={() => onarea(key)}>
-          Se priser i {details.name}
+          {translate("Se priser i")}
+          {details.name}
         </button>
       {/each}
     {:else if localCode(code)}
-      <p>Det ligner en lokal varekode. Prøv at søge på varens navn.</p>
+      <p>
+        {translate(
+          "Det ligner en lokal varekode. Prøv at søge på varens navn.",
+        )}
+      </p>
     {:else if portable}
       <p>
-        Ingen sikker stregkode i offlinekopien. Prøv at søge på varens navn.
+        {translate(
+          "Ingen sikker stregkode i offlinekopien. Prøv at søge på varens navn.",
+        )}
       </p>
     {:else if !found}
-      <p><strong>Ingen sikker stregkode i kataloget</strong></p>
+      <p><strong>{translate("Ingen sikker stregkode i kataloget")}</strong></p>
       <p>
-        Tjek andre priser via Madpris. Vi sender kun nummeret og følger fundne
-        varer ved senere opdateringer.
+        {translate(
+          "Tjek andre priser via Madpris. Vi sender kun nummeret og følger fundne varer ved senere opdateringer.",
+        )}
       </p>
       {#if !status || ["pending", "unavailable"].includes(status)}
         <button class="solid" onclick={check}>
-          <Search size={16} />Tjek stregkode
+          <Search size={16} />{translate("Tjek stregkode")}
         </button>
       {/if}
     {/if}
-    {#if status}<p role="status">{messages[status]}</p>{/if}
+    {#if status}<p role="status">{translate(messages[status])}</p>{/if}
   </section>
 {/if}
 

@@ -1,4 +1,5 @@
 <script>
+  import { translate } from "./language.svelte.js";
   import { onMount } from "svelte";
   let { url } = $props();
   let canvas = $state();
@@ -38,17 +39,20 @@
   });
 </script>
 
-<section class="to-phone" aria-label="Åbn på telefonen">
-  <strong>Åbn på telefonen</strong>
+<section class="to-phone" aria-label={translate("Åbn på telefonen")}>
+  <strong>{translate("Åbn på telefonen")}</strong>
   {#if !failed}
-    <canvas bind:this={canvas} aria-label="QR-kode til PriceScout"></canvas>
+    <canvas bind:this={canvas} aria-label={translate("QR-kode til PriceScout")}
+    ></canvas>
   {/if}
   <p>
-    {failed ? "Åbn linket" : "Scan koden med telefonens kamera"} på samme Wi-Fi, mens
-    computeren er tændt.
+    {failed
+      ? translate("Åbn linket")
+      : translate("Scan koden med telefonens kamera")}
+    {translate("på samme Wi-Fi, mens computeren er tændt.")}
   </p>
   <input
-    aria-label="Link til telefonen"
+    aria-label={translate("Link til telefonen")}
     readonly
     value={url}
     onfocus={(e) => e.currentTarget.select()}

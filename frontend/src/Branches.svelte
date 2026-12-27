@@ -1,4 +1,5 @@
 <script>
+  import { translate } from "./language.svelte.js";
   import MapPin from "@lucide/svelte/icons/map-pin";
   let { directory, names, physical, choose, date } = $props();
   let query = $state("");
@@ -33,19 +34,20 @@
     choose(ids);
     applied =
       ids.length === 1
-        ? "Kun " + names[ids[0]] + " valgt"
-        : ids.length + " kæder valgt";
+        ? translate("Kun ") + names[ids[0]] + translate(" valgt")
+        : ids.length + translate(" kæder valgt");
   }
 </script>
 
 <details class="branches">
   <summary>
-    <MapPin size={17} /> Find butikker efter by eller postnummer
+    <MapPin size={17} />
+    {translate("Find butikker efter by eller postnummer")}
   </summary>
   <input
-    aria-label="Postnummer eller by"
+    aria-label={translate("Postnummer eller by")}
     type="search"
-    placeholder="Fx 8000 eller Aarhus"
+    placeholder={translate("Fx 8000 eller Aarhus")}
     autocomplete="off"
     maxlength="64"
     bind:value={query}
@@ -55,12 +57,18 @@
     <p role="status">
       {applied ||
         (hits.length
-          ? hits.length + " butikker · " + ids.length + " kæder"
-          : "Ingen registrerede butikker i området.")}
+          ? hits.length +
+            translate(" butikker · ") +
+            ids.length +
+            translate(" kæder")
+          : translate("Ingen registrerede butikker i området."))}
     </p>
     {#if ids.length}
       <button class="solid" onclick={() => select(ids)}>
-        Vælg {ids.length === 1 ? names[ids[0]] : "de " + ids.length + " kæder"}
+        {translate("Vælg")}
+        {ids.length === 1
+          ? names[ids[0]]
+          : translate("de ") + ids.length + translate(" kæder")}
       </button>
       {#each groups as { id, rows }}
         <div class="chain">
@@ -72,21 +80,23 @@
               </small>{/each}
           </details>
           <button
-            aria-label={"Vælg kæden " + names[id]}
+            aria-label={translate("Vælg kæden ") + names[id]}
             onclick={() => select([id])}
           >
-            Kun
+            {translate("Kun")}
           </button>
         </div>
       {/each}
     {/if}
   {/if}
   <small>
-    Du ser kædepriser. Lager og lokale priser kan variere. Kun dit valg af kæder
-    gemmes.
+    {translate(
+      "Du ser kædepriser. Lager og lokale priser kan variere. Kun dit valg af kæder gemmes.",
+    )}
   </small>
   <small>
-    Adresser · <a href={directory.url} target="_blank" rel="noreferrer">
+    {translate("Adresser ·")}
+    <a href={directory.url} target="_blank" rel="noreferrer">
       {directory.source}
     </a>
     · {date(directory.day)}

@@ -1,4 +1,5 @@
 <script>
+  import { translate } from "./language.svelte.js";
   import Share from "@lucide/svelte/icons/share-2";
   let { url, title, basket = false, comparison = false } = $props();
   let feedback = $state("");
@@ -31,24 +32,29 @@
 <button
   class="pill"
   aria-label={basket
-    ? "Del kurvlink"
+    ? translate("Del kurvlink")
     : comparison
-      ? "Del pakkepriser"
-      : "Del vare"}
+      ? translate("Del pakkepriser")
+      : translate("Del vare")}
   onclick={share}
 >
   <Share size={16} /><span aria-live="polite">
-    {feedback || (basket ? "Del link" : comparison ? "Del pakkepriser" : "Del")}
+    {translate(feedback) ||
+      (basket
+        ? translate("Del link")
+        : comparison
+          ? translate("Del pakkepriser")
+          : translate("Del"))}
   </span>
 </button>
 <input
   class={{ show: feedback === "Kopiér linket" }}
   readonly
   aria-label={basket
-    ? "Kurvlink"
+    ? translate("Kurvlink")
     : comparison
-      ? "Link til pakkepriser"
-      : "Varelink"}
+      ? translate("Link til pakkepriser")
+      : translate("Varelink")}
   value={url}
   tabindex="-1"
   bind:this={field}

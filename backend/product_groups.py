@@ -1,11 +1,12 @@
 """Browsing groups are separate from exact barcode matches and basket substitution."""
 
 import json
+import re
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
-from flyer_matches import proposals
+from flyer_matches import label, proposals
 from pricing import channel
 from products import fold, global_code
 
@@ -61,6 +62,71 @@ def candidate(row):
     return rule["key"], rule
 
 
+def spirit_identity(row):
+    """Recognize reversed brand and type fields in store and barcode feeds."""
+    if (
+        row.get("kind") != "spirits"
+        or row.get("unit") != "ml"
+        or not row.get("qty")
+        or not row.get("family")
+        or not row.get("form")
+        or row.get("flyer")
+        or row.get("variants")
+        or row.get("groupOffer")
+        or row.get("upcoming")
+        or any(row.get(k) for k in EXCLUDE)
+        or (row.get("pieces") or row.get("packCount") or 1) != 1
+    ):
+        return None
+    name = re.sub(
+        r"\b\d+(?:[.,]\d+)?\s*(?:ml|cl|ltr|l)\b", "", row["name"], flags=re.IGNORECASE
+    )
+    words = tuple(sorted(label(name).split()))
+    if len(words) < 2 or words != tuple(sorted(label(row["family"]).split())):
+        return None
+    return (
+        row["store"],
+        words,
+        row["qty"],
+        row["form"],
+        row.get("abv"),
+        row.get("flavour"),
+        row.get("container"),
+    )
+
+
+def link_store_feeds(rows):
+    names = {}
+    by_identity = defaultdict(list)
+    for row in rows:
+        if key := spirit_identity(row):
+            by_identity[key].append(row)
+    for group in by_identity.values():
+        if len(group) != 2:
+            continue
+        coded, local = sorted(group, key=lambda r: not r["codes"])
+        if (
+            coded.get("productKey")
+            and coded["codes"]
+            and not local["codes"]
+            and not local.get("possibleCodes")
+            and not local.get("source")
+            and coded.get("source") == "madpris"
+            and coded["price"] == local["price"]
+            and all(
+                coded.get(k) == local.get(k)
+                for k in ("limit", "deposit", "bundle", "area")
+            )
+            and not any(r.get("member") or r.get("sale") for r in group)
+        ):
+            local["productKey"] = coded["productKey"]
+            names[coded["productKey"]] = coded["name"].split(" · ")[0]
+            local["storeMatch"] = coded["id"]
+    for row in rows:
+        if row.get("productKey") in names:
+            row.setdefault("productName", names[row["productKey"]])
+
+
 def assign(rows):
     groups = defaultdict(list)
     mentions = defaultdict(list)
@@ -85,6 +151,8 @@ def assign(rows):
             continue
         for row in group:
             row["productKey"] = key
+
+    link_store_feeds(rows)
 
     for row, target in proposals(rows):
         if target and not any(row.get(k) for k in EXCLUDE):

@@ -180,7 +180,7 @@ async def compare_prices(
 @server.tool(annotations=READ_ONLY, structured_output=True)
 async def price_history(
     item_id: ListingID,
-    days: Annotated[int, Field(ge=0, le=3650)] = 90,
+    days: Annotated[int, Field(ge=0, le=3650)] = 365,
     same_code: bool = False,
     filters: Filters | None = None,
 ) -> dict[str, Any]:
@@ -207,7 +207,7 @@ async def price_history(
 @server.tool(annotations=READ_ONLY, structured_output=True)
 async def compare_product(
     product_key: ListingID,
-    days: Annotated[int, Field(ge=0, le=3650)] = 90,
+    days: Annotated[int, Field(ge=0, le=3650)] = 365,
     filters: Filters | None = None,
 ) -> dict[str, Any]:
     """Compare stores and historical changes for one product. Distinguish named ads from exact codes. Check storeNotice, membership, pant and purchase limits. Upcoming savings require a published date."""
