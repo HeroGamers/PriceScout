@@ -235,6 +235,29 @@ The cached Føtex flyer for 27–31 December (week 53, page text 26, “Spiritus
 
 The [Coop sales ranking reported by Detailfolk](https://detailfolk.dk/detailnyheder/coop_de_10_mest_solgte_fdevarer_i_2015.html) covers ten foods sold in Coop stores in 2015. [Coop Analyse](https://coopanalyse.dk/analyse/02_678-bananer/) also identifies bananas as a high-volume product in its 2023 sales. Treat the ten queries as a historical Danish test set. Current nationwide popularity remains unknown.
 
-Run `cd backend && uv run --locked --extra agents python audit_search.py` after rebuilding the snapshot. It uses the snapshot day, excludes online and member deals, prints the first three grouped results per search and checks all matches for category errors, misleading terms and inconsistent pack prices. Review warnings against the source listings before adjusting expectations. A passing run cannot establish that every offer was captured.
+### Reproduce the benchmark
+
+Run from the repository root with a local catalogue. The optional [Hverdag offer archive](https://github.com/mmelkersen/hverdag/blob/main/site/data/history/tilbud-2026.json) contains structured records from Netto, Føtex, Bilka, REMA 1000 and 365discount. Keep the downloaded file locally for repeatable comparisons. The upstream file changes over time.
+
+```sh
+mkdir -p data/benchmark
+curl --fail --location --skip-existing https://raw.githubusercontent.com/mmelkersen/hverdag/main/site/data/history/tilbud-2026.json -o data/benchmark/tilbud-2026.json
+(cd backend && uv run --locked --extra agents python audit_search.py \
+  --history ../data/benchmark/tilbud-2026.json \
+  --report ../data/benchmark/results.json)
+node frontend/audit-search.mjs
+```
+
+Omit the download and `--history` for current offers alone. Save the report under a separate name and pass its path to `--baseline` on the next run. The comparison lists changed top-five IDs and fails on newly empty searches. Use the same snapshot to isolate ranking changes. Check for expired promotions when comparing different days.
+
+### What the checks measure
+
+The 436 queries include the ten Coop categories above plus [426 fixed cases](dk-queries.json). They cover 90 category searches, 79 alternate spellings and translations, 28 pack requests, four reviewed product groups, 168 searches drawn from Tilbudsugen titles advertised by at least four chains on 27 December 2026, and 57 queries for recurring archived titles. Keep the cases fixed between runs. The December sample includes seasonal products.
+
+The Python check uses in-store prices without membership on the snapshot day. It checks group prices and sizes, tracks missing advertised offers and reports empty searches separately. Matching shelf and ad evidence may collapse when store, product family, measurement, price and terms agree. The Node check runs the frontend search functions and compares counts and the first five grouped IDs against the report. Agreement does not guarantee relevance.
+
+Historical replay uses the Hverdag adapter on batches of expired offers sharing a start date. Each title counts once per chain and ISO start week even if the feed repeats it. The report lists recurring titles for future review. It checks whether the expected title can be retrieved, without inferring which variants were included or adding old prices to the shopping catalogue.
+
+On the 27 December snapshot, 434 searches had current hits. The 500 g minced beef and K-Salat pålægssalat searches were empty. The replay covered 13,137 expired records starting 17 September through 24 December 2026 and retrieved all 620 expected title, chain and week combinations. This partial autumn and winter sample cannot establish annual seasonality or sales volume.
 
 When combining shelf records, a suggested code needs a matching label in a coded record from the same seller plus confirmation of the code at another seller. A multi-code listing needs one unambiguous product group and an independently matching label. Both checks require matching pack measurements and reject known variant conflicts. These links affect browsing only.

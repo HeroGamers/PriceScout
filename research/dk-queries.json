@@ -1,0 +1,612 @@
+{
+  "flyers": {
+    "smirnoff vodka": "Smirnoff Vodka",
+    "karen volf kransekage": "Karen Volf Kransekage",
+    "karen volf petit fours": "Karen Volf Petit Fours",
+    "captain morgan spiced gold rom": "Captain Morgan Spiced Gold Rom",
+    "gordons london dry gin": "Gordons London Dry Gin Gin",
+    "karen volf kransekage gigant": "Karen Volf Kransekage Gigant",
+    "kims peanuts": "Kims Peanuts",
+    "små fugle shots": "Små Fugle Shots",
+    "fever-tree tonic water": "Fever-Tree Mediterranian Tonic Water",
+    "flügel let the duck out! shots": "Flügel Let the Duck out! Shots",
+    "johnnie walker red label whisky": "Johnnie Walker Red Label Whisky",
+    "jägermeister bitter": "Jägermeister Bitter",
+    "kims havsalt chips": "Kims Havsalt Chips",
+    "råstoff strawberry-rhubarb shots": "Råstoff Strawberry-Rhubarb Shots",
+    "servietter": "Servietter",
+    "sierra blanco tequila": "Sierra Blanco Tequila",
+    "tanqueray london dry gin": "Tanqueray London Dry Gin",
+    "tullamore dew whisky": "Tullamore Dew Whisky",
+    "absolut vodka": "Absolut Vodka",
+    "aperol aperitif": "Aperol Aperitif",
+    "bähncke burgerdressing": "Bähncke Burgerdressing",
+    "bähncke hot dog ketchup": "Bähncke Hot Dog Ketchup",
+    "børnechampagne": "Børnechampagne",
+    "cuba pure vodka": "Cuba Pure Vodka Vodka",
+    "kims jørgens favorit mix": "Kims Jørgens Favorit Mix",
+    "kims mandler havsalt": "Kims Mandler Havsalt",
+    "kims sour cream onion chips": "Kims Sour Cream & Onion Chips",
+    "knorr bearnaisesauce": "Knorr Bearnaisesauce",
+    "oksemørbrad": "Oksemørbrad",
+    "små sure shots sour raspberry": "Små Sure Shots Sour Raspberry",
+    "tuborg classic": "Tuborg Classic Øl",
+    "baileys original likør": "Baileys Original Likør",
+    "ballantines whisky": "Ballantines Whisky",
+    "bombay sapphire gin": "Bombay Sapphire Gin",
+    "carlsberg pilsner": "Carlsberg Pilsner Øl",
+    "coca cola": "Coca Cola Cola",
+    "coca cola zero": "Coca Cola Zero Cola",
+    "fever-tree premium indian tonic water": "Fever-Tree Premium Indian Tonic Water",
+    "fever-tree raspberry rhubarb tonic water": "Fever-Tree Raspberry & Rhubarb Tonic Water",
+    "k-salat bearnaisesauce": "K-salat Bearnaisesauce",
+    "kims cheeeese ostepops": "Kims Cheeeese Ostepops",
+    "kims snack chips original": "Kims Snack Chips Original",
+    "klovborg skæreost danbo mellemlagret": "Klovborg Skæreost Danbo Mellemlagret",
+    "malibu rom": "Malibu Rom",
+    "premier toms skildpadde islagkage": "Premier Toms Skildpadde Islagkage",
+    "pure shots lakrids shots": "Pure Shots Lakrids Shots",
+    "rynkeby naturig tranebærdrik": "Rynkeby Naturig Tranebærdrik",
+    "små bats shots": "Små Bats Shots",
+    "the famous grouse whisky": "The Famous Grouse Whisky",
+    "tuborg grøn": "Tuborg Grøn Øl",
+    "bacardi carta blanca rom": "Bacardi Carta Blanca Rom",
+    "campari bitter": "Campari Bitter",
+    "cuba caramel vodka": "Cuba Caramel Vodka",
+    "faxe kondi": "Faxe Kondi Sportssodavand",
+    "grøn balance lime": "Grøn Balance Lime",
+    "hamburgerryg": "Hamburgerryg",
+    "haribo matador mix": "Haribo Matador Mix Slikposer",
+    "jack daniels old no. 7 whisky": "Jack Daniels Old No. 7 Whisky",
+    "mou aspargessuppe": "Mou Aspargessuppe",
+    "pepsi max": "Pepsi Max Cola",
+    "philadelphia flødeost original": "Philadelphia Flødeost Original",
+    "plusice isterninger": "PlusIce Isterninger",
+    "red bull": "Red Bull Energy Energidrik",
+    "royal greenland hummersuppe": "Royal Greenland Hummersuppe",
+    "royal greenland rejer": "Royal Greenland Rejer",
+    "rynkeby naturig mangojuice": "Rynkeby Naturig Mangojuice",
+    "schweppes bitter lemon": "Schweppes Bitter Lemon Lemonsodavand",
+    "schweppes indian tonic water": "Schweppes Indian Tonic Water Tonicvand",
+    "shake-it drinkmix lime juice": "Shake-It DrinkMix Lime juice",
+    "shake-it drinkmix mango": "Shake-It DrinkMix Mango",
+    "shaker sport": "Shaker Sport RTD",
+    "sismofytter original shots": "Sismofytter Original Shots",
+    "små sport shots": "Små Sport Shots",
+    "steff houlberg hotdogpølser": "Steff Houlberg Hotdogpølser",
+    "vel opvaskemiddel": "Vel Opvaskemiddel",
+    "beefeater london dry gin": "Beefeater London Dry Gin",
+    "bähncke pommes frites dressing": "Bähncke Pommes Frites Dressing",
+    "danish crown burger boost hakkebøffer": "Danish Crown Burger Boost Hakkebøffer",
+    "fanta orange": "Fanta Orange Appelsinsodavand",
+    "faxe kondi 0 kalorier": "Faxe Kondi 0 Kalorier Sportssodavand",
+    "galle jessen pålægschokolade mælk": "Galle & Jessen Pålægschokolade Mælk",
+    "galle jessen pålægschokolade mørk": "Galle & Jessen Pålægschokolade Mørk",
+    "godmorgen appelsin nektar juice": "GodMorgen Appelsin Nektar Juice",
+    "grants triple wood whisky": "Grants Triple Wood Whisky",
+    "hansens vanilje is": "Hansens Vanilje is",
+    "haribo click mix": "Haribo Click Mix Slikposer",
+    "isterningebakke": "Isterningebakke",
+    "kalvemørbrad": "Kalvemørbrad",
+    "kims snack chips sour cream onion": "Kims Snack Chips sour cream & onion",
+    "klovborg skiveost danbo mellemlagret": "Klovborg Skiveost Danbo Mellemlagret",
+    "lambi classic køkkenrulle": "Lambi Classic Køkkenrulle",
+    "lambi classic toiletpapir": "Lambi Classic Toiletpapir",
+    "licor 43 likør": "Licor 43 Likør",
+    "lotus comfort toiletpapir": "Lotus Comfort Toiletpapir",
+    "lotus premium køkkenrulle": "Lotus Premium Køkkenrulle",
+    "moët chandon champagne": "Moët & Chandon Champagne",
+    "okseentrecotes": "Okseentrecotes",
+    "premier anthon berg islagkage": "Premier Anthon Berg Islagkage",
+    "red bull sugarfree": "Red Bull Sugarfree Energidrik",
+    "red bull the yellow edition": "Red Bull The Yellow Edition Energidrik",
+    "ribeye": "Ribeye",
+    "rose kylling": "Rose Kylling",
+    "rynkeby naturig ananasjuice": "Rynkeby Naturig Ananasjuice",
+    "rynkeby naturig passionsfrugt": "Rynkeby Naturig Passionsfrugt",
+    "shaker sport pink": "Shaker Sport Pink RTD",
+    "smirnoff ice original": "Smirnoff Ice Original RTD",
+    "somersby apple cider": "Somersby Apple Cider",
+    "tanqueray alcohol free 0,0 gin": "Tanqueray Alcohol Free 0,0 Gin",
+    "tulip baconskiver": "Tulip Baconskiver",
+    "innocent appelsinjuice med frugtkød": "innocent Appelsinjuice med frugtkød",
+    "østers": "Østers",
+    "anthon berg marcipanbrød": "Anthon Berg Marcipanbrød",
+    "anthon berg marcipanbrød nougat": "Anthon Berg Marcipanbrød Nougat",
+    "bki extra specialristet kaffe formalet": "BKI Extra Specialristet Kaffe Formalet",
+    "blinis": "Blinis",
+    "blåbær": "Blåbær",
+    "bollinger champagne": "Bollinger Champagne",
+    "buko flødeost naturel": "Buko Flødeost Naturel",
+    "bähncke arffmanns sennep": "Bähncke Arffmanns Sennep",
+    "bähncke french hotdogdressing": "Bähncke French hotdogdressing",
+    "bähncke kebab dressing": "Bähncke Kebab Dressing",
+    "bähncke stærk sennep": "Bähncke Stærk sennep",
+    "castello taste hawaii flødeost": "Castello Taste Hawaii Flødeost",
+    "cheasy skæreost mild 13%": "Cheasy Skæreost Mild 13%",
+    "cointreau likør": "Cointreau Likør",
+    "don papa rum masskara rom": "Don Papa Rum Masskara Rom",
+    "fanta exotic sodavand": "Fanta Exotic Sodavand",
+    "fernet branca bitter": "Fernet Branca Bitter",
+    "frisko ben jerry's cookie dough is": "Frisko Ben & Jerry's Cookie Dough is",
+    "ga-jol blå shots": "Ga-Jol Blå Shots",
+    "grimbergen double ambrée specialøl": "Grimbergen Double Ambrée Specialøl",
+    "grøn balance citroner": "Grøn Balance Citroner",
+    "haribo stjernemix": "Haribo Stjernemix Slikposer",
+    "havana club 3 års rom": "Havana Club 3 års Rom",
+    "jameson whisky": "Jameson Whisky",
+    "jensens køkken bearnaisesauce": "Jensens Køkken Bearnaisesauce",
+    "jensens køkken favorit sauce": "Jensens Køkken Favorit Sauce",
+    "jensens køkken whisky sauce": "Jensens Køkken Whisky Sauce",
+    "jose cuervo especial tequila": "Jose Cuervo Especial Tequila",
+    "kahlua likør": "Kahlua Likør",
+    "kalvefilet": "Kalvefilet",
+    "kims cashewnødder saltristede": "Kims Cashewnødder Saltristede",
+    "kims snack crunch nacho cheese": "Kims Snack Crunch Nacho Cheese",
+    "knorr brown sauce": "Knorr Brown Sauce",
+    "knorr hollandaisesauce": "Knorr Hollandaisesauce",
+    "kohberg herkules rugbrødsskiver": "Kohberg Herkules Rugbrødsskiver",
+    "kohberg solsikkerugbrød": "Kohberg Solsikkerugbrød",
+    "maizena saucejævner": "Maizena Saucejævner",
+    "malfy gin rosa gin": "Malfy Gin Rosa Gin",
+    "matilde kakaomælk": "Matilde Kakaomælk",
+    "mou tomatsuppe": "Mou Tomatsuppe",
+    "nordthy vaffelrør cocoa vanilla": "Nordthy Vaffelrør Cocoa & Vanilla",
+    "nordthy vaffelrør salted caramel": "Nordthy Vaffelrør Salted Caramel",
+    "nordthy vaffelrør strawberry": "Nordthy Vaffelrør Strawberry",
+    "nordthy vaffelrør vanilla": "Nordthy Vaffelrør Vanilla",
+    "odense chokoladesauce": "Odense Chokoladesauce",
+    "odense karamelsauce": "Odense Karamelsauce",
+    "ota sol gryn finvalsede havregryn": "Ota Sol Gryn Finvalsede Havregryn",
+    "peter larsen baristo edition kaffebønner": "Peter Larsen Baristo Edition Kaffebønner",
+    "peter larsen kaffebønner": "Peter Larsen Kaffebønner",
+    "philadelphia flødeost hvidløg urter": "Philadelphia Flødeost Hvidløg & Urter",
+    "philadelphia flødeost light": "Philadelphia Flødeost Light",
+    "rynkeby 16 søde appelsiner": "Rynkeby 16 Søde Appelsiner",
+    "råstoff pure liquorice shots": "Råstoff Pure Liquorice Shots",
+    "smirnoff ice raspberry": "Smirnoff Ice Raspberry RTD",
+    "steff houlberg bayerske pølser": "Steff Houlberg Bayerske Pølser",
+    "tanqueray no. ten gin": "Tanqueray No. Ten Gin",
+    "innocent æblejuice, hindbær": "innocent Æblejuice, Hindbær"
+  },
+  "categories": {
+    "rice": [
+      "ris",
+      "basmatiris",
+      "jasminris",
+      "sushiris",
+      "grødris",
+      "parboiled ris",
+      "brune ris"
+    ],
+    "noodles": [
+      "nudler",
+      "risnudler",
+      "udonnudler",
+      "ramen nudler",
+      "instantnudler"
+    ],
+    "coconut-milk": [
+      "kokosmælk"
+    ],
+    "soy-sauce": [
+      "sojasauce"
+    ],
+    "egg": [
+      "æg",
+      "hønseæg",
+      "frilandsæg",
+      "skrabeæg",
+      "økologiske æg"
+    ],
+    "milk": [
+      "mælk",
+      "skummetmælk",
+      "økologisk mælk"
+    ],
+    "chicken": [
+      "kylling",
+      "hel kylling",
+      "kyllingebryst",
+      "kyllingeinderfilet",
+      "kyllingelår",
+      "hakket kylling"
+    ],
+    "beef": [
+      "hakket oksekød",
+      "hakket oksekød max 12",
+      "hakket oksekød max 7",
+      "økologisk hakket oksekød"
+    ],
+    "oats": [
+      "havregryn",
+      "finvalsede havregryn",
+      "grovvalsede havregryn"
+    ],
+    "sugar": [
+      "sukker",
+      "hvidt sukker",
+      "rørsukker"
+    ],
+    "flour": [
+      "hvedemel"
+    ],
+    "potato": [
+      "kartofler",
+      "økologiske kartofler"
+    ],
+    "carrot": [
+      "gulerødder"
+    ],
+    "onion": [
+      "løg",
+      "rødløg"
+    ],
+    "canned-tomato": [
+      "hakkede tomater",
+      "flåede tomater",
+      "tomater på dåse"
+    ],
+    "pasta": [
+      "pasta",
+      "penne",
+      "spaghetti",
+      "fusilli",
+      "makaroni"
+    ],
+    "rye-bread": [
+      "rugbrød"
+    ],
+    "coffee": [
+      "kaffe"
+    ],
+    "butter": [
+      "smør"
+    ],
+    "asparagus-tips": [
+      "aspargessnitter"
+    ],
+    "asparagus|asparagus-tips": [
+      "asparges på dåse"
+    ],
+    "beer": [
+      "pilsner",
+      "classic øl",
+      "lager",
+      "ipa",
+      "pale ale",
+      "stout",
+      "porter",
+      "hvedeøl",
+      "juleøl"
+    ],
+    "beer-free": [
+      "alkoholfri øl",
+      "øl 0,0 %",
+      "alkoholfri ipa",
+      "alkoholfri pilsner",
+      "alkoholfri classic"
+    ],
+    "spirits": [
+      "rom",
+      "gin",
+      "spiritus",
+      "vodka",
+      "whisky",
+      "snaps",
+      "tequila",
+      "cognac"
+    ],
+    "monster": [
+      "monster",
+      "monster ultra",
+      "monster ultra white",
+      "monster ultra vice guava"
+    ],
+    "energy|monster|red-bull|booster": [
+      "energidrik"
+    ],
+    "cola|pepsi|pepsi-max|coca-cola": [
+      "cola",
+      "sukkerfri cola",
+      "cola zero"
+    ],
+    "banana": [
+      "økologiske bananer"
+    ],
+    "apple": [
+      "økologiske æbler"
+    ],
+    "tomato": [
+      "friske tomater"
+    ]
+  },
+  "aliases": {
+    "bananer": [
+      "banan"
+    ],
+    "agurker": [
+      "agurk"
+    ],
+    "æbler": [
+      "æble",
+      "aebler",
+      "abler"
+    ],
+    "pærer": [
+      "pære",
+      "paerer"
+    ],
+    "avocado": [
+      "avocadoer"
+    ],
+    "tomater": [
+      "tomat"
+    ],
+    "løg": [
+      "loeg",
+      "log"
+    ],
+    "kartofler": [
+      "kartoffel"
+    ],
+    "gulerødder": [
+      "gulerod",
+      "gulerodder"
+    ],
+    "mælk": [
+      "maelk",
+      "malk",
+      "milk"
+    ],
+    "sødmælk": [
+      "soedmaelk",
+      "sodmalk",
+      "whole milk"
+    ],
+    "letmælk": [
+      "letmaelk"
+    ],
+    "minimælk": [
+      "minimaelk"
+    ],
+    "skummetmælk": [
+      "skimmed milk"
+    ],
+    "smør": [
+      "smoer",
+      "smor",
+      "butter"
+    ],
+    "kaffe": [
+      "coffee"
+    ],
+    "hakket oksekød": [
+      "hk okse",
+      "hk. oksekød",
+      "oksefars",
+      "hakket oksekoed",
+      "hakket oksekod",
+      "ground beef",
+      "minced beef"
+    ],
+    "aspargessnitter": [
+      "apargessnitter",
+      "snittet asparges",
+      "asparges i snitter",
+      "asparagus cuts"
+    ],
+    "kyllingebryst": [
+      "kyllingefilet",
+      "kyllingebrystfilet"
+    ],
+    "hakket kylling": [
+      "kyllingefars"
+    ],
+    "æg": [
+      "aeg",
+      "eggs"
+    ],
+    "frilandsæg": [
+      "free range eggs"
+    ],
+    "sojasauce": [
+      "sojasovs",
+      "soyasauce",
+      "soy sauce"
+    ],
+    "kokosmælk": [
+      "kokos mælk",
+      "coconut milk"
+    ],
+    "ris": [
+      "rice"
+    ],
+    "basmatiris": [
+      "basmati ris",
+      "basmati rice"
+    ],
+    "jasminris": [
+      "jasmin ris",
+      "jasmine rice"
+    ],
+    "sushiris": [
+      "sushi ris",
+      "sushi rice"
+    ],
+    "nudler": [
+      "noodles"
+    ],
+    "risnudler": [
+      "ris nudler",
+      "rice noodles"
+    ],
+    "ipa": [
+      "india pale ale"
+    ],
+    "hvedeøl": [
+      "wheat beer"
+    ],
+    "øl": [
+      "oel",
+      "ol"
+    ],
+    "alkoholfri øl": [
+      "øl uden alkohol",
+      "alkoholfrit øl",
+      "alcohol free beer"
+    ],
+    "whisky": [
+      "whiskey"
+    ],
+    "rom": [
+      "rum"
+    ],
+    "snaps": [
+      "akvavit"
+    ],
+    "coca cola": [
+      "cocacola",
+      "coke"
+    ],
+    "red bull": [
+      "redbull"
+    ],
+    "pepsi max": [
+      "pepsimax"
+    ],
+    "faxe kondi": [
+      "faxekondi"
+    ],
+    "råstoff salty": [
+      "raastoff salty",
+      "rastoff salty"
+    ],
+    "moët chandon champagne": [
+      "moet chandon champagne"
+    ],
+    "jägermeister bitter": [
+      "jagermeister bitter"
+    ],
+    "kims jørgens favorit mix": [
+      "kims joergens favorit mix"
+    ]
+  },
+  "packs": {
+    "500ml": [
+      "monster 50 cl",
+      "monster 500 ml",
+      "pepsi max 0,5 l",
+      "coca cola 50 cl"
+    ],
+    "1500ml": [
+      "pepsi max 1,5 liter",
+      "coca cola 1.5 l",
+      "faxe kondi 150 cl"
+    ],
+    "700ml": [
+      "bacardi 70 cl",
+      "gin 700 ml",
+      "vodka 0,7 l",
+      "whisky 70 cl",
+      "fireball 70 cl"
+    ],
+    "1000ml": [
+      "mælk 1 liter",
+      "letmælk 1 l",
+      "sødmælk 1 liter"
+    ],
+    "500g": [
+      "hakket oksekød 500 g",
+      "kaffe 500 g",
+      "pasta 500g"
+    ],
+    "1000g": [
+      "ris 1 kg",
+      "havregryn 1000 g",
+      "sukker 1 kg"
+    ],
+    "200g": [
+      "smør 200 g"
+    ],
+    "8x500ml": [
+      "monster 8 x 50 cl",
+      "8 monster 500 ml"
+    ],
+    "24x330ml": [
+      "pepsi max 24 x 33 cl",
+      "coca cola 24x330 ml"
+    ],
+    "6x330ml": [
+      "øl 6 x 33 cl"
+    ],
+    "10stk": [
+      "æg 10 stk"
+    ]
+  },
+  "groups": {
+    "råstoff salty": "05706844515322-700ml-1",
+    "bacardi carta blanca": "05010677013147-700ml-1",
+    "fireball": "fireball-70-cl",
+    "monster vice guava": "monster-ultra-vice-guava-50-cl"
+  },
+  "recurring": {
+    "haribo": "haribo slikpose",
+    "tulip bacon": "tulip bacon",
+    "den gamle fabrik": "den gamle fabrik marmelade",
+    "castello": "castello dessertost",
+    "philadelphia": "philadelphia",
+    "taffel chips": "taffel chips",
+    "3-stjernet pålæg": "3-stjernet pålæg",
+    "monster energy": "monster energy",
+    "softkernerugbrød": "softkernerugbrød",
+    "clementiner": "clementiner",
+    "cheasy skyr": "cheasy skyr",
+    "libero comfort": "libero comfort eller up&go bleer",
+    "marinerede sild": "marinerede sild",
+    "kohberg brød": "kohberg brød",
+    "yoggi yoghurt": "yoggi yoghurt",
+    "mou specialsuppe": "mou specialsuppe",
+    "k-salat pålægssalat": "k-salat pålægssalat",
+    "kanelstang": "kanelstang",
+    "faxe kondi booster": "faxe kondi booster",
+    "klovborg skæreost": "klovborg skæreost",
+    "risalamande": "karolines køkken risalamande",
+    "cheasy yoghurt": "cheasy yoghurt",
+    "colgate": "colgate mundpleje",
+    "confit de canard": "confit de canard",
+    "katjes": "katjes slikpose",
+    "rundstykker": "10 friskbagte rundstykker",
+    "eltandbørste": "eltandbørste",
+    "onsdagssnegl": "onsdagssnegl",
+    "cocio": "cocio",
+    "surdejsbrød": "surdejsbrød",
+    "vådservietter": "vådservietter",
+    "dava frilandsæg": "dava danske frilandsæg",
+    "nescafe instant kaffe": "nescafé instant kaffe",
+    "zendium": "zendium mundpleje",
+    "a+ vaskemiddel": "a+ vaskemiddel",
+    "blue keld": "blue keld",
+    "grillkylling": "delikatessens grillkylling",
+    "lurpak smør": "lurpak smør eller smørbar",
+    "nutella": "nutella",
+    "stryhns postej": "stryhns postej",
+    "ferrero collection": "ferrero collection",
+    "fuldkornspasta": "økologisk fuldkornspasta",
+    "malaco": "malaco slikpose",
+    "grønlandske rejer": "grønlandske rejer",
+    "mou suppe": "mou suppe",
+    "cheasy hytteost": "cheasy hytteost",
+    "græsk yoghurt": "athena græsk yoghurt",
+    "libero touch": "libero touch bleer",
+    "galle jessen pålægschokolade": "galle & jessen pålægschokolade",
+    "schulstad signaturbrød": "schulstad signaturbrød",
+    "danske æbler": "danske æbler",
+    "harboe øl": "harboe øl",
+    "fairy opvasketabs": "fairy opvasketabs",
+    "schulstad brød": "schulstad brød",
+    "kleenex": "kleenex",
+    "tortilla wraps": "tortilla wraps fuldkorn",
+    "harboe sodavand": "harboe sodavand"
+  }
+}

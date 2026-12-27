@@ -2192,3 +2192,19 @@ test("equivalent flyer evidence collapses within the selected offers", () => {
   assert.deepEqual(displayOffers([ad, duplicate]), [ad]);
   assert.deepEqual(displayOffers([duplicate]), [duplicate]);
 });
+
+test("reported DKK per litre and calculated øre tie at the same shelf price", () => {
+  const milk = {
+    ...can,
+    qty: 1000,
+    price: 995,
+    key: "skummetmælk",
+    kind: "milk",
+  };
+  const reported = { ...milk, id: "reported", rate: 9.95, basis: "ltr" };
+  assert.equal(rate(reported), rate(milk));
+  assert.deepEqual(lookup([milk, reported], "mælk", "best", ["A"]), [
+    milk,
+    reported,
+  ]);
+});

@@ -210,8 +210,8 @@ export const rate = (i) =>
       ? i.packCount
         ? i.price / i.packCount
         : Infinity
-      : i.rate
-        ? i.rate * 100
+      : i.rate && (i.basis === "kg" || i.basis === "ltr")
+        ? Math.round(i.rate * 100)
         : i.qty
           ? (i.price * 1000) / i.qty
           : Infinity;

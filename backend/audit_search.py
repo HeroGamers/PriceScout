@@ -1,11 +1,13 @@
-"""Offline smoke test against the snapshot day. See research/README.md for sources."""
+"""Offline search benchmark against the snapshot day. See research/README.md for sources."""
 
+import argparse
 import gzip
 import json
 import re
-from collections import Counter
+from collections import defaultdict
 from pathlib import Path
 
+from flyer_replay import replay
 from market import Market, Scope
 from product_groups import group_rows
 
@@ -24,34 +26,148 @@ COOP = {
 }
 
 
-def audit(market):
-    scope = Scope(channel="store")
+def inferred_conflicts(market):
     failures = []
-    for query, (kind, exclude) in COOP.items():
-        rows = market.search(query, scope)
-        cards = group_rows(market, rows, query, scope)
+    for key, group in market.products.items():
+        if not any(r.get("nameMatch") and not r.get("flyer") for r in group):
+            continue
+        for field in ("kind", "form", "container", "abv", "flavour"):
+            values = {r[field] for r in group if r.get(field) is not None}
+            if len(values) > 1:
+                failures.append(f"Conflicting {field} in {key}: {values}")
+    return failures
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SUITE = ROOT / "research/dk-queries.json"
+
+
+def cases(suite):
+    for section, entries in suite.items():
+        for key, values in entries.items():
+            if isinstance(values, list):
+                for q in values:
+                    yield section, q, key
+            else:
+                yield section, key, values
+
+
+def matches_pack(row, pack):
+    count, _, size = pack.rpartition("x")
+    pieces = row.get("pieces") or row.get("packCount") or 1
+    if pack.endswith("stk"):
+        return pieces == int(pack[:-3])
+    amount = int(size.rstrip("gml"))
+    return (
+        not row.get("sizeConflict")
+        and row["unit"] == size.lstrip("0123456789")
+        and row["qty"] == amount * int(count or 1)
+        and (not count or pieces == int(count))
+    )
+
+
+def represented(ad, rows):
+    # A shelf price or another flyer may have replaced duplicate evidence.
+    for r in rows:
+        if ad["id"] == r["id"]:
+            return True
+        family = ad.get("family") or ad.get("offerKey")
+        if (
+            family
+            and ad["qty"]
+            and family == (r.get("family") or r.get("offerKey"))
+            and all(ad[k] == r[k] for k in ("store", "qty", "unit", "price"))
+            and all(bool(ad.get(k)) == bool(r.get(k)) for k in ("fromPrice", "member"))
+        ):
+            return True
+    return False
+
+
+def benchmark(index, suite):
+    scope = Scope(channel="store")
+    titles = defaultdict(list)
+    for r in index.current:
+        if r.get("source") == "tilbudsugen" and scope.includes(r):
+            titles[r["name"].partition(" · ")[0].strip()].append(r)
+    results = {}
+    failures = []
+    coverage = []
+    cache = {}
+
+    def search(q):
+        if q not in cache:
+            cache[q] = index.search(q, scope)
+        return cache[q]
+
+    for section, q, target in cases(suite):
+        if q in results:
+            raise ValueError(f"Duplicate query {q}")
+        rows = search(q)
+        cards = group_rows(index, rows, q, scope)
         stores = {r["store"] for r in rows}
-        if len(stores) < 2:
-            failures.append(f"{query} has fewer than two chains")
-        print(
-            f"{query:12} {len(rows):4} offers {len(cards):4} results {len(stores):2} chains"
-        )
-        for r in rows:
+        info = {
+            "section": section,
+            "offers": len(rows),
+            "results": len(cards),
+            "stores": sorted(stores),
+            "top": [r["id"] for r in cards[:5]],
+        }
+        results[q] = info
+        if not rows:
+            coverage.append(q)
+        if any(not scope.includes(r) or r["price"] <= 0 for r in rows):
+            failures.append(f"{q} invalid price or out of scope")
+        if section == "coop":
+            if len(stores) < 2:
+                failures.append(f"{q} has fewer than two chains")
+            for r in rows:
+                if (
+                    r.get("kind") != target
+                    or re.search(COOP[q][1], r["name"], re.IGNORECASE)
+                    or (
+                        target == "milk" and q not in r["name"].lower().replace(" ", "")
+                    )
+                ):
+                    failures.append(f"{q} check {r['id']} {r['name']}")
+            for card in cards[:3]:
+                print(
+                    f"{q} {card['store']} {card['price'] / 100:.2f} kr {card['name'][:65]}"
+                )
+        elif section == "categories":
+            wrong = [r["id"] for r in rows if r.get("kind") not in target.split("|")]
+            if wrong:
+                failures.append(f"{q} wrong category {wrong[:3]}")
+        elif section == "packs":
+            if any(not matches_pack(r, target) for r in rows):
+                failures.append(f"{q} incorrect pack")
+        elif section == "aliases":
+            expected = {r["id"] for r in search(target)}
+            missing = expected - {r["id"] for r in rows}
+            if missing:
+                failures.append(f"{q} misses {len(missing)} offers for {target}")
+        elif section == "flyers":
+            ads = titles[target]
+            info["advertised"] = sorted({ad["store"] for ad in ads})
+            missing_ads = [ad["id"] for ad in ads if not represented(ad, rows)]
+            if missing_ads:
+                failures.append(f"{q} missing flyer offers {missing_ads}")
+        elif section == "groups":
+            matches = [r for r in cards if r.get("productKey") == target]
             if (
-                r.get("kind") != kind
-                or re.search(exclude, r["name"], re.IGNORECASE)
-                or r["price"] <= 0
-                or not scope.includes(r)
-                or (kind == "milk" and query not in r["name"].lower().replace(" ", ""))
+                any(
+                    scope.includes(r) and not r.get("upcoming") and not index.stale(r)
+                    for r in index.products.get(target, ())
+                )
+                and len(matches) != 1
             ):
-                failures.append(f"{query} check {r['id']} {r['name']}")
-        for card in cards[:3]:
-            print(f"  {card['store']} {card['price'] / 100:.2f} kr {card['name'][:65]}")
+                failures.append(f"{q} expected one {target} group")
         for card in cards:
-            if group := card.get("product_group"):
-                offers = [market.rows[uid] for uid in group["listing_ids"]]
+            group = card.get("product_group")
+            if group:
+                offers = [index.rows[uid] for uid in group["listing_ids"]]
                 if (
                     card["price"] != min(r["price"] for r in offers)
+                    or set(group["stores"]) != {r["store"] for r in offers}
                     or len(
                         {
                             (
@@ -63,31 +179,82 @@ def audit(market):
                         }
                     )
                     != 1
-                    or not set(group["stores"]) <= stores
                 ):
-                    failures.append(f"{query} check group {group['path']}")
-    for key, group in market.products.items():
-        if not any(r.get("nameMatch") and not r.get("flyer") for r in group):
-            continue
-        for field in ("kind", "form", "container", "abv", "flavour"):
-            values = {r[field] for r in group if r.get(field) is not None}
-            if len(values) > 1:
-                failures.append(f"Conflicting {field} in {key}: {values}")
-    return failures
+                    failures.append(f"{q} inconsistent group {group['path']}")
+    return {
+        "day": index.day,
+        "queries": results,
+        "empty": coverage,
+        "failures": failures,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--history", type=Path, help="Local Hverdag tilbud-YYYY.json archive"
+    )
+    parser.add_argument("--report", type=Path, help="Save machine-readable results")
+    parser.add_argument(
+        "--baseline", type=Path, help="Compare against a previous JSON report"
+    )
+    args = parser.parse_args()
+    with gzip.open(ROOT / "data/dk.mobile.gz") as stream:
+        index = Market(json.load(stream))
+    suite = json.loads(SUITE.read_bytes())
+    suite["coop"] = {q: kind for q, (kind, _) in COOP.items()}
+    report = benchmark(index, suite)
+    report["failures"].extend(inferred_conflicts(index))
+    for section in suite:
+        queries = [v for v in report["queries"].values() if v["section"] == section]
+        print(
+            section,
+            sum(bool(v["offers"]) for v in queries),
+            "/",
+            len(queries),
+            "with results",
+        )
+    if args.history:
+        history = replay(
+            json.loads(args.history.read_bytes()), index.day, suite["recurring"]
+        )
+        report["history"] = history
+        print(
+            "Archived records",
+            history["records"],
+            "starting",
+            history["first_start"],
+            "through",
+            history["last_start"],
+        )
+        print(
+            "Historical chain-weeks",
+            sum(v["found"] for v in history["queries"].values()),
+            "/",
+            sum(v["expected"] for v in history["queries"].values()),
+        )
+        for q, record in history["queries"].items():
+            if record["missing"]:
+                report["failures"].append(
+                    f"{q} missed {len(record['missing'])} archived chain-weeks"
+                )
+    if args.baseline:
+        previous = json.loads(args.baseline.read_bytes())["queries"]
+        lost = [q for q in report["empty"] if previous.get(q, {}).get("offers")]
+        changed = [
+            q
+            for q, info in report["queries"].items()
+            if q in previous and info["top"] != previous[q]["top"]
+        ]
+        report["comparison"] = {"newly_empty": lost, "changed_top_five": changed}
+        print("Top five changed:", len(changed))
+        report["failures"].extend(f"{q} lost all results" for q in lost)
+    if args.report:
+        args.report.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+    print("No current results:", report["empty"])
+    if report["failures"]:
+        raise SystemExit("\n".join(report["failures"]))
 
 
 if __name__ == "__main__":
-    with gzip.open(Path(__file__).resolve().parents[1] / "data/dk.mobile.gz") as stream:
-        index = Market(json.load(stream))
-    print(index.day, "in-store, no member offers")
-    print(
-        "Inferred shelf links",
-        Counter(
-            "multi" if r["codes"] else "suggested"
-            for r in index.current
-            if r.get("nameMatch") and not r.get("flyer")
-        ),
-    )
-    problems = audit(index)
-    if problems:
-        raise SystemExit("\n".join(problems))
+    main()
