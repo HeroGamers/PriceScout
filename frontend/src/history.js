@@ -74,3 +74,30 @@ export function nearestDate(chart, fraction) {
     Math.abs(Date.parse(d) - t) < Math.abs(Date.parse(best) - t) ? d : best,
   );
 }
+
+// Compare today with completed days only. Never carry an observation forward.
+export function priorLows(rows, day) {
+  const points = rows
+    .filter((r) => !r.flyer && !r.upcoming)
+    .flatMap((row) =>
+      recentChanges(row, day, 366)
+        .filter((p) => p.day < day && p.p > 0)
+        .map((p) => ({ ...p, store: row.store, id: row.id })),
+    );
+  points.sort(
+    (a, b) =>
+      a.p - b.p ||
+      b.day.localeCompare(a.day) ||
+      a.store.localeCompare(b.store) ||
+      a.id.localeCompare(b.id),
+  );
+  return [30, 60, 120, 365].flatMap((days) => {
+    const cutoff = new Date(Date.parse(day) - days * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    const window = points.filter((p) => p.day >= cutoff);
+    return window.length
+      ? [{ ...window[0], days, dates: new Set(window.map((p) => p.day)).size }]
+      : [];
+  });
+}

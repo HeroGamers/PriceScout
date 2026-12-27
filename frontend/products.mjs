@@ -38,6 +38,23 @@ try {
 
   assert.equal(await panel.locator("a.offer:not(.secondary)").count(), 3);
   assert.equal(await panel.locator("select option").count(), 3);
+  const benchmark = panel.locator(".benchmark");
+  const history = await (
+    await page.request.get(base + "/api/v1/products/fireball-70-cl")
+  ).json();
+  await benchmark.locator("summary").click();
+  assert.equal(await benchmark.locator(".low").count(), 4);
+  for (const low of history.prior_lows) {
+    const row = benchmark
+      .locator(".low")
+      .filter({ hasText: new RegExp("^" + low.days + " dage") });
+    assert.ok(
+      (await row.innerText()).includes(
+        (low.price / 100).toFixed(2).replace(".", ","),
+      ),
+    );
+  }
+  assert.match(await benchmark.innerText(), /135,20 kr/);
   for (const width of [320, 375, 1280]) {
     await page.setViewportSize({ width, height: 820 });
     assert.ok(
@@ -74,6 +91,12 @@ try {
     .getByRole("button", { name: /^Alle/ })
     .click();
   assert.equal(await page.locator("article").count(), 3);
+  await page.evaluate(() => localStorage.removeItem("ps-stores"));
+  await page.goto(base + "/?produkt=05734455006014-700ml-1");
+  await panel.waitFor();
+  assert.match(await panel.innerText(), /Navn og størrelse/);
+  assert.match(await panel.innerText(), /Kvickly/);
+  await page.goto(base + "/?q=Fireball");
   // Only the intercepted browser response has a scheduled drop.
   await page.evaluate(() => {
     localStorage.removeItem("ps-stores");

@@ -415,6 +415,7 @@ def product(key: str, params: Annotated[HistoryOptions, Query()]):
         "items": [index.render(r) for r in now],
         "upcoming": [index.render(r) for r in upcoming],
         "upcoming_saving": product_groups.saving(now, upcoming, scope, index.day),
+        "prior_lows": product_groups.prior_lows(now, index.day),
         "series": [index.history(r, params.days) for r in now if not r.get("flyer")],
     }
 

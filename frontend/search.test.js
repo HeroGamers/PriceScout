@@ -2077,3 +2077,31 @@ test("compare published reductions against the cheapest eligible store", () => {
   assert.deepEqual(search("gin", [mixed, a], ["a"]).rows, [mixed, a]);
   assert.deepEqual(search("Fireball", [mixed, b], ["b"]).rows, [mixed, b]);
 });
+
+import { priorLows } from "./src/history.js";
+test("price benchmarks use prior dates, latest tied low and no flyer history", () => {
+  const rows = [
+    {
+      store: "a",
+      h: [
+        ["20261227", 100],
+        ["20261127", 500],
+        ["20261126", 300],
+      ],
+    },
+    {
+      store: "b",
+      h: [
+        ["20261226", 500],
+        ["20261127", 600],
+      ],
+    },
+    { flyer: true, h: [["20261226", 200]] },
+  ];
+  const [one, two] = priorLows(rows, "2026-12-27");
+  assert.deepEqual(
+    [one.days, one.p, one.store, one.dates, two.p],
+    [30, 500, "b", 2, 300],
+  );
+  assert.deepEqual(priorLows([], "2026-12-27"), []);
+});

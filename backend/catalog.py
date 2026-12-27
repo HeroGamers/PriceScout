@@ -510,9 +510,9 @@ def build():
     enrich(items)
     enrich(upcoming)
     flyer_limits(items, day)
-    product_groups.assign(items + upcoming)
     for row in upcoming:
         row["upcoming"] = True
+    product_groups.assign(items + upcoming)
     for row in items:
         if row.get("flyer") and not row.get("source"):
             row["source"] = "hverdag"

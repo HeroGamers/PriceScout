@@ -5,7 +5,7 @@
   import { amount, money, unit } from "./search.js";
   import { eligible, channel } from "./filters.js";
   import { offerOrder, announcedSaving, productName } from "./products.js";
-  import { changes } from "./history.js";
+  import { changes, priorLows } from "./history.js";
   let {
     rows,
     settings,
@@ -40,6 +40,13 @@
       .map((group) => group.find((r) => !r.flyer && changes(r).length))
       .filter(Boolean),
   );
+  const lows = $derived(priorLows(now, day));
+  const reference = $derived(lows.find((r) => r.dates >= 3));
+  const usual = $derived(
+    history
+      .filter((r) => r.drops?.window_365_ends === day)
+      .sort((a, b) => a.drops.typical_low - b.drops.typical_low)[0],
+  );
   const excluded = $derived(all.some((i) => !mine.includes(i)));
   const heading = $derived(best || all[0] || rows[0]);
   let chart = $state();
@@ -63,6 +70,10 @@
           ? " · Til " + date(row.ends)
           : ""}
       </small>
+      {#if row.nameMatch}<small>Navn og størrelse · tjek variant</small>
+      {:else if !row.flyer && row.sourceDay}<small>
+          Set {date(row.sourceDay)}
+        </small>{/if}
       {#if row.memberOffer && !settings.member}<small>
           {row.memberOffer.program} · {money(row.memberOffer.price)} kr.
         </small>{/if}
@@ -135,6 +146,54 @@
           </small>
         </span><ChevronRight size={16} />
       </a>
+    {/if}
+    {#if lows.length}
+      <details class="benchmark">
+        <summary>
+          {#if reference}
+            {const difference = $derived(best.price - reference.p)}
+            {#if difference === 0}På niveau med laveste pris{:else}{money(
+                Math.abs(difference),
+              )} kr. {difference < 0 ? "under" : "over"} laveste pris{/if} · {reference.days}
+            dage
+          {:else}Tidligere priser · få målinger{/if}
+        </summary>
+        <p>
+          Laveste registrerede pris før i dag. Kun datoer med prisændringer fra
+          varekataloger.
+        </p>
+        {#each lows as low}
+          <div class="low">
+            <div>
+              <strong>{low.days} dage</strong><small>
+                {retailers[low.store]} · {date(low.day)}
+              </small>
+            </div>
+            <div class="cost">
+              <strong>{money(low.p)} kr.</strong><small>
+                {low.dates}
+                {low.dates === 1 ? "dato" : "datoer"}
+              </small>
+            </div>
+          </div>
+        {/each}
+        {#if usual}
+          <p>
+            Hos {retailers[usual.store]} faldt prisen typisk til
+            <b>{money(usual.drops.typical_low)} kr.</b>
+            ved {usual.drops.count} afsluttede prisfald det seneste år. Der gik typisk
+            {Math.round(usual.drops.median_interval_days)} dage mellem faldene.
+          </p>
+          {#if usual.drops.estimate && !lead && usual.drops.typical_low < best.price}
+            <p>
+              Muligt prisfald hos {retailers[usual.store]} fra {date(
+                usual.drops.estimate.from,
+              )} til {date(usual.drops.estimate.through)}. Skøn ud fra tidligere
+              prisfald, intet bekræftet tilbud.
+            </p>
+          {/if}
+        {/if}
+      </details>
     {/if}
     <div class="head">
       <h3>{vendors.length} {vendors.length === 1 ? "butik" : "butikker"}</h3>
@@ -305,6 +364,19 @@
   }
   p {
     margin: 12px 0 0;
+  }
+  .benchmark {
+    border-bottom: 1px solid var(--line);
+    padding: 4px 0;
+  }
+  .benchmark summary {
+    font-weight: 600;
+  }
+  .low {
+    display: flex;
+    align-items: center;
+    padding: 7px 0;
+    font-size: 14px;
   }
   .secondary {
     padding-left: 12px;

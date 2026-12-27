@@ -5,6 +5,7 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
+from flyer_matches import proposals
 from pricing import channel
 from products import fold, global_code
 
@@ -84,6 +85,11 @@ def assign(rows):
             continue
         for row in group:
             row["productKey"] = key
+
+    for row, target in proposals(rows):
+        if target and not any(row.get(k) for k in EXCLUDE):
+            row["productKey"] = target
+            row["nameMatch"] = True
 
     # A range ad remains searchable for its other products. It can only be
     # collapsed for the named product in a query with a corroborating offer.
@@ -195,3 +201,39 @@ def group_rows(index, rows, text, scope):
         }
         out.append({**group[0], "product_group": projection})
     return out
+
+
+def prior_lows(rows, day):
+    """Minimum observed changes over completed days. Ignore today's price and guessed sizes."""
+    from datetime import timedelta
+
+    from pricing import period
+
+    yesterday = date.fromisoformat(day) - timedelta(days=1)
+    records = [
+        (price, stamp, row["store"], row["id"])
+        for row in rows
+        if not row.get("flyer") and not row.get("upcoming")
+        for stamp, price in period(row, yesterday.isoformat(), 365)
+        if price > 0
+    ]
+    result = []
+    for days in (30, 60, 120, 365):
+        cutoff = (yesterday - timedelta(days=days - 1)).isoformat()
+        window = [r for r in records if r[1] >= cutoff]
+        if window:
+            price, stamp, store, uid = min(
+                window,
+                key=lambda r: (r[0], -date.fromisoformat(r[1]).toordinal(), r[2], r[3]),
+            )
+            result.append(
+                {
+                    "days": days,
+                    "price": price,
+                    "day": stamp,
+                    "store": store,
+                    "listing_id": uid,
+                    "observed_dates": len({r[1] for r in window}),
+                }
+            )
+    return result

@@ -147,3 +147,51 @@ def test_metric_keys_survive_changes_in_retailer_coverage():
     product_groups.assign([row])
     second = {**row, "id": "b", "qty": 1500.0}
     assert row["productKey"] == product_groups.candidate(second)[0]
+
+
+def test_named_flyers_need_unique_same_pack_and_reviewed_brand():
+    bottle = food("a1", "Smirnoff Vodka · 70 cl", 13789, 700, codes=["05734455006014"])
+    flyer = food(
+        "b1", "SMIRNOFF vodka · 0,7 ltr", 7500, 700, flyer=True, groupOffer=True
+    )
+    for extra in (
+        {"qty": 500},
+        {"variants": True},
+        {"machineRead": True},
+        {"pieces": 2},
+        {"name": "Smirnoff Vodka · fl. var."},
+        {"name": "Smirnoff Vodka Lime"},
+    ):
+        other = {**flyer, **extra}
+        product_groups.assign([bottle, other])
+        assert not other.get("productKey")
+    product_groups.assign([bottle, {**bottle, "codes": ["5741000123676"]}, flyer])
+    assert not flyer.get("productKey")
+    product_groups.assign([bottle, flyer])
+    assert flyer["nameMatch"] and flyer["productKey"] == bottle["productKey"]
+    assert not flyer["codes"]
+
+
+def test_prior_lows_exclude_today_ads_and_missing_dates():
+    rows = [
+        food(
+            "a1",
+            "Vodka",
+            100,
+            700,
+            h=[["20261227", 100], ["20261127", 500], ["20261126", 300]],
+        ),
+        food("b1", "Vodka", 500, 700, h=[["20261226", 500], ["20261127", 600]]),
+        food("c1", "Vodka", 200, 700, h=[["20261226", 200]], flyer=True),
+    ]
+    month, two, *_ = product_groups.prior_lows(rows, DAY)
+    assert month == {
+        "days": 30,
+        "price": 500,
+        "day": "2026-12-26",
+        "store": "b",
+        "listing_id": "b1",
+        "observed_dates": 2,
+    }
+    assert two["price"] == 300
+    assert product_groups.prior_lows([], DAY) == []
