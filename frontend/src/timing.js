@@ -201,23 +201,72 @@ export function quantityPrices(
   return { now, announced, split, firstLower };
 }
 
-// Prices for checked purchases stay fixed. Only compare lines with a known
-// replacement price on that date. Other lines can expire or change too.
-export function basketChanges(lines, cart, done, day) {
-  const dated = new Map();
-  for (const row of lines) {
-    const packs = cart[row.id];
-    const current = quote(row, packs);
-    if (done.includes(row.id) || !current) continue;
-    for (const next of scheduled(row, packs, day)) {
-      const key = next.row.starts;
-      const delta = next.total - current.total;
-      if (!delta) continue;
-      if (!dated.has(key)) dated.set(key, { day: key, changes: [], delta: 0 });
-      const group = dated.get(key);
-      group.changes.push({ current, next, delta });
-      group.delta += delta;
-    }
+// Compare pinned quantities at the same shops, including their fees once.
+// A regular shelf price with no end date cannot guarantee tomorrow's total.
+export function datedBaskets(lines, cart, done, day, fees, missing, settings) {
+  const remaining = lines.filter((row) => !done.includes(row.id));
+  const pending = missing.filter((id) => !done.includes(id)).length;
+  const dates = new Set();
+  for (const row of remaining) {
+    for (const next of scheduled(row, cart[row.id], day))
+      dates.add(next.row.starts);
+    if (
+      row.ends &&
+      row.ends >= day &&
+      Date.parse(row.ends) - Date.parse(day) < 14 * 86400000
+    )
+      dates.add(
+        new Date(Date.parse(row.ends) + 86400000).toISOString().slice(0, 10),
+      );
   }
-  return [...dated.values()].sort((a, b) => a.day.localeCompare(b.day));
+  const groups = [];
+  const filters = { ...settings, onlyOffers: false };
+  for (const date of [...dates].sort()) {
+    const changes = [],
+      expired = [],
+      shops = new Set();
+    let delta = 0,
+      subtotal = 0,
+      unknown = pending,
+      deposit = 0;
+    for (const row of remaining) {
+      const packs = cart[row.id];
+      const current = quote(row, packs);
+      const then = onDay(row, date);
+      const valid =
+        then &&
+        !then.upcoming &&
+        ((then.scheduled && then.starts === date) ||
+          (then.ends && then.ends < "2099" && then.ends >= date));
+      const next = valid && eligible(then, filters) && quote(then, packs);
+      if (!current || !next) {
+        unknown++;
+        if (row.ends && row.ends < date) expired.push(row);
+        continue;
+      }
+      shops.add(row.store);
+      subtotal += next.total;
+      deposit += next.deposit || 0;
+      if (next.total !== current.total) {
+        changes.push({ current, next });
+        delta += next.total - current.total;
+      }
+    }
+    const fee = [...shops].reduce((n, s) => n + (fees[s] || 0), 0);
+    if (
+      changes.length ||
+      expired.some((r) => Date.parse(r.ends) + 86400000 === Date.parse(date))
+    )
+      groups.push({
+        day: date,
+        changes,
+        expired,
+        unknown,
+        delta,
+        fee,
+        deposit,
+        total: unknown ? null : subtotal + fee,
+      });
+  }
+  return groups;
 }

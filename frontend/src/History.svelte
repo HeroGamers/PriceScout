@@ -5,6 +5,7 @@
   import { amount, money, gauge } from "./search.js";
   import {
     recentChanges,
+    priceFrequency,
     isoDay,
     chartLayout,
     nearestDate,
@@ -59,6 +60,7 @@
   const comparisonPrice = $derived(
     aggregate && !selectedStore && priceNow != null ? priceNow : item.price,
   );
+  const frequency = $derived(priceFrequency(scope, day, comparisonPrice));
   const meter = $derived(gauge(points, comparisonPrice));
   const delta = $derived(
     meter?.mid
@@ -150,6 +152,15 @@
         {cross ? translate("datoer") : translate("registreringer")}
       </small>
     </div>
+  {/if}
+  {#if frequency}
+    <p class="caption">
+      {translate("Dagens pris eller lavere på")}
+      <strong>{frequency.count} {translate("af")} {frequency.total}</strong>
+      {translate(
+        "observerede dage i de seneste 90 dage. Dage uden priser tæller ikke.",
+      )}
+    </p>
   {/if}
   <div class="timeframe">
     {#each [30, 90, 365, 0] as d}

@@ -1,6 +1,6 @@
 # Price comparison features worth borrowing
 
-Reviewed 28 December 2026. These are product proposals. The examples below use illustrative prices.
+Reviewed 28 December 2026. These proposals informed the [shopping controls](../README.md#watch-a-price-across-stores). The examples below use illustrative prices.
 
 ## 1. Watch a search by unit price
 
@@ -32,6 +32,12 @@ First distinguish daily observations from price changes. A sparse series of 42 c
 ## 4. Report a bad match from the offer
 
 [idealo](https://www.idealo.co.uk/magazine/faqs) provides a short reporting flow for incorrect offers. PriceScout already supports private shelf checks. Add **Report a mismatch** beside the source link with reasons for wrong size, wrong variant, missing membership requirement or expired price. Generate a copyable report containing public listing IDs, source, date and selected reason. Keep location, basket and search history out of the report. Let the shopper decide whether to share it.
+
+## Implementation notes
+
+Saved searches show one best match and one qualifying future improvement per rule. The badge counts rules, so repeated collection of the same deal cannot inflate it. Searching again opens the wider comparison. Basket dates hold shops and quantities fixed. Switching retailers remains a separate choice in the basket planner.
+
+The local ledger stores consecutive observations for the same listing, pack and membership terms. It skips unverified dates, flyer-only prices and ambiguous offers. The frequency indicator needs five distinct completed days and takes the daily low across the selected series. The mismatch report is a manual copy action.
 
 ## Design constraints
 

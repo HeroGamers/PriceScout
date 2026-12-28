@@ -57,3 +57,72 @@ def record(items: list[dict], path: Path, *, preview=False):
                 db.commit()
         finally:
             db.rollback()
+
+
+def daily_observations(items, path: Path, day: str, *, preview=False):
+    """Keep 90 completed days and today, separate from sparse price changes.
+
+    A run [first ordinal, last ordinal, price] includes consecutive observations
+    only. Rebuilding the same day replaces its closing price.
+    """
+    from datetime import date
+
+    today = date.fromisoformat(day).toordinal()
+    epoch = date(1970, 1, 1).toordinal()
+    cutoff = today - 90
+    with closing(sqlite3.connect(path, timeout=10)) as db, db:
+        db.execute("""CREATE TABLE IF NOT EXISTS daily_runs(
+            id TEXT PRIMARY KEY, version TEXT, last_seen INTEGER, runs TEXT
+        ) WITHOUT ROWID""")
+        db.execute("BEGIN")
+        db.execute("DELETE FROM daily_runs WHERE last_seen < ?", (cutoff,))
+        for row in items:
+            if any(
+                row.get(k)
+                for k in (
+                    "flyer",
+                    "upcoming",
+                    "groupOffer",
+                    "machineRead",
+                    "variableWeight",
+                    "variants",
+                    "fromPrice",
+                    "sizeConflict",
+                    "variantConflict",
+                    "strengthConflict",
+                    "scheduled",
+                )
+            ):
+                continue
+            version = json.dumps(
+                [signature(row), row.get("packCount"), bool(row.get("member"))]
+            )
+            previous = db.execute(
+                "SELECT runs FROM daily_runs WHERE id=? AND version=?",
+                (row["id"], version),
+            ).fetchone()
+            runs = json.loads(previous[0]) if previous else []
+            runs = [[max(a, cutoff), b, p] for a, b, p in runs if b >= cutoff]
+            if row.get("sourceDay") == day:
+                if runs and runs[-1][1] == today:
+                    runs[-1][1] -= 1
+                    if runs[-1][1] < runs[-1][0]:
+                        runs.pop()
+                if runs and runs[-1][1] == today - 1 and runs[-1][2] == row["price"]:
+                    runs[-1][1] = today
+                else:
+                    runs.append([today, today, row["price"]])
+                db.execute(
+                    "INSERT OR REPLACE INTO daily_runs VALUES (?,?,?,?)",
+                    (
+                        row["id"],
+                        version,
+                        today,
+                        json.dumps(runs, separators=(",", ":")),
+                    ),
+                )
+            if runs and runs[0][0] < today:
+                # Days since Unix epoch allow direct comparison with browser dates.
+                row["dailyRuns"] = [[a - epoch, b - epoch, p] for a, b, p in runs]
+        if preview:
+            db.rollback()

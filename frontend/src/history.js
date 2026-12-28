@@ -101,3 +101,29 @@ export function priorLows(rows, day) {
       : [];
   });
 }
+
+// A run is inclusive and never spans a missed observation. Exclude today.
+export function priceFrequency(rows, day, price) {
+  const end = Date.parse(day) / 86400000;
+  if (!Number.isInteger(end) || !(price > 0) || rows.length === 0) return null;
+  const lows = new Map();
+  for (const row of rows) {
+    if (
+      row.stale ||
+      row.flyer ||
+      row.upcoming ||
+      row.variants ||
+      row.variableWeight ||
+      row.fromPrice
+    )
+      continue;
+    for (const [a, b, p] of row.dailyRuns || [])
+      for (let d = Math.max(end - 90, a); d <= Math.min(b, end - 1); d++)
+        lows.set(d, Math.min(p, lows.get(d) ?? Infinity));
+  }
+  if (lows.size < 5) return null;
+  return {
+    count: [...lows.values()].filter((p) => p <= price).length,
+    total: lows.size,
+  };
+}

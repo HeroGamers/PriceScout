@@ -1447,7 +1447,7 @@ test("streamed JSON handles split UTF-8, future rows, expired rows and legacy ex
   }
 });
 
-import { quantityPrices, basketChanges } from "./src/timing.js";
+import { quantityPrices, datedBaskets } from "./src/timing.js";
 test("compare exact pack counts now and on published dates without extending a sale", () => {
   const day = "2026-12-27";
   const settings = {
@@ -1632,10 +1632,14 @@ test("compare exact pack counts now and on published dates without extending a s
     ],
   };
   assert.equal(
-    basketChanges([a, b, c], { a: 8, b: 2, c: 3 }, [], day)[0].delta,
+    datedBaskets([a, b, c], { a: 8, b: 2, c: 3 }, [], day, {}, [], settings)[0]
+      .delta,
     7518 + 380,
   );
-  assert.deepEqual(basketChanges([a, b], { a: 8, b: 1 }, ["a"], day), []);
+  assert.deepEqual(
+    datedBaskets([a, b], { a: 8, b: 1 }, ["a"], day, {}, [], settings),
+    [],
+  );
 });
 test("basket links show only the cost added, including a new multibuy and cap", () => {
   const index = {
@@ -2250,5 +2254,150 @@ test("price levels are independent of their translated labels", () => {
   assert.deepEqual(
     [100, 300, 500].map((p) => gauge(history, p).level),
     ["low", "normal", "high"],
+  );
+});
+
+import {
+  evaluateWatches,
+  watchPrice,
+  validRules,
+} from "./src/searchWatches.js";
+import { priceFrequency } from "./src/history.js";
+
+test("saved searches compare eligible unit prices and future deals", () => {
+  const day = "2026-12-28";
+  const a = {
+    id: "a",
+    store: "x",
+    name: "Pepsi Max",
+    codes: [],
+    price: 1500,
+    qty: 1500,
+    unit: "ml",
+    future: [
+      {
+        day: "2026-12-30",
+        price: 1200,
+        terms: { sale: true, ends: "2026-12-31" },
+      },
+    ],
+  };
+  const data = prepare(
+    {
+      items: [
+        a,
+        ...[
+          { member: true },
+          { store: "y" },
+          { groupOffer: true },
+          { area: "other" },
+          { qty: null },
+        ].map((r, i) => ({
+          ...a,
+          id: String(i),
+          price: 100,
+          future: [],
+          ...r,
+        })),
+      ],
+    },
+    day,
+  );
+  const rule = { q: "Pepsi Max", unit: "l", target: 800 };
+  const run = (r) =>
+    evaluateWatches(
+      [r],
+      data.table,
+      data.available,
+      [],
+      ["x"],
+      { channel: "all", member: false },
+      day,
+    )[0];
+  assert.deepEqual(validRules([rule, rule, null, { ...rule, target: -2 }]), [
+    rule,
+  ]);
+  assert.equal(run(rule).best.price, 1000);
+  assert.equal(run(rule).hit, false);
+  assert.equal(run(rule).next.price, 800);
+  assert.equal(run({ ...rule, offers: true }).best, null);
+  assert.equal(run({ ...rule, target: null }).hit, true);
+  assert.equal(watchPrice({ ...a, packCount: 6 }, "piece"), 250);
+  assert.equal(watchPrice({ ...a, stale: true }, "pack"), null);
+});
+test("daily lows count each observed date once and never infer skipped days", () => {
+  const day = "2026-12-28",
+    d = Date.parse(day) / 86400000;
+  const a = {
+    dailyRuns: [
+      [d - 100, d - 90, 100],
+      [d - 4, d - 2, 200],
+    ],
+  };
+  assert.equal(priceFrequency([a], day, 150), null);
+  assert.deepEqual(
+    priceFrequency([a, { dailyRuns: [[d - 2, d, 120]] }], day, 150),
+    { count: 3, total: 5 },
+  );
+});
+test("dated basket prices require coverage and count one fee per shop", () => {
+  const day = "2026-12-28";
+  const a = {
+    id: "a",
+    store: "x",
+    price: 1500,
+    deposit: 100,
+    future: [
+      {
+        day: "2026-12-30",
+        price: 1200,
+        terms: { sale: true, ends: "2026-12-31" },
+      },
+    ],
+  };
+  const b = { id: "b", store: "x", price: 500, ends: "2026-12-31" };
+  const run = (row, missing = [], done = []) =>
+    datedBaskets([a, row], { a: 2, b: 1 }, done, day, { x: 200 }, missing, {
+      channel: "all",
+    }).find((g) => g.day === "2026-12-30");
+  const group = run(b);
+  assert.equal(group.total, 3100);
+  assert.equal(group.delta, -600);
+  assert.equal(group.deposit, 200);
+  assert.equal(run({ ...b, ends: null }).total, null);
+  assert.equal(run(b, ["c"]).unknown, 1);
+  assert.equal(run({ ...b, ends: "2026-12-29" }).expired.length, 1);
+  assert.equal(run(b, [], ["b"]).total, 2600);
+});
+test("unit targets preserve fat filters and avoid false matches from rounding", () => {
+  const day = "2026-12-28";
+  const rows = [
+    { fatMax: 10, price: 4200 },
+    { fatMax: 15, price: 3000 },
+    { price: 2800 },
+  ].map((r, i) => ({
+    ...r,
+    id: String(i),
+    name: "Hakket oksekød",
+    store: "x",
+    codes: [],
+    kind: "beef",
+    unit: "g",
+    qty: 500,
+  }));
+  const data = prepare({ items: rows }, day);
+  const [watch] = evaluateWatches(
+    [{ q: "hakket oksekød", fat: 12, unit: "kg", target: 8000 }],
+    data.table,
+    data.available,
+    [],
+    ["x"],
+    { channel: "all" },
+    day,
+  );
+  assert.equal(watch.best.price, 8400);
+  assert.equal(watch.hit, false);
+  assert.ok(
+    watchPrice({ ...rows[0], price: 800, qty: 1500, unit: "ml" }, "l") > 533,
   );
 });

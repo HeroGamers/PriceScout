@@ -1457,3 +1457,39 @@ def test_spirits_market_range_is_not_a_bottle_size():
     assert row["name"] == "Bacardi Rom" and row["sizeConflict"]
     assert not row["qty"] and not row["unit"]
     assert weekly.parse(dict(offer, quantity="0.7"), "2026-12-27")["qty"] == 700
+
+
+def test_daily_observations_preserve_gaps_and_revisions(tmp_path):
+    from datetime import date
+
+    from ledger import daily_observations
+
+    path = tmp_path / "history.sqlite"
+
+    def capture(day, price=1200, preview=False, **attrs):
+        row = {
+            "id": "milk",
+            "qty": 1000,
+            "unit": "ml",
+            "codes": [],
+            "name": "Milk",
+            "price": price,
+            "sourceDay": day,
+            **attrs,
+        }
+        daily_observations([row], path, day, preview=preview)
+        return row.get("dailyRuns")
+
+    start = (date(2026, 1, 1) - date(1970, 1, 1)).days
+    assert capture("2026-01-01") is None
+    assert capture("2026-01-02") == [[start, start + 1, 1200]]
+    capture("2026-01-02", 1100)
+    capture("2026-01-03", 900, preview=True)
+    capture("2026-01-04", 900, sourceDay="2026-01-02")
+    assert capture("2026-01-05", 1100) == [
+        [start, start, 1200],
+        [start + 1, start + 1, 1100],
+        [start + 4, start + 4, 1100],
+    ]
+    assert capture("2026-01-06", qty=500) is None
+    assert capture("2026-06-01", qty=500) is None

@@ -67,6 +67,10 @@
   import { basketPath, readBasket, isBasketLink } from "../shareBasket.js";
   import ShareIcon from "@lucide/svelte/icons/share-2";
   import { savedPrices, bookmark } from "../watch.js";
+  import OfferReport from "../OfferReport.svelte";
+  import SearchWatch from "../SearchWatch.svelte";
+  import WatchedSearches from "../WatchedSearches.svelte";
+  import { evaluateWatches, ruleKey, validRules } from "../searchWatches.js";
   import Saved from "../Saved.svelte";
   import TargetPrice from "../TargetPrice.svelte";
   import LastSeen from "../LastSeen.svelte";
@@ -250,7 +254,30 @@
         )
       : [],
   );
-  const hits = $derived(watchRows.filter((row) => row.hit).length);
+  let rules = $state.raw([]);
+  let watchError = $state(false);
+  const searchAlerts = $derived(
+    data
+      ? evaluateWatches(rules, table, items, later, stores, settings, day)
+      : [],
+  );
+  const hits = $derived(
+    watchRows.filter((row) => row.hit).length +
+      searchAlerts.filter((r) => r.hit || r.next).length,
+  );
+  function updateWatch(original, value) {
+    const others = rules.filter((r) => ruleKey(r) !== ruleKey(original));
+    rules = value ? [value, ...others] : others;
+    watchError = !remember("searchWatches", rules);
+  }
+  function reopenWatch(rule) {
+    search(rule.q);
+    fat = rule.fat;
+    flavour = rule.flavour;
+    size = rule.size;
+    settings.onlyOffers = rule.offers;
+    settings.member = settings.member && rule.member;
+  }
   let cart = $state({});
   let fees = $state.raw({});
   let draft = $state("");
@@ -444,6 +471,7 @@
     checks = cleanChecks(restore("checks", []));
     bookmarks = restore("bookmarks", {});
     targets = restore("targets", {});
+    rules = validRules(restore("searchWatches", []));
     grouped = restore("grouped", true) !== false;
     settings = { ...settings, ...restore("filterSettings", {}) };
     cart = restore("cart", {});
@@ -573,6 +601,7 @@
         checks,
         bookmarks,
         targets,
+        searchWatches: rules,
         fees,
         grouped,
         cart,
@@ -720,6 +749,19 @@
   const activeSize = $derived(
     facets.sizes.some(([k]) => k === size) ? size : "",
   );
+  const searchRule = $derived.by(() => {
+    const sizeRow = facets.sizes.find(([key]) => key === activeSize)?.[1];
+    const current = {
+      q: q.trim(),
+      fat: beef ? fat : 0,
+      flavour: activeFlavour,
+      size: activeSize,
+      sizeLabel: sizeRow ? amount(sizeRow) : "",
+      offers: settings.onlyOffers,
+      member: settings.member,
+    };
+    return rules.find((r) => ruleKey(r) === ruleKey(current)) || current;
+  });
   const nextMatches = $derived(
     filterFacets(futureMatches, activeFlavour, activeSize),
   );
@@ -1551,7 +1593,9 @@
                     ? translate("Søgeresultater")
                     : translate("Aktuelle tilbud")}
             {#if !pack?.alternative}<small>
-                {page === "saved" ? saved.length : visible.length}
+                {page === "saved"
+                  ? saved.length + rules.length
+                  : visible.length}
               </small>{/if}
           </h2>
         {/if}
@@ -1663,6 +1707,14 @@
             {/if}
           </div>
         {/if}
+        {#if q.trim().length > 1 && page === "search"}
+          {#key ruleKey(searchRule)}
+            <SearchWatch
+              rule={searchRule}
+              onchange={(value) => updateWatch(searchRule, value)}
+            />
+          {/key}
+        {/if}
         {#if memberCount}
           <button
             class="member-toggle"
@@ -1773,7 +1825,20 @@
           {/if}
         {/key}
       {/if}
+      {#if watchError}<p class="notice" role="alert">
+          {translate("Søgningen kan kun gemmes i denne fane.")}
+        </p>{/if}
       {#if page === "saved"}
+        {#if searchAlerts.length}
+          <WatchedSearches
+            matches={searchAlerts}
+            retailers={data.stores}
+            onchange={updateWatch}
+            onsearch={reopenWatch}
+            onopen={(row) => show("details", row)}
+            {shortDate}
+          />
+        {/if}
         {#if checks.length}
           <details class="check-log">
             <summary>{translate("Mine hyldepriser ·")} {checks.length}</summary>
@@ -2938,6 +3003,7 @@
             )}
           </small>{/if}
         {#if i.name !== lineTitle(i)}<small>{i.name}</small>{/if}
+        {#key i.id}<OfferReport item={i} {day} />{/key}
         {#if i.choiceSource}<small>Variant · {i.choiceSource}</small>{/if}
         {#if i.variantLink}<small>
             <a href={i.variantLink} target="_blank" rel="noreferrer">

@@ -3,7 +3,7 @@
   import { money, lineTitle, amount } from "./search.js";
   import { baskets, cartFor, distinctPlans } from "./basket.js";
   import BasketHistory from "./BasketHistory.svelte";
-  import { basketChanges } from "./timing.js";
+  import { datedBaskets } from "./timing.js";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   let {
     lines,
@@ -20,7 +20,9 @@
     retailers,
     onapply,
   } = $props();
-  const changes = $derived(basketChanges(lines, cart, done, day));
+  const changes = $derived(
+    datedBaskets(lines, cart, done, day, fees, missing, settings),
+  );
   const shortDate = (stamp) =>
     new Date(stamp + "T12:00:00").toLocaleDateString(dateLocale(), {
       day: "numeric",
@@ -43,17 +45,45 @@
       {translate("Prisændringer")}{#if changes.length === 1}
         · {shortDate(changes[0].day)}{/if}
       <span>
-        {#if changes.length === 1}{changes[0].delta > 0 ? "+" : ""}{money(
-            changes[0].delta,
-          )} kr.
-        {:else}{changes.length} {translate("datoer")}{/if}
+        {changes.length > 1 ? changes.length + " " + translate("datoer") : ""}
       </span>
     </summary>
     {#each changes as group}
-      {#if changes.length > 1}<div class="date-heading">
-          <strong>{translate("Fra")} {shortDate(group.day)}</strong>
-          <strong>{group.delta > 0 ? "+" : ""}{money(group.delta)} kr.</strong>
-        </div>{/if}
+      <div class="date-heading">
+        <strong>{shortDate(group.day)}</strong>
+        <strong>
+          {group.total === null
+            ? translate("Delvis pris")
+            : money(group.total) + " kr."}
+        </strong>
+      </div>
+      {#if group.unknown}
+        <small>{translate("Uden bekræftet pris")} · {group.unknown}</small>
+      {:else}
+        <small>
+          {translate("Resterende varer inkl. tillæg, før pant")} · {translate(
+            "Nu",
+          )}
+          {money(group.total - group.delta)} kr.
+        </small>
+        {#if group.fee}<small>
+            {translate("Tillæg")} · {money(group.fee)} kr.
+          </small>{/if}
+        {#if group.deposit}<small>
+            {translate("Med kendt pant")} · {money(group.total + group.deposit)} kr.
+          </small>{/if}
+      {/if}
+      {#if group.changes.length}<p>
+          {translate("Ændring for kendte priser")} · {group.delta > 0
+            ? "+"
+            : ""}{money(group.delta)} kr.
+        </p>{/if}
+      {#each group.expired as row}
+        <small>
+          {translate("Udløber")}
+          {shortDate(row.ends)} · {lineTitle(row)} · {retailers[row.store]}
+        </small>
+      {/each}
       {#each group.changes as { current, next }}
         <div class="line">
           <span>
@@ -71,7 +101,7 @@
     {/each}
     <p>
       {translate(
-        "Kun varer, du mangler at købe, med en oplyst ny pris. Forskellen gælder i forhold til i dag, før pant og fragt. Andre priser kan også ændre sig.",
+        "Samme varer og butikker. Vi viser kun en samlet pris, når alle resterende varer har en bekræftet pris på datoen.",
       )}
     </p>
   </details>

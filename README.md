@@ -14,6 +14,20 @@ A free Danish grocery comparison app for phones, desktop browsers and agents. Th
 - Save a product with the heart. Go to **Gemte → Sæt prisønske** to set a price per pack before pant and delivery. A badge shows when a selected shop meets your target for that listing or a matching barcode. The check runs on the device while you use the app.
 - **Kurv** compares your chosen listings against one shop, two shops and a split where possible. Checked-off purchases stay put. Totals show known deposits separately and include any delivery or travel costs you set. Historical lows need not have occurred together.
 
+## Watch a price across stores
+
+Search **hakket oksekød**, set a maximum fat percentage and choose **Følg søgning** (Watch search). Enter **80** and choose **Pr. kg**. Under **Gemte** (Saved), the card shows the cheapest current match, the pack cost and any cheaper announced match within your target. Leave the target empty to watch for a listing at any price. A listing does not guarantee local stock.
+
+- Rules follow your current shops, channel and area. A member price must be allowed both when saving and when checking. A unit target requires a known quantity or piece count. Matches use one pack before fees and pant.
+- Each matching search contributes one badge while the app is in use. No background messages are sent. Edit or remove a rule under **Gemte**.
+- Under **Kurv → Prisændringer**, compare the remaining items at the same shops on announced dates. A complete total includes each shop’s fee once. A partial comparison identifies unpriced items and shows only known changes.
+- Price history counts days at or below today’s price after five observed dates in the previous 90 days. Missing dates stay out of the count. Older change records still feed the chart.
+- Open **Er der en fejl?** on a product to preview and copy a report. You decide whether to share it.
+
+For quick searches from a desktop address bar, add a custom site search with the shortcut `ps` and URL `http://127.0.0.1:8765/?q=%s` in browsers that support keyword shortcuts. Try `ps pepsi max` while the local service is running.
+
+[Mobile example](docs/images/alerts-mobile.png) · [Desktop example](docs/images/alerts-desktop.png)
+
 ## From a shopping list to a basket
 
 Try **Kurv → Beregn fra liste**. Enter up to 30 lines or try the sample list. For example, paste the following.
@@ -54,13 +68,13 @@ Once the catalogue has loaded, search, history, the basket and indexed barcode m
 
 **Tjek hyldepris** on a product lets you compare the shelf label against prices for the same barcode and pack count. You can also save a price when a valid global barcode is missing from the catalogue. Review or delete these private observations under **Gemte → Mine hyldepriser**.
 
-For a separate copy use **DK → Hent offlinekopi med min liste**. It embeds prices, filters, favourites, price targets, shelf prices and your basket. **Hent kun kataloget** omits personal state. Open the downloaded HTML in a browser before leaving. Support for local HTML files varies on phones. Changes in a downloaded copy stay separate. Browser storage is specific to the address used. Offline copies omit product images.
+For a separate copy use **DK → Hent offlinekopi med min liste**. It embeds prices, filters, saved searches, favourites, price targets, shelf prices and your basket. **Hent kun kataloget** omits personal state. Open the downloaded HTML in a browser before leaving. Support for local HTML files varies on phones. Changes in a downloaded copy stay separate. Browser storage is specific to the address used. Offline copies omit product images.
 
 Under **Butikker → Find butikker efter by eller postnummer**, enter a town or postcode. Expand a chain for addresses or select all matching chains. The search stays on the device. Only the chain selection and shopping channel are saved. The [Fødevarestyrelsen directory](https://www.findsmiley.dk/om-smiley/statistik-og-data/hent-smileydata) identifies registered addresses. Check opening hours, availability and local prices with the store.
 
 ## Privacy
 
-The app and API documentation use no cookies, advertising or visitor analytics. Local storage keeps shopping features you use, including your basket, filters, saved items, shelf checks and fees. Clear site data to remove them. Personal offline copies are separate files. The local launcher disables routine HTTP access logs.
+The app and API documentation use no cookies, advertising or visitor analytics. Local storage keeps shopping features you use, including your basket, filters, saved searches, saved items, shelf checks and fees. Clear site data to remove them. Personal offline copies are separate files. The local launcher disables routine HTTP access logs.
 
 Product pictures load through the local server from selected public image hosts. The server may request the pictured product from its supplier without sending your browser cookies, search terms or page URL. Disable photos in **Butikker → Privatliv og produktbilleder**. Explicit missing-barcode lookups can send a barcode to Madpris. Following an external link opens the supplier’s site under its own policies.
 

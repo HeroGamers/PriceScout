@@ -564,6 +564,9 @@ def build():
             raise ValueError(
                 "Substantial coverage loss. Inspect --cached --preview before publishing."
             )
+    ledger.daily_observations(
+        items, DATA / "history.sqlite", day, preview="--preview" in sys.argv
+    )
     out = {
         "stores": chains,
         "directory": branches.load(chains, day),
