@@ -13,9 +13,9 @@ from threading import Lock
 from zoneinfo import ZoneInfo
 
 import httpx
+from pricescout_collectors import COLLECTORS, Offer
 
 import checks
-import coop
 import extra
 import flyer_history
 import ledger
@@ -137,12 +137,6 @@ def download():
             raise ValueError("No current or future promotions")
         save(DATA / "hverdag.json", doc)
 
-    def coop_page(key):
-        text = client.get(coop.home(key)).raise_for_status().text
-        if not list(coop.parse(key, text, stamp)):
-            raise ValueError("No Coop cards")
-        save(DATA / f"{key}.html", text)
-
     def daglige(key, path):
         feed = json_get(
             f"https://dagligepriser.dk/data/latest-canonical.{key}.compressed.json"
@@ -159,12 +153,6 @@ def download():
         if count < 100:
             raise ValueError("Too few usable prices")
         save(path, feed)
-
-    def abc():
-        text = client.get("https://www.abc-lavpris.dk/").raise_for_status().text
-        if "astro-island" not in text or "offers" not in text:
-            raise ValueError("Missing ABC cards")
-        save(DATA / "abc.html", text)
 
     def rema():
         rows = []
@@ -220,8 +208,15 @@ def download():
         attempt("bilkatogo-live", bilkatogo.collect, client, stamp)
         for key in print_flyers.SITES:
             attempt("print-" + key, print_flyers.collect, client, key, stamp)
-        for key in coop.CHAINS:
-            attempt(key, coop_page, key)
+        for collector in COLLECTORS.values():
+            if collector.market == "DK":
+                attempt(
+                    collector.id.removeprefix("dk."),
+                    collector.collect,
+                    client,
+                    DATA,
+                    date.fromisoformat(stamp),
+                )
         for key in STORES:
             attempt("daglige-" + key, daglige, key, DATA / f"{key}.json")
             time.sleep(1.5)
@@ -232,7 +227,6 @@ def download():
         ):
             attempt("nemlig-archive", daglige, "nemlig", archive_path)
         attempt("rema-live", rema)
-        attempt("abc", abc)
         attempt("branch-addresses", branches.collect, client, stamp)
         for chain in salling_flyers.SITES:
             attempt("weekly-" + chain, salling_flyers.collect, client, chain, stamp)
@@ -303,6 +297,31 @@ def rema_terms(price):
         else None,
         "basis": price["compare_unit"],
     }
+
+
+def catalogue_offer(offer: Offer) -> dict:
+    """Translate a validated observation to the existing DK snapshot format."""
+    if offer.currency != "DKK":
+        raise ValueError("Unexpected currency for DK")
+    row = {
+        "id": offer.id,
+        "store": offer.store,
+        "name": offer.name,
+        "sourceDay": offer.observed.isoformat(),
+        "price": offer.price,
+        "codes": [],
+        "qty": 0,
+        "unit": "",
+        "sale": True,
+        "h": [[offer.observed.strftime("%Y%m%d"), offer.price]],
+        "link": offer.link,
+        "image": offer.image,
+    }
+    if offer.limit is not None:
+        row["limit"] = offer.limit
+    if offer.ends:
+        row["ends"] = offer.ends.isoformat()
+    return row
 
 
 def build():
@@ -429,26 +448,13 @@ def build():
     chains = {k: v for k, v in STORES.items() if k in dates}
     items = [active_on(i, day) if i.get("future") else i for i in items]
     items = [i for i in items if calendar_status(i, day) == "current"]
-    for k, label in coop.CHAINS.items():
-        path = DATA / f"{k}.html"
-        if path.exists():
-            stamp = (
-                datetime.fromtimestamp(
-                    path.stat().st_mtime, ZoneInfo("Europe/Copenhagen")
-                )
-                .date()
-                .isoformat()
-            )
-            if (date.fromisoformat(day) - date.fromisoformat(stamp)).days > 1:
-                continue
-            offers = list(coop.parse(k, path.read_text(), stamp))
-            for offer in offers:
-                offer["sourceDay"] = stamp
-            if offers:
-                print(k, len(offers))
-                chains[k] = label
-                dates[k] = stamp
-                items.extend(offers)
+    for collector in COLLECTORS.values():
+        if collector.market != "DK":
+            continue
+        for offer in collector.cached(DATA, date.fromisoformat(day)):
+            chains[offer.store] = collector.label
+            dates[offer.store] = offer.observed.isoformat()
+            items.append(catalogue_offer(offer))
     for k, label, more in [
         ("lidl", "Lidl", extra.lidl(day)),
         ("nemlig", "Nemlig", extra.online(day)),
@@ -462,19 +468,6 @@ def build():
                 row["qty"], row["unit"] = measure(row["name"])
             row["h"] = [[row["sourceDay"].replace("-", ""), row["price"]]]
             items.append(row)
-    path = DATA / "abc.html"
-    if path.exists():
-        stamp = (
-            datetime.fromtimestamp(path.stat().st_mtime, ZoneInfo("Europe/Copenhagen"))
-            .date()
-            .isoformat()
-        )
-        cards = list(extra.abc(path, stamp))
-        cards = [r for r in cards if r.get("ends", "") >= day]
-        if cards:
-            dates["abc"] = stamp
-            chains["abc"] = "ABC Lavpris"
-            items.extend(cards)
     for row in items:
         if (
             row.get("link")

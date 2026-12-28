@@ -241,36 +241,6 @@ def lidl(day=None):
     return list(rows.values())
 
 
-def abc(path, day):
-    nodes = BeautifulSoup(path.read_text(), "html.parser").select("astro-island[props]")
-    for node in nodes:
-        props = json.loads(str(node["props"]))
-        if "offers" not in props:
-            continue
-        for _, offer in props["offers"][1]:
-            if not offer.get("listItem"):
-                continue
-            item = offer["listItem"][1]
-            end = item["validTo"][1]
-            p = round(item["price"][1] * 100)
-            if day <= end and p > 0:
-                yield {
-                    "id": item["offerId"][1],
-                    "store": "abc",
-                    "sourceDay": day,
-                    "name": item["heading"][1] + " · Se pakning på tilbudsbilledet",
-                    "price": p,
-                    "image": item["largeImageUrl"][1],
-                    "link": item["largeImageUrl"][1],
-                    "ends": end,
-                    "codes": [],
-                    "qty": 0,
-                    "unit": "",
-                    "h": [[day.replace("-", ""), p]],
-                    "sale": True,
-                }
-
-
 FLYERS = {
     "Netto": "netto",
     "Føtex": "fotex",

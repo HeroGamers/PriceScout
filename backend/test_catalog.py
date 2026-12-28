@@ -1,5 +1,8 @@
+from datetime import date
+
+from pricescout_collectors.dk import coop
+
 import catalog
-import coop
 
 
 def test_refresh_overlaps_hosts_and_serializes_nemlig(tmp_path, monkeypatch):
@@ -10,7 +13,7 @@ def test_refresh_overlaps_hosts_and_serializes_nemlig(tmp_path, monkeypatch):
 
     monkeypatch.setattr(catalog, "DATA", tmp_path)
     monkeypatch.setattr(catalog, "STORES", {})
-    monkeypatch.setattr(coop, "CHAINS", {})
+    monkeypatch.setattr(catalog, "COLLECTORS", {})
     (tmp_path / "nemlig-archive.json").write_text("{}")
     for source, attr in [
         (catalog.pantry, "DEPARTMENTS"),
@@ -134,7 +137,10 @@ def test_historical():
 
 def test_coop():
     html = '<div class="offer-wrapper"><div class="offer"><a class="image-wrapper" href="/avis/?view_id=1234"></a><p class="price">39 <span class="superscript">95</span></p><p class="header"><b>Pepsi Max</b></p><p class="info-text">Maks. 6 pakker</p></div></div>'
-    result = list(coop.parse("brugsen", html * 2, "2026-12-27"))
+    result = [
+        catalog.catalogue_offer(o)
+        for o in coop.parse("brugsen", html * 2, date(2026, 12, 27))
+    ]
     assert len(result) == 1
     assert result[0]["price"] == 3995
     assert result[0]["limit"] == 6

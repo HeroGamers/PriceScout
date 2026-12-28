@@ -8,7 +8,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import coop
+from pricescout_collectors.dk import coop
+
 from products import fold
 from sources.cache import save
 from sources.leaflets import price_terms

@@ -24,6 +24,26 @@ Retailer feeds → Adapters → Validation → Worker
 
 The Python package owns identity, eligibility, price arithmetic and comparison decisions. It accepts typed requests and injected storage, clock and source interfaces. No web server is required to call it from a test, notebook or CLI. HTTP, CLI and MCP translate requests, apply caller permissions and serialise the same results. Collection jobs use the same services to record observations.
 
+### Current package boundaries
+
+PriceScout uses one repository. The Python workspace lives in `backend/` so
+the launcher, API, MCP and collection commands share the existing environment
+and lockfile. The SvelteKit application keeps its own npm lockfile.
+
+The first standalone workspace package is
+[pricescout-collectors](../backend/packages/collectors/README.md).
+It depends on HTTPX and Beautiful Soup. Its registry exposes four Coop
+storefronts and ABC Lavpris. A collector validates each downloaded page before
+replacing the cache. Reading the cache returns immutable offers without network
+access. The CLI writes JSON Lines and the catalogue builder translates the
+same observations into snapshot rows. Matching and history stay in the backend.
+
+The remaining adapters migrate incrementally. Keep specialised capabilities
+such as publication discovery, barcode lookups and member prices separate
+until the common model can preserve their conditions. SQLite and compressed
+snapshots remain the current local storage. The layout below describes future
+boundaries and does not require separate repositories or server processes.
+
 ### Proposed repository layout
 
 ```text

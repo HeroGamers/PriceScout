@@ -9,7 +9,8 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-import coop
+from pricescout_collectors.dk import coop
+
 from sources.cache import save
 from sources.incito import ZONE, clean, key
 from sources.leaflets import price_terms, window

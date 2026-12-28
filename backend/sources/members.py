@@ -10,8 +10,8 @@ import time
 from datetime import date, datetime, timedelta
 
 from bs4 import BeautifulSoup
+from pricescout_collectors.dk import coop
 
-import coop
 from products import measure, ore
 from sources.cache import save
 from sources.grocers import dkk, text

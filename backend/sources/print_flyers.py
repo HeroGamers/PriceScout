@@ -13,8 +13,8 @@ from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
+from pricescout_collectors.dk import coop
 
-import coop
 from products import fold, measure
 from sources.cache import retry_after, save
 from sources.salling_flyers import cents, consistent, cover_window

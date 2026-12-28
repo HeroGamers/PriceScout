@@ -1,0 +1,14 @@
+[project]
+name = "pricescout-collectors"
+version = "0.1.0"
+readme = "README.md"
+description = "Standalone PriceScout retailer offer collectors"
+requires-python = ">=3.13"
+dependencies = ["beautifulsoup4>=4.15.0", "httpx>=0.29.0"]
+
+[project.scripts]
+pricescout = "pricescout_collectors.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.10,<0.14"]
+build-backend = "uv_build"

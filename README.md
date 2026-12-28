@@ -62,6 +62,17 @@ The app and API documentation use no cookies, advertising or visitor analytics. 
 
 Product pictures load through the local server from selected public image hosts. The server may request the pictured product from its supplier without sending your browser cookies, search terms or page URL. Disable photos in **Butikker → Privatliv og produktbilleder**. Explicit missing-barcode lookups can send a barcode to Madpris. Following an external link opens the supplier’s site under its own policies.
 
+## Try a collector without a full import
+
+Run a synthetic Coop offer through the same parser as the catalogue from the repository root.
+
+```sh
+(cd backend && uv run --locked --extra agents pricescout collect dk.brugsen \
+  --fixture packages/collectors/tests/fixtures/coop.html --day 2026-12-28)
+```
+
+The [collector guide](backend/packages/collectors/README.md) covers standalone installation, JSON Lines output, caching and adding a retailer.
+
 ## Start the beta
 
 Tested with Python 3.13, uv, Node 24 and npm. From the project root, build the interface and create the initial snapshot. The first collection uses public sources and can take over an hour with all shops enabled. The optional SPARtid and Min Købmand reader uses the frontend's Playwright dependency and system Chromium. Set `CHROMIUM` to the browser executable if needed. Skip the collection command if you already have `data/dk.gz`.

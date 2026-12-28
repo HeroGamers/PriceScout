@@ -5,6 +5,8 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
+from ..base import Offer
+
 CHAINS = {
     "kvickly": "Kvickly",
     "brugsen": "Brugsen",
@@ -40,17 +42,15 @@ def parse(store, html, day):
             continue
         desc = info.get_text(" ", strip=True) if info else ""
         cap = re.search(r"Maks\. (\d+) ", desc)
-        yield {
-            "id": store + "-" + m[1],
-            "store": store,
-            "name": name.get_text(strip=True).strip("*") + " · " + desc,
-            "price": p,
-            "codes": [],
-            "qty": 0,
-            "unit": "",
-            "sale": True,
-            "h": [[day.replace("-", ""), p]],
-            "link": url,
-            "image": urljoin(home(store), str(img.get("data-src"))) if img else None,
-            "limit": int(cap[1]) if cap else None,
-        }
+        yield Offer(
+            id=store + "-" + m[1],
+            store=store,
+            name=name.get_text(strip=True).strip("*") + " · " + desc,
+            price=p,
+            observed=day,
+            link=url,
+            image=urljoin(home(store), str(img["data-src"]))
+            if img and img.get("data-src")
+            else None,
+            limit=int(cap[1]) if cap else None,
+        )
