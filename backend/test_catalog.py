@@ -42,6 +42,16 @@ def test_refresh_overlaps_hosts_and_serializes_nemlig(tmp_path, monkeypatch):
     ]:
         monkeypatch.setattr(mod, name, lambda client: None)
 
+    # These use additional arguments and may launch a browser or touch live caches.
+    for source in (
+        catalog.bilkatogo,
+        catalog.flyer_history,
+        catalog.branches,
+        catalog.print_flyers,
+        catalog.salling_flyers,
+    ):
+        monkeypatch.setattr(source, "collect", lambda *args: None)
+
     barrier = Barrier(4, timeout=5)
     clients = {}
     chain = []
