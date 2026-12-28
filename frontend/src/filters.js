@@ -51,6 +51,7 @@ export const sourceName = (i, stores) => {
   if (i.source === "coop-member") return "Coop Medlem";
   if (i.source === "netto-plus") return "Netto+";
   if (i.source === "wolt") return "Wolt · " + i.branch;
+  if (i.source === "etilbudsavis") return "eTilbudsavis · København";
   if (i.source === "minetilbud") return "MineTilbud";
   if (i.source === "tilbudsugen") return "Tilbudsugen";
   if (i.source === "madpris") return "Madpris";

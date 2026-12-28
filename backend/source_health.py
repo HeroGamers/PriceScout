@@ -6,7 +6,14 @@ from collections import Counter, defaultdict
 from market import Scope
 from pricing import evidence
 
-AGGREGATORS = {"hverdag", "minetilbud", "tilbudsugen", "madpris", "dagligepriser"}
+AGGREGATORS = {
+    "etilbudsavis",
+    "hverdag",
+    "minetilbud",
+    "tilbudsugen",
+    "madpris",
+    "dagligepriser",
+}
 
 
 def coverage(index):

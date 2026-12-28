@@ -2802,9 +2802,11 @@
         {:else if i.link}<a href={i.link} target="_blank" rel="noreferrer">
             {i.shelfLink
               ? translate("Se hylden hos butikken")
-              : i.source === "tilbudsugen"
-                ? translate("Se tilbuddet")
-                : translate("Se hos butikken")} ↗
+              : i.link.startsWith("https://etilbudsavis.dk/")
+                ? "eTilbudsavis"
+                : i.source === "tilbudsugen"
+                  ? translate("Se tilbuddet")
+                  : translate("Se hos butikken")} ↗
           </a>{/if}
         {#if i.flyer && !i.upcoming && weeklyFlyers[i.store]}
           <p>

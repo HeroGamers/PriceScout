@@ -7,6 +7,7 @@
     ({
       dagligepriser: "Daglige Priser",
       hverdag: "Hverdag",
+      etilbudsavis: "eTilbudsavis · København",
       tilbudsugen: "Tilbudsugen",
       minetilbud: "MineTilbud",
       madpris: "Madpris",

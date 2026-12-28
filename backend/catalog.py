@@ -31,6 +31,7 @@ from sources import (
     bilkatogo,
     branches,
     drinks,
+    etilbudsavis,
     grocers,
     incito,
     leaflets,
@@ -514,6 +515,7 @@ def build():
     leaflets.attach(items, upcoming, chains, dates, day)
     salling_flyers.attach(items, upcoming, day)
     print_flyers.attach(items, upcoming, chains, dates, day)
+    etilbudsavis.attach(items, upcoming, chains, dates, day)
     incito.attach(items, upcoming, day)
     for ad in items + upcoming:
         if ad.get("source") == "salling-flyer":
