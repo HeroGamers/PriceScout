@@ -157,3 +157,10 @@ Cache public results by market, scope, eligibility and query. Avoid sharing pers
 | 5. Expansion | Another category or market, optional PWA installation and evaluated forecasts | Add the extension without altering the observation model. Publish forecast performance before showing probabilities. |
 
 Open decisions include which second live source has adequate coverage and permissions, the software licence, which datasets can be shared, and how to tune freshness and gauge coverage thresholds using beta evidence.
+
+### Future TODO — optional on-device intelligence
+
+- [ ] Prototype semantic search and free-text shopping lists in the HTTPS-hosted SvelteKit site. Try Transformers.js in a Web Worker with WebGPU and a WebAssembly fallback. Keep ordinary shopping fully usable without a model or app installation.
+- [ ] Make downloads opt-in, show their size, serve model files from the same origin and let shoppers remove cached models. Keep prompts on the device and preview structured shopping requests before submitting them.
+- [ ] Reuse the [REST and MCP shopping operations](local-api.md) for verified prices, availability evidence and basket calculations. Keep model suggestions separate from confirmed product identities.
+- [ ] Compare Danish search quality against the [436-query benchmark](../research/README.md#everyday-search-checks). Measure download size, latency and peak memory on phones. Evaluate NobodyWho for offline catalogue enrichment or a future native integration if browser performance warrants it.
