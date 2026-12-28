@@ -1690,6 +1690,11 @@
                 "Samme stregkode og pakkestørrelse i mindst to valgte butikker. Vi sammenligner én pakke før pant og fragt. Prisen skal slå den næstbilligste butik og matche eller slå den laveste registrerede pris. Vi vægter forskellen til den historiske median og til næste butik. 90-dages lavpriser får ekstra vægt. Vi har ikke priser for alle dage.",
               )}
             </p>
+            <p>
+              {translate(
+                "Fra venstre mod højre frem til i går viser høje grønne streger dage på eller under den viste pris. Korte grå streger viser højere priser. Huller betyder manglende data. Vi tæller priser, hvor du sparer højst 10 % ved at købe i dag, eller den tidligere lavpris, hvis dagens besparelse er større.",
+              )}
+            </p>
           </details>
         {:else if home && !showUpcoming && storeCount < 2}
           <p class="group-hint">
@@ -2072,6 +2077,50 @@
                     {/if}
                   </small>
                   {#if deal}
+                    <small class="deal-history">
+                      {#if deal.changeFromLow === 0}
+                        {translate(
+                          deal.comparisonDays === 90
+                            ? "Samme som 90-dages lavpris"
+                            : "Samme som 30-dages lavpris",
+                        )}
+                      {:else}
+                        <b>{money(Math.abs(deal.changeFromLow))} kr.</b>
+                        {translate(deal.changeFromLow > 0 ? "over" : "under")}
+                        {translate(
+                          deal.comparisonDays === 90
+                            ? "90-dages lavpris"
+                            : "30-dages lavpris",
+                        )}
+                        {#if deal.priorLow !== deal.threshold}
+                          <span>({money(deal.priorLow)} kr.)</span>
+                        {/if}
+                      {/if}
+                    </small>
+                    <svg
+                      class="deal-timeline"
+                      viewBox="0 0 {deal.comparisonDays} 14"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      {#each deal.timeline as low, index}
+                        {#if low !== null}
+                          <rect
+                            x={index}
+                            y={low ? 0 : 9}
+                            width="0.88"
+                            height={low ? 14 : 5}
+                            fill={low ? "var(--green)" : "var(--grey)"}
+                          />
+                        {/if}
+                      {/each}
+                    </svg>
+                    <small class="deal-frequency">
+                      ≤ {money(deal.threshold)} kr. · {deal.lowDates}
+                      {translate("ud af")}
+                      {deal.observedDates}
+                      {translate("registrerede dage")}
+                    </small>
                     <small class="deal-gap">
                       {translate("Spar")}
                       {money(deal.other - i.price)} kr. · {deal.count}

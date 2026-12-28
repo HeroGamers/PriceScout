@@ -2467,6 +2467,9 @@ test("best offers require a clear lead over another selected store for the same 
   assert.equal(result.size, 1);
   const [offer] = result.values();
   assert.equal(offer.days, 30);
+  assert.equal(offer.comparisonDays, 30);
+  assert.equal(offer.priorLow, 1100);
+  assert.equal(offer.changeFromLow, -300);
   assert.equal(offer.other, 1050);
   assert.equal(offer.count, 2);
   assert.equal(rank([base, { ...rival, h: [["20261223", 750]] }]).size, 0);
@@ -2506,10 +2509,16 @@ test("90-day lows outrank otherwise equal 30-day lows and observations are dedup
     day,
   );
   assert.deepEqual(
-    [...ranked].map(([row, deal]) => [row.id, deal.days, deal.median]),
+    [...ranked].map(([row, deal]) => [
+      row.id,
+      deal.days,
+      deal.median,
+      deal.comparisonDays,
+      deal.changeFromLow,
+    ]),
     [
-      ["a1", 90, 1000],
-      ["a0", 30, 1000],
+      ["a1", 90, 1000, 90, 0],
+      ["a0", 30, 1000, 90, 50],
     ],
   );
 });
@@ -2546,6 +2555,41 @@ test("best offers account for observed daily prices and reject ambiguous competi
     );
   };
   assert.equal(rank(a, b).size, 1);
+  const [record] = rank(a, {
+    ...b,
+    dailyRuns: [
+      [end - 91, end - 91, 300],
+      [end - 90, end - 90, 850],
+      ...b.dailyRuns,
+      [end, end, 700],
+    ],
+  }).values();
+  assert.equal(record.comparisonDays, 90);
+  assert.equal(record.priorLow, 850);
+  assert.equal(record.timeline.length, 90);
+  assert.equal(record.timeline[0], true);
+  assert.deepEqual(record.timeline.slice(-4), [false, false, null, null]);
+  assert.equal(record.changeFromLow, -150);
+  assert.deepEqual(
+    [record.threshold, record.lowDates, record.observedDates],
+    [850, 1, 5],
+  );
+  const [recurring] = rank(
+    { ...a, price: 900, dailyRuns: [[end - 15, end - 10, 1000]] },
+    {
+      ...b,
+      price: 1500,
+      dailyRuns: [
+        [end - 90, end - 1, 1500],
+        [end - 15, end - 15, 999],
+        [end - 2, end - 2, 1001],
+      ],
+    },
+  ).values();
+  assert.deepEqual(
+    [recurring.threshold, recurring.lowDates, recurring.observedDates],
+    [1000, 6, 90],
+  );
   assert.equal(
     rank(a, b, {
       ...b,

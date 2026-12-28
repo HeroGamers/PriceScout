@@ -176,8 +176,9 @@ export function bestOffers(items, byCode, stores, settings, day) {
     const recent = [...lows].filter(([d]) => d >= end - 30).map(([, p]) => p);
     const prices = [...lows.values()].sort((a, b) => a - b);
     if (prices.length < 3 || !recent.length) continue;
+    const comparisonDays = prices.length > recent.length ? 90 : 30;
     const days =
-      prices.length > recent.length && winner.price <= prices[0]
+      comparisonDays === 90 && winner.price <= prices[0]
         ? 90
         : recent.length >= 3 && winner.price <= Math.min(...recent)
           ? 30
@@ -186,12 +187,32 @@ export function bestOffers(items, byCode, stores, settings, day) {
     const median =
       prices.length % 2 ? prices[mid] : (prices[mid] + prices[mid - 1]) / 2;
     if (!days || winner.price >= median) continue;
+    // Include prices where today's saving would have been at most 10%.
+    // Show an actual observed price, falling back to the closest prior low.
+    const threshold =
+      prices.findLast((p) => 9 * p <= 10 * winner.price) ?? prices[0];
     const gap = 1 - winner.price / other.price;
     const discount = 1 - winner.price / median;
     const score = 0.6 * discount + 0.4 * gap + (days === 90 ? 0.1 : 0);
     ranked.push([
       winner,
-      { score, days, median, other: other.price, count: shops.size },
+      {
+        score,
+        days,
+        median,
+        other: other.price,
+        count: shops.size,
+        comparisonDays,
+        timeline: Array.from({ length: comparisonDays }, (_, index) => {
+          const price = lows.get(end - comparisonDays + index);
+          return price == null ? null : price <= threshold;
+        }),
+        threshold,
+        lowDates: prices.filter((p) => p <= threshold).length,
+        observedDates: prices.length,
+        priorLow: prices[0],
+        changeFromLow: winner.price - prices[0],
+      },
     ]);
   }
   ranked.sort(

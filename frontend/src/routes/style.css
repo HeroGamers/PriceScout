@@ -1451,6 +1451,25 @@ dialog .membership {
 .offer-tabs button:disabled {
   opacity: 0.55;
 }
+.grid .deal-timeline {
+  display: block;
+  width: 100%;
+  height: 14px;
+  margin: 6px 0 2px;
+  background: linear-gradient(var(--line), var(--line)) bottom / 100% 1px
+    no-repeat;
+}
+.grid .deal-history {
+  margin-top: 6px;
+}
+.grid .deal-history,
+.grid .deal-frequency {
+  font-size: 12px;
+}
+.deal-history b,
+.deal-history span {
+  white-space: nowrap;
+}
 .grid .copy .deal-gap {
   color: var(--green);
   font-weight: 650;

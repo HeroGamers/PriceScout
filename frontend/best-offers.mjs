@@ -10,7 +10,7 @@ try {
   for (const width of [375, 1280]) {
     const mobile = width === 375;
     const p = await browser.newPage({
-      viewport: { width, height: 900 },
+      viewport: { width, height: mobile ? 1060 : 1140 },
       colorScheme: mobile ? "dark" : "light",
     });
     await skipImages(p, mobile ? "en-GB" : "da-DK");
@@ -29,6 +29,30 @@ try {
       await p.locator(".grid article").count(),
       await p.locator(".grid .deal-gap").count(),
     );
+    const comparisons = await p.locator(".grid .deal-history").allInnerTexts();
+    assert.equal(comparisons.length, await p.locator(".grid article").count());
+    for (const text of comparisons)
+      assert.match(
+        text,
+        mobile
+          ? /(Matches|kr. (above|below)) (30|90)-day low/
+          : /(Samme som|kr. (over|under)) (30|90)-dages lavpris/,
+      );
+    const frequencies = await p
+      .locator(".grid .deal-frequency")
+      .allInnerTexts();
+    assert.equal(frequencies.length, comparisons.length);
+    for (const text of frequencies)
+      assert.match(
+        text,
+        mobile
+          ? /≤ .* kr. · \d+ of \d+ tracked days/
+          : /≤ .* kr. · \d+ ud af \d+ registrerede dage/,
+      );
+    for (const chart of await p.locator(".deal-timeline").all()) {
+      assert.ok(await chart.isVisible());
+      assert.ok(await chart.locator('rect[height="14"]').count());
+    }
     if (process.env.SHOTS)
       await p.screenshot({
         path:

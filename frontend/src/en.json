@@ -873,5 +873,12 @@
   "Ingen tilbud med nok prishistorik og en lavere pris end de andre butikker. Prøv Alle tilbud.": "No offers beat the other stores with enough price history. Try All offers.",
   "Lavest · 90 d.": "90-day low",
   "Lavest · 30 d.": "30-day low",
-  "Besparelse i forhold til næstbilligste butik ·": "Savings vs. the next cheapest store ·"
+  "Besparelse i forhold til næstbilligste butik ·": "Savings vs. the next cheapest store ·",
+  "Fra venstre mod højre frem til i går viser høje grønne streger dage på eller under den viste pris. Korte grå streger viser højere priser. Huller betyder manglende data. Vi tæller priser, hvor du sparer højst 10 % ved at købe i dag, eller den tidligere lavpris, hvis dagens besparelse er større.": "Read left to right through yesterday. Tall green bars show days at or below the price shown. Short grey bars show higher prices. Gaps mean no data. We count prices where buying today saves up to 10%, or the previous low if today saves more.",
+  "ud af": "of",
+  "registrerede dage": "tracked days",
+  "Samme som 90-dages lavpris": "Matches 90-day low",
+  "Samme som 30-dages lavpris": "Matches 30-day low",
+  "90-dages lavpris": "90-day low",
+  "30-dages lavpris": "30-day low"
 }

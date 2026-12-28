@@ -18,6 +18,8 @@ A free Danish grocery comparison app for phones, desktop browsers and agents. Th
 
 Clear the search box and choose **Best**. Each card shows a marked offer, its recorded 30- or 90-day low, the number of comparable shops and the saving against the next cheapest selected shop for one pack before fees and deposits. Tap a card to check other stores, conditions and history. **All offers** keeps the broader feed available and opens automatically with only one shop selected.
 
+Cards compare today with the previous 90-day low, using a labelled 30-day comparison if only recent data exists. The next line counts tracked days at or below a nearby price. We use the highest observed price where buying today saves at most 10%, or the previous low if today beats every price by more than 10%. For example, a 9 kr. deal might show **≤ 10 kr. · 21 of 86 tracked days**. Read the timeline left to right through yesterday. Tall green bars mark those days, short grey bars mark higher prices and gaps mean missing observations.
+
 The ranking requires a unique lowest price and matching pack sizes with one shared unrestricted barcode. It excludes stale prices, preorders and uncertain variants. Ordinary shelf prices can be comparison points. Shop, area, channel and membership filters still apply.
 
 For each observed date we take the lowest recorded price across matching listings, excluding today and leaving gaps unfilled. At least three dates are required, including one in the last month. A 90-day low needs evidence older than 30 days too. Otherwise a 30-day low needs three dates in that window. The offer must beat the 90-day median. The score weights the percentage below that median at 60% and the percentage below the next shop at 40%, with a ten-point bonus for a 90-day low.
