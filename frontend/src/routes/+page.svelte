@@ -38,6 +38,7 @@
     readPieces,
   } from "../packs.js";
   import ListPlanner from "../ListPlanner.svelte";
+  import TripPlanner from "../TripPlanner.svelte";
   import BasketPlans from "../BasketPlans.svelte";
   import StoreFees from "../StoreFees.svelte";
   import {
@@ -1406,6 +1407,16 @@
         onselect={(i) => show("details", i)}
         onfilters={() => show("stores")}
       />
+      {#if !portable}<TripPlanner
+          {cart}
+          {done}
+          {settings}
+          {stores}
+          {fees}
+          {day}
+          {draft}
+          {index}
+        />{/if}
       <StoreFees
         {fees}
         {lines}

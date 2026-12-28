@@ -32,8 +32,8 @@ try {
   await plans.waitFor();
   const text = await list.innerText();
   console.log(text.slice(0, 660));
-  assert.match(text, /114,92 kr/);
-  assert.match(text, /14,18 kr/);
+  assert.match(text, /102,97 kr/);
+  assert.match(text, /14,98 kr/);
   assert.match(text, /REMA 1000/);
   assert.match(text, /Løvbjerg/);
   assert.equal(await list.locator(".choice").count(), 3);
@@ -55,7 +55,7 @@ try {
       await list.screenshot({ path: "/tmp/ps2/list" + width + ".png" });
   }
   await p.setViewportSize({ width: 360, height: 800 });
-  await plans.selectOption({ index: 1 });
+  await plans.selectOption({ label: "SPAR · 129,10 kr." });
   assert.match(await list.innerText(), /129,10 kr/);
   assert.match(await list.innerText(), /SPAR/);
   await list.locator(".choice-product").first().click();
@@ -70,7 +70,7 @@ try {
   await button("Beregn priser").click();
   await button("Tilføj listen til kurven").click();
   await p.locator(".total").waitFor();
-  assert.match(await p.locator(".total").innerText(), /114,92 kr/);
+  assert.match(await p.locator(".total").innerText(), /102,97 kr/);
   await button("Fortryd").click();
   assert.equal(await p.locator(".total").count(), 0);
   await open.click();

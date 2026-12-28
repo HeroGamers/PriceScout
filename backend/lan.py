@@ -6,7 +6,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import IPv4Interface, ip_address
 from urllib.parse import urlsplit
 
-POST_PATHS = {"/api/v1/checks", "/api/v1/offers/batch", "/api/v1/baskets/quote"}
+POST_PATHS = {
+    "/api/v1/checks",
+    "/api/v1/offers/batch",
+    "/api/v1/baskets/quote",
+    "/api/v1/baskets/plan",
+    "/api/v1/comparisons",
+}
 PORT = 8767
 
 

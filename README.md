@@ -40,6 +40,14 @@ Try **Kurv → Beregn fra liste**. Enter up to 30 lines or try the sample list. 
 
 A leading quantity like `2 l` requests at least that much in whole packs. A trailing size like `minimælk 1 l` narrows the product search to that pack. Use `2 x` for two packs, `8 dåser` for eight cans or `8 flasker` for eight bottles. Check the names and purchase conditions, change a selection with **Skift vare**, then add a plan. The browser does the calculations locally. Missing lines are marked before you buy.
 
+### Plan shopping across dates
+
+With a list or basket, open **Kurv → Planlæg indkøb** (Basket → Plan shopping). Choose a deadline, budget, trip limit and minimum worthwhile saving. Click **Compare trips** to send the selected list, store filters and fee estimates to your local PriceScout API. It does not save the plan. This calculation needs the connected site.
+
+Compare buying today with the recommended, cheapest and fewest-trip options. Each shop visit counts separately. The dated calculation excludes unconfirmed flyer variants, so it can differ from the offline estimate. Copy the dated plan or open each trip’s basket link. Prices refresh when the link opens.
+
+[Mobile example](docs/images/trips-mobile.png) · [Desktop example](docs/images/trips-desktop.png) · [REST and MCP planning guide](docs/local-api.md#plan-a-week-of-shopping)
+
 ### Compare the cost of a trip
 
 Use **Kurv → Fragt og transport** to enter a fixed estimate for a seller. You could include packing, delivery or the cost of driving there. Your basket and **Beregn fra liste** count this once per shop. The comparison ranks baskets before pant and also shows the payment with known pant. Unconfigured stores add zero. Check minimum orders, availability and checkout fees with the shop.

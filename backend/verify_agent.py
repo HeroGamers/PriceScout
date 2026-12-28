@@ -186,6 +186,44 @@ async def run():
             basket={"lines": [{"id": "unknown", "query": "notarealfoodxyz"}]},
         )
         assert not incomplete["complete"] and incomplete["missing"]
+        compact = await call("compare_prices", item_id=sku, compact=True)
+        assert len(compact["quantity"]["now"]) <= 3 and "same_code" not in compact
+        prompts = await client.list_prompts()
+        assert {p.name for p in prompts.prompts} >= {
+            "meal_plan",
+            "deal_hunt",
+            "shopping_trips",
+        }
+        prompt = await client.get_prompt("shopping_trips", {"preferences": "two shops"})
+        assert prompt.messages
+        assert (await call("resolve_listing", item_id=sku))["status"] == "current"
+        assert (await call("source_coverage", store=item["store"]))["stores"]
+        await call("search_flyer_history", q="Pepsi Max")
+        categories = await call("browse_categories")
+        assert categories["items"]
+        await call("browse_categories", category=categories["items"][0]["category"])
+        await call("find_deals", limit=3)
+        await call("food_label", item_id=sku)
+        evaluation = await call("evaluate_price", item_id=sku, price=1000)
+        assert evaluation["evaluated_price"] == 1000
+        comparisons = await call("compare_batch", comparison={"item_ids": [sku]})
+        assert comparisons["items"][0]["offers"]
+        timed = await call(
+            "plan_shopping",
+            plan={
+                "from": stores["day"],
+                "items": [{"item_id": sku, "amount": 8}],
+                "budget": 50000,
+                "stores": [item["store"]],
+                "store_fees": {item["store"]: 2995},
+            },
+        )
+        assert timed["complete"] and timed["within_budget"]
+        trip = timed["plans"][timed["today"]]["trips"][0]
+        assert (
+            trip["total"] == charged["total"]
+            and trip["basket_url"] == charged["basket_url"]
+        )
         failed = await client.call_tool(
             "compare_prices", {"item_id": "invalid-item-99"}
         )

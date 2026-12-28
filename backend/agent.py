@@ -10,8 +10,10 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
+from insights import CompareBatch
 from planner import Basket, Batch, Fee, Filters, StoreID
 from references import share_origin
+from shopping import Shopping
 
 API = "http://127.0.0.1:8765/api/v1/"
 ListingID = Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,119}$")]
@@ -45,6 +47,7 @@ def trim(value, origin=None):
         return value
     skip = {
         "image",
+        "dailyRuns",
         "h",
         "aliases",
         "legacyHistory",
@@ -68,8 +71,13 @@ def trim(value, origin=None):
 
 
 async def request(
-    path: str, filters: Filters | None = None, *, body: Batch | None = None, **params
+    path: str,
+    filters: Filters | None = None,
+    *,
+    body: Batch | Shopping | CompareBatch | None = None,
+    **params,
 ) -> dict[str, Any]:
+    params = {k: v for k, v in params.items() if v is not None}
     if filters:
         params.update(filters.model_dump(exclude_defaults=True))
     try:
@@ -79,7 +87,10 @@ async def request(
             response = (
                 await client.get(path, params=params)
                 if body is None
-                else await client.post(path, json=body.model_dump(exclude_none=True))
+                else await client.post(
+                    path,
+                    json=body.model_dump(exclude_none=True, mode="json", by_alias=True),
+                )
             )
     except httpx.HTTPError as error:
         raise ToolError(
@@ -161,15 +172,22 @@ async def compare_prices(
     item_id: ListingID,
     filters: Filters | None = None,
     packs: Annotated[int, Field(ge=1, le=999)] = 1,
+    compact: bool = False,
     store_fees: Annotated[dict[StoreID, Fee], Field(max_length=128)] | None = None,
 ) -> dict[str, Any]:
-    """Compare current and announced offers. Never substitute pack_conflicts or lower_price_leads. quantity prices whole packs of this size with known limits and multibuys. A beneficial split appears in quantity.two_stores, with a basket link. Optional store_fees are integer øre per seller. Pant is separate. Share quantity.product_url or quantity.share_url to open that count with the recipient's own filters and costs. first_lower requires confirmed identities and dates."""
+    """Compare current and announced offers. Use compact for a sample of quantity prices and first lower date. Never substitute pack_conflicts or lower_price_leads. quantity prices whole packs of this size with known limits and multibuys. A beneficial split appears in quantity.two_stores, with a basket link. Optional store_fees are integer øre per seller. Pant is separate. Share quantity.product_url or quantity.share_url to open that count with the recipient's own filters and costs. first_lower requires confirmed identities and dates."""
     data = await request(
         "items/" + quote(item_id, safe="") + "/offers",
         filters,
         packs=packs,
         fee=[f"{store}:{amount}" for store, amount in (store_fees or {}).items()],
     )
+    if compact:
+        prices = data["quantity"]
+        for key in ("now", "announced"):
+            prices[key + "_count"] = len(prices.get(key, []))
+            prices[key] = prices.get(key, [])[:3]
+        return {"day": data["day"], "item_id": item_id, "quantity": prices}
     for group in (data, data["upcoming"]):
         for key in ["same_code", "name_and_size", "other_sizes", "pack_conflicts"]:
             group[key + "_count"] = len(group[key])
@@ -265,6 +283,110 @@ async def quote_basket(basket: Basket) -> dict[str, Any]:
         if data.get(key):
             data[key].pop("assignments", None)
     return data
+
+
+@server.tool(annotations=READ_ONLY, structured_output=True)
+async def plan_shopping(plan: Shopping) -> dict[str, Any]:
+    """Turn agreed meals or a shopping list into dated trips. Use Danish queries, merge repeated quantities, pin item_id for exact packs. Only use approved alternatives. Dates are inclusive within 14 days of local day. Fees apply per shop visit. Budget and minimum_trip_saving are øre before pant. recommended, cheapest, today and fewest_trips index plans. Report missing lines, search_limited, membership, unknown storage, partial budgets and query matches. Never promise stock. Basket links reprice when opened. No price predictions enter totals."""
+    return await request("baskets/plan", body=plan)
+
+
+@server.tool(annotations=READ_ONLY, structured_output=True)
+async def compare_batch(comparison: CompareBatch) -> dict[str, Any]:
+    """Compare up to 20 listing IDs with current exact equivalents and prior price summaries. At most five offers per listing."""
+    return await request("comparisons", body=comparison)
+
+
+@server.tool(annotations=READ_ONLY, structured_output=True)
+async def find_deals(
+    q: str = "",
+    category: str = "",
+    filters: Filters | None = None,
+    days: Annotated[int, Field(ge=1, le=365)] = 90,
+    min_percent: Annotated[int, Field(ge=0, le=100)] = 15,
+    limit: PageSize = 8,
+    offset: Position = 0,
+) -> dict[str, Any]:
+    """Discover current deals vs the median of at least five previous price records. No query needed. These are historical comparisons, not retailer discount claims or daily coverage."""
+    return await request(
+        "deals",
+        filters,
+        q=q,
+        category=category,
+        days=days,
+        min_percent=min_percent,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@server.tool(annotations=READ_ONLY, structured_output=True)
+async def evaluate_price(
+    item_id: ListingID,
+    price: Annotated[int, Field(gt=0)] | None = None,
+    days: Annotated[int, Field(ge=1, le=365)] = 90,
+) -> dict[str, Any]:
+    """Rate today's or a supplied pack price in øre. Distinguish changes, actual observed days, and uncertain historical estimates. Use compare_prices for announced dates."""
+    return await request(f"items/{item_id}/evaluate", price=price, days=days)
+
+
+@server.tool(annotations=READ_ONLY, structured_output=True)
+async def browse_categories(
+    category: str = "",
+    filters: Filters | None = None,
+    limit: PageSize = 15,
+    offset: Position = 0,
+) -> dict[str, Any]:
+    """Discover category names, then pass an exact category to browse products by pack price. Some listings lack a category."""
+    return await request(
+        "categories", filters, category=category, limit=limit, offset=offset
+    )
+
+
+@server.tool(annotations=READ_ONLY, structured_output=True)
+async def food_label(item_id: ListingID) -> dict[str, Any]:
+    """Read cached Danish ingredient text and available nutrition and allergen declarations. Emphasis can include other terms. Absence means unknown. Never infer allergy safety. Cite source and verify packaging."""
+    return await request(f"items/{item_id}/label")
+
+
+@server.tool(annotations=READ_ONLY, structured_output=True)
+async def search_flyer_history(
+    q: Text, store: str = "", limit: PageSize = 10
+) -> dict[str, Any]:
+    """Search expired Danish flyer evidence. Revisions may duplicate a campaign. Never treat these as live prices."""
+    return await request("flyers/history", q=q, store=store, limit=limit)
+
+
+@server.tool(annotations=READ_ONLY, structured_output=True)
+async def source_coverage(store: str = "") -> dict[str, Any]:
+    """Inspect catalogue and flyer counts and stale prices. Coverage never proves completeness or stock."""
+    data = await request("sources")
+    rows = [r for r in data["stores"] if not store or r["store"] == store]
+    return {"day": data["day"], "stores": rows, "expired_ads": data["expired_ads"]}
+
+
+@server.tool(annotations=READ_ONLY, structured_output=True)
+async def resolve_listing(item_id: ListingID) -> dict[str, Any]:
+    """Resolve a saved ID. A retired item is evidence only. Check current same-barcode candidates for the intended pack."""
+    return await request(f"items/{item_id}/last-seen")
+
+
+@server.prompt()
+def meal_plan(preferences: str) -> str:
+    """Draft meals using the shopper's preferences and price the ingredients."""
+    return f"Use the conversation and these preferences to draft meals: {preferences}. Reuse leftovers. Check food_label where relevant, never assume allergy safety. Merge quantities, price_ingredients and verify a budget using plan_shopping. Highlight missing costs."
+
+
+@server.prompt()
+def deal_hunt(preferences: str) -> str:
+    """Look for historically inexpensive groceries."""
+    return f"Find deals for {preferences}. Use find_deals and compare_batch, then check announced offers via compare_prices. Separate measured history and predictions. Show store, pack and dates."
+
+
+@server.prompt()
+def shopping_trips(preferences: str) -> str:
+    """Convert the conversation into a timed shopping list."""
+    return f"Use our agreed items and these constraints: {preferences}. Check local day and shops via list_stores. Merge duplicate ingredients. Use plan_shopping and compare today, cheapest and fewest trips. Give dated lists, fees, deposits and links. Flag unresolved lines and approximate matches."
 
 
 if __name__ == "__main__":

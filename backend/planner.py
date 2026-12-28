@@ -120,48 +120,7 @@ def candidates(index: Market, line: Line, scope: Scope):
             rows = index.barcode(spec.code, scope)
         else:
             rows = index.search(text, scope, max_fat=line.max_fat_percent)
-    results: list[dict] = []
-    for row in rows:
-        if (
-            line.max_fat_percent
-            and not 0 < row.get("fatMax", 0) <= line.max_fat_percent
-        ):
-            continue
-        n = units(row, line.amount, line.unit)
-        total = cost(row, n) if n else None
-        status = "matched"
-        if index.stale(row):
-            status = "stale"
-        elif (
-            not n
-            or row.get("fromPrice")
-            or (row.get("sizeConflict") and line.item_id != row["id"])
-            or row.get("strengthConflict")
-            or row.get("variantConflict")
-            or row.get("variants")
-            or row.get("variableWeight")
-            or (
-                row.get("machineRead")
-                and not row.get("checkedRate")
-                and not row.get("bundle")
-            )
-        ):
-            status = "ambiguous"
-        elif total is None:
-            status = "limit"
-        if status != "matched":
-            total = None
-        results.append(
-            {
-                "row": row,
-                "packs": n,
-                "total": total,
-                "status": status,
-                "known_deposit": row["deposit"] * n
-                if n and row.get("deposit") is not None
-                else None,
-            }
-        )
+    results = [c for row in rows if (c := price_line(index, line, row))]
     return sorted(
         results,
         key=lambda c: (
@@ -172,6 +131,44 @@ def candidates(index: Market, line: Line, scope: Scope):
             c["row"]["price"],
         ),
     )
+
+
+def price_line(index: Market, line: Line, row):
+    if line.max_fat_percent and not 0 < row.get("fatMax", 0) <= line.max_fat_percent:
+        return None
+    n = units(row, line.amount, line.unit)
+    total = cost(row, n) if n else None
+    status = "matched"
+    if index.stale(row):
+        status = "stale"
+    elif (
+        not n
+        or row.get("fromPrice")
+        or (row.get("sizeConflict") and line.item_id != row["id"])
+        or row.get("strengthConflict")
+        or row.get("variantConflict")
+        or row.get("variants")
+        or row.get("variableWeight")
+        or (
+            row.get("machineRead")
+            and not row.get("checkedRate")
+            and not row.get("bundle")
+        )
+    ):
+        status = "ambiguous"
+    elif total is None:
+        status = "limit"
+    if status != "matched":
+        total = None
+    return {
+        "row": row,
+        "packs": n,
+        "total": total,
+        "status": status,
+        "known_deposit": row["deposit"] * n
+        if n and row.get("deposit") is not None
+        else None,
+    }
 
 
 def render_choice(index, c):

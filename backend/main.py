@@ -23,11 +23,14 @@ from pydantic import Field
 
 import checks
 import flyer_history
+import insights
+import labels
 import packs
 import photos
 import planner
 import product_groups
 import references
+import shopping
 import source_health
 import timing
 from catalog import DATA, ROOT, today
@@ -473,7 +476,7 @@ def item(item_id: str):
 def last_seen(item_id: str):
     """Resolve a saved or shared link, including recently retired listings.
 
-    Provides identifying details only. No expired price can be used as a quote.
+    Retired IDs include current barcode candidates where available. No expired price is quoted.
     """
     index = current()
     if row := index.rows.get(item_id):
@@ -486,7 +489,21 @@ def last_seen(item_id: str):
     )
     if not old:
         raise HTTPException(404, "Unknown product link")
-    return {"status": "retired", "listing": old}
+    candidates = {
+        r["id"]: r
+        for code in old["codes"]
+        for r in index.barcode(code)
+        if not index.stale(r)
+        and timing.specific(r)
+        and (not old["qty"] or (r["qty"], r["unit"]) == (old["qty"], old["unit"]))
+    }
+    return {
+        "status": "retired",
+        "listing": old,
+        "barcode_candidates": [
+            insights.summary(index, r) for r in list(candidates.values())[:10]
+        ],
+    }
 
 
 class OfferOptions(Filters):
@@ -617,6 +634,76 @@ def quote(request: Basket, response: Response):
     if set(request.store_fees).difference(market.stores):
         raise HTTPException(422, "Unknown seller in store_fees. See /api/v1/stores.")
     return planner.quote_basket(market, request)
+
+
+@app.post("/api/v1/baskets/plan", operation_id="plan_shopping")
+def plan_shopping(request: shopping.Shopping, response: Response):
+    """Plan confirmed purchases over 1–14 days. Totals and budgets are øre before refundable pant. Alternatives are indices into plans."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return shopping.plan_shopping(current(), request)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/api/v1/comparisons", operation_id="compare_batch")
+def compare_batch(request: insights.CompareBatch, response: Response):
+    """Up to five current same-code offers and historical summaries per listing."""
+    response.headers["Cache-Control"] = "no-store"
+    return insights.comparisons(current(), request)
+
+
+@app.get("/api/v1/items/{item_id}/evaluate", operation_id="evaluate_price")
+def evaluate_price(
+    item_id: str,
+    days: Annotated[int, Query(ge=1, le=365)] = 90,
+    price: Annotated[int | None, Query(gt=0)] = None,
+):
+    """Compare a pack price in øre to earlier change records and separate daily evidence."""
+    index = current()
+    return insights.evaluate(index, require_item(index, item_id), days, price)
+
+
+@app.get("/api/v1/items/{item_id}/label", operation_id="food_label")
+def food_label(item_id: str):
+    """Cached declaration and optional Open Food Facts evidence. Absence is unknown."""
+    index = current()
+    return labels.label(DATA, index, require_item(index, item_id))
+
+
+class Browse(Filters):
+    category: str = Field(default="", max_length=150)
+    limit: int = Field(default=15, ge=1, le=50)
+    offset: int = Field(default=0, ge=0, le=1000000)
+
+
+class Deals(Browse):
+    q: str = Field(default="", max_length=100)
+    days: int = Field(default=90, ge=1, le=365)
+    min_percent: int = Field(default=15, ge=0, le=100)
+
+
+@app.get("/api/v1/categories", operation_id="browse_categories")
+def browse_categories(params: Annotated[Browse, Query()]):
+    """List category names or current items in one category by pack price."""
+    return insights.browse(
+        current(), params.scope(), params.category, params.limit, params.offset
+    )
+
+
+@app.get("/api/v1/deals", operation_id="find_deals")
+def find_deals(params: Annotated[Deals, Query()]):
+    """Rank current packs below the median of at least five prior price records."""
+    return insights.deals(
+        current(),
+        params.scope(),
+        params.q,
+        params.category,
+        params.days,
+        params.min_percent,
+        params.limit,
+        params.offset,
+    )
 
 
 class BarcodeRequest(planner.Request):

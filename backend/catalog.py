@@ -455,6 +455,11 @@ def build():
                 **rema_terms(r),
                 "future": future,
                 "limited": not i["is_available_in_all_stores"],
+                **(
+                    {"frozen": True}
+                    if (i.get("temperature_zone") or "").startswith("frozen")
+                    else {}
+                ),
                 "category": i["category"]["name"],
             }
         )
