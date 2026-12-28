@@ -35,6 +35,15 @@ try {
         path: process.env.SHOTS + "/sources-" + width + ".png",
       });
     await modal.locator("summary").first().click();
+    for (const url of [
+      "https://365discount.coop.dk/365avis/",
+      "https://superbrugsen.coop.dk/avis/",
+    ]) {
+      assert.equal(
+        await modal.locator('a[rel="noreferrer"][href="' + url + '"]').count(),
+        1,
+      );
+    }
     assert(await fits());
     await modal.locator("summary").first().click();
     await archive.fill("pepsi");

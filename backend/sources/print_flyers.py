@@ -12,6 +12,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
+from bs4 import BeautifulSoup
+
 import coop
 from products import fold, measure
 from sources.cache import retry_after, save
@@ -29,9 +31,13 @@ ZONE = ZoneInfo("Europe/Copenhagen")
 
 def publication(store, html, day):
     if store != "netto":
-        m = re.search(r'data-publication-id=["\x27]?([\w-]{5,32})[\s"\x27>]', html)
-        if m:
-            return m[1], None
+        # Incito (interactive) publications use a separate ID space.
+        wrapper = BeautifulSoup(html, "html.parser").select_one(
+            ".shopgun-wrapper[data-publication-id]"
+        )
+        edition = str(wrapper["data-publication-id"]) if wrapper else ""
+        if re.fullmatch(r"[\w-]{5,32}", edition):
+            return edition, None
     else:
         text = html.replace('\\"', '"')
         _, _, payload = text.partition('"leaflets":')

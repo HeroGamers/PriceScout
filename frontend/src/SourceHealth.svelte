@@ -1,5 +1,6 @@
 <script>
   import { translate, dateLocale } from "./language.svelte.js";
+  import { weeklyFlyers } from "./filters.js";
   import { money } from "./search.js";
   let { query, stores } = $props();
   const feed = (key) =>
@@ -102,7 +103,16 @@
             {#each sellers ? data.stores : data.feeds as row}
               <tr>
                 <td>
-                  {row.name || feed(row.source)}{#if row.date}<small>
+                  {#if sellers && weeklyFlyers[row.store]}
+                    <a
+                      href={weeklyFlyers[row.store]}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {row.name} ↗
+                    </a>
+                  {:else}{row.name ||
+                      feed(row.source)}{/if}{#if row.date}<small>
                       {row.date}
                     </small>{/if}
                 </td><td>{number(row.current)}</td><td>

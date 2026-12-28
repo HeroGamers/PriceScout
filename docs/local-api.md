@@ -231,3 +231,5 @@ curl -fsSG "$api/flyers/history" --data-urlencode 'q=Pepsi Max' -d 'store=netto&
 The daily collector refreshes the current Hverdag archive at most weekly after a successful download. Each normal build retains dated flyer facts in `data/flyers.sqlite`. A cached build also imports available `data/benchmark/tilbud-YYYY.json` files. Preview builds leave this database untouched. Only offers ending before the Danish calendar day appear in archive search.
 
 See the [mobile view in English](images/sources-mobile.png) and the [desktop view in Danish](images/sources-desktop.png).
+
+Current Coop flyer offers also link to each chain’s weekly publication. See [365discount on mobile](images/coop-flyer-mobile.png) and [SuperBrugsen on desktop](images/coop-flyer-desktop.png). These links change with the weekly edition.

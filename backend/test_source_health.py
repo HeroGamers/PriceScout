@@ -200,9 +200,11 @@ def test_pdf_collector_reuses_edition_and_drops_download_url(tmp_path, monkeypat
         requests.append(request.url.host)
         if request.url.host == "brugsen.coop.dk":
             return httpx.Response(
-                200, text="<div data-publication-id=ABC123 class=shopgun-wrapper>"
+                200,
+                text="<div class=incito-wrapper data-publication-id=OTHER1></div><div data-publication-id=ABC123 class=shopgun-wrapper>",
             )
         if request.url.host == "squid-api.tjek.com":
+            assert request.url.path == "/v2/catalogs/ABC123/download"
             return httpx.Response(
                 200,
                 json={

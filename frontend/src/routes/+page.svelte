@@ -79,6 +79,7 @@
     displayOffers,
     onlineStores,
     sourceName,
+    weeklyFlyers,
   } from "../filters.js";
   const navigation = getContext("navigation");
   const productDepth = $derived(portable ? 0 : navigation.depth());
@@ -2805,6 +2806,14 @@
                 ? translate("Se tilbuddet")
                 : translate("Se hos butikken")} ↗
           </a>{/if}
+        {#if i.flyer && !i.upcoming && weeklyFlyers[i.store]}
+          <p>
+            <a href={weeklyFlyers[i.store]} target="_blank" rel="noreferrer">
+              {translate("Denne uges avis hos")}
+              {data.stores[i.store]} ↗
+            </a>
+          </p>
+        {/if}
         {#key i.id}
           <QuantityPrice
             item={i}

@@ -16,6 +16,13 @@ const online = new Set(onlineStores);
 export const channel = (i) =>
   i.online || online.has(i.store) ? "online" : "store";
 
+export const weeklyFlyers = {
+  "365discount": "https://365discount.coop.dk/365avis/",
+  superbrugsen: "https://superbrugsen.coop.dk/avis/",
+  kvickly: "https://kvickly.coop.dk/avis/",
+  brugsen: "https://brugsen.coop.dk/avis/",
+};
+
 const chains = {
   Coop: ["365discount", "kvickly", "brugsen", "superbrugsen"],
   Salling: ["netto", "fotex", "bilka", "bilkatogo"],
