@@ -10,11 +10,14 @@ run_unit() {
     systemd-run --user --unit="$name" --collect --working-directory="$work" "$@"
   fi
 }
-start_app() {
+check_installation() {
   if [[ ! -s data/dk.gz || ! -s frontend/build/index.html || ! -x backend/.venv/bin/python ]]; then
     echo "Missing catalogue, build or Python environment. See the setup instructions in README.md." >&2
     exit 1
   fi
+}
+start_app() {
+  check_installation
   run_unit pricescout-api "$work/.venv/bin/python" -m uvicorn main:app --host 127.0.0.1 --port 8765 --no-access-log
   curl -fsS --retry 5 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:8765/
   echo 'Desktop http://127.0.0.1:8765/'
@@ -45,6 +48,12 @@ stop_unit() {
   if systemctl --user is-active --quiet "$1"; then systemctl --user stop "$1"; fi
 }
 case "${1:-status}" in
+  origin)
+    check_installation
+    export PRICESCOUT_PUBLIC_ORIGIN="${2:?Supply the public HTTPS origin}"
+    cd "$work"
+    exec "$work/.venv/bin/python" -m uvicorn main:app --host 127.0.0.1 --port 8766 --no-proxy-headers --no-access-log
+    ;;
   start) start_app; if [[ -n "${2:-}" ]]; then start_bridge "$2"; fi ;;
   reload) stop_unit pricescout-api; start_app ;;
   stop) stop_unit pricescout-lan; : > data/phone-ip; stop_unit pricescout-api ;;
@@ -55,5 +64,5 @@ case "${1:-status}" in
     done
     curl -fsS -o /dev/null -w 'Desktop http://127.0.0.1:8765/ HTTP %{http_code}\n' http://127.0.0.1:8765/
     ;;
-  *) echo "Usage: ./pricescout start [WINDOWS_IP/24] | status | reload | stop" >&2; exit 2 ;;
+  *) echo "Usage: ./pricescout start [WINDOWS_IP/24] | status | reload | stop | origin HTTPS_ORIGIN" >&2; exit 2 ;;
 esac

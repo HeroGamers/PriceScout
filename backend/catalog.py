@@ -606,6 +606,10 @@ def build():
                 "change_points": sum(len(r.get("h", ())) for r in items),
             },
         )
+        if os.getenv("PRICESCOUT_PURGE_ORIGIN"):
+            from edge import after_publish
+
+            after_publish(DATA / "dk.gz")
     print(len(items), dates)
 
 

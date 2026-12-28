@@ -306,6 +306,7 @@
   let manual = $state("");
   let error = $state("");
   let version = "";
+  let published = false;
   let checked = 0;
   let pending = $state(false);
   let updating = $state(false);
@@ -484,7 +485,8 @@
       window.addEventListener("popstate", restoreLink);
       window.addEventListener("hashchange", restoreLink);
       followLink();
-      checkLatest();
+      published = !!document.querySelector("link[data-manifest]");
+      if (!published) checkLatest();
     }
     load();
     const clock = setInterval(checkDay, 60000);
@@ -636,6 +638,7 @@
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null);
       let res;
+      let release = "";
       if (portable) {
         const bytes = Uint8Array.from(atob(window.portableCatalogue), (c) =>
           c.charCodeAt(0),
@@ -645,6 +648,15 @@
             .stream()
             .pipeThrough(new DecompressionStream("gzip")),
         );
+      } else if (published) {
+        const manifest = await fetch("/api/v1/info");
+        if (!manifest.ok) throw Error();
+        const info = await manifest.json();
+        if (!/^\/catalog\/dk\/[a-f0-9]{64}\.json$/.test(info.catalog))
+          throw Error();
+        release = info.catalogueETag;
+        checked = Date.now();
+        res = await fetch(info.catalog);
       } else res = await fetch("/api/v1/catalog?compact=true");
       if (!res.ok) throw Error();
       const { data: d, ready } = await readSnapshot(res, day, (value) => {
@@ -664,7 +676,7 @@
         };
         remember("bookmarks", bookmarks);
       }
-      version = res.headers.get("etag") || "";
+      version = release || res.headers.get("etag") || "";
       pending = false;
       if (!d.areas?.[settings.area]) settings.area = "";
       stores = restore("stores", Object.keys(d.stores)).filter(

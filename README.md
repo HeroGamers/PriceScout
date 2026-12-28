@@ -139,6 +139,8 @@ Find the [interactive API](http://127.0.0.1:8765/docs), [OpenAPI document](http:
 
 ## Data and maintenance
 
+For an optional loopback origin behind Cloudflare Tunnel, see the [deployment and caching guide](docs/cloudflare.md).
+
 The [local implementation notes](docs/local-beta.md) describe the snapshot, source coverage, change history, matching and refresh policy. The [design documents](docs/README.md) also cover a future multi-user service. Source caches, SQLite data and generated files stay out of version control. Check upstream permissions before publishing data.
 
 One refresh runs after 10 am Copenhagen time while the API is running. See `data/collection.json` for the latest collection attempt, including active sources when it is running, and `data/catalogue.json` for published counts. Run the following in `backend/` to inspect or rebuild the cached data without another network collection.

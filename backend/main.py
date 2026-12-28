@@ -5,6 +5,8 @@ import base64
 import gzip
 import json
 import logging
+import os
+import re
 import sys
 from contextlib import asynccontextmanager, suppress
 from dataclasses import replace
@@ -22,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
 import checks
+import edge
 import flyer_history
 import insights
 import labels
@@ -80,6 +83,9 @@ async def refresh():
 
 @asynccontextmanager
 async def lifespan(app):
+    if public:
+        yield
+        return
     task = asyncio.create_task(refresh())
     try:
         yield
@@ -89,7 +95,9 @@ async def lifespan(app):
             await task
 
 
+public = edge.public_origin(os.getenv("PRICESCOUT_PUBLIC_ORIGIN", ""))
 app = FastAPI(
+    redirect_slashes=not public,
     title="PriceScout DK",
     docs_url=None,
     redoc_url=None,
@@ -105,8 +113,12 @@ file = DATA / "dk.gz"
 
 
 @app.middleware("http")
-async def local_only(request: Request, call_next):
+async def delivery(request: Request, call_next):
+    if public and (blocked := edge.guard(request, public)):
+        return blocked
     response = await call_next(request)
+    if public:
+        edge.cache(request, response, datetime.now(edge.ZONE))
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Permissions-Policy"] = (
@@ -179,9 +191,37 @@ def product_photo(item_id: str, request: Request):
     )
 
 
+if public:
+
+    @app.get("/", include_in_schema=False)
+    @app.get("/index.html", include_in_schema=False)
+    def public_index():
+        html = (ROOT / "frontend/build/index.html").read_text()
+        return HTMLResponse(
+            html.replace(
+                'href="/api/v1/catalog?compact=true"',
+                'data-manifest href="/api/v1/info"',
+            )
+        )
+
+    @app.get("/catalog/dk/{version}.json", include_in_schema=False)
+    def published_catalog(version: str):
+        path = file.parent / "published" / f"{version}.gz"
+        if not re.fullmatch("[a-f0-9]{64}", version) or not path.is_file():
+            raise HTTPException(404)
+        return FileResponse(
+            path,
+            media_type="application/json",
+            headers={"Content-Encoding": "gzip", "ETag": f'"{version}"'},
+        )
+
+
+@app.get("/api/v1/catalog/manifest", include_in_schema=False)
 @app.get("/api/v1/info")
 def info():
-    """Local share address and the mobile catalogue validator. No upstream calls."""
+    """Share address and mobile catalogue validator. Public mode adds a versioned URL."""
+    if public:
+        return edge.manifest(file, public)
     return {
         "shareOrigin": references.share_origin(),
         "catalogueETag": catalog_tag(lite(file)) if file.exists() else None,
@@ -192,7 +232,11 @@ def info():
 def catalog(request: Request, compact: bool = False):
     """Entire gzip JSON export. compact=true packs change points for the mobile client."""
     path = lite(file) if compact else file
-    etag = catalog_tag(path)
+    if public and compact:
+        etag = edge.manifest(file, public)["catalogueETag"]
+        path = file.parent / "published" / f"{etag[1:-1]}.gz"
+    else:
+        etag = catalog_tag(path)
     if request.headers.get("if-none-match") == etag:
         return Response(
             status_code=304, headers={"ETag": etag, "Cache-Control": "no-cache"}
@@ -725,7 +769,7 @@ def discoveries():
 def check_barcode(payload: BarcodeRequest, request: Request, response: Response):
     """Explicitly check one valid missing GTIN via the bounded Madpris cache. No image is transmitted."""
     origin = request.headers.get("origin")
-    if origin and origin != f"{request.url.scheme}://{request.url.netloc}":
+    if origin and origin != (public or f"{request.url.scheme}://{request.url.netloc}"):
         raise HTTPException(403, "Cross-origin checks disabled")
     response.headers["Cache-Control"] = "no-store"
     if not valid_gtin(payload.code):
