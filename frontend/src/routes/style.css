@@ -1435,3 +1435,33 @@ dialog .membership {
   opacity: 0;
   cursor: pointer;
 }
+
+.offer-help {
+  font-size: 13px;
+  color: var(--grey);
+  margin: -7px 0 16px;
+  line-height: 1.5;
+}
+.offer-help summary {
+  cursor: pointer;
+}
+.offer-help p {
+  max-width: 70ch;
+}
+.offer-tabs button:disabled {
+  opacity: 0.55;
+}
+.grid .copy .deal-gap {
+  color: var(--green);
+  font-weight: 650;
+  white-space: normal;
+  margin-top: 5px;
+}
+@media (max-width: 360px) {
+  .offer-tabs button {
+    padding-inline: 5px;
+  }
+  .offer-tabs button svg {
+    display: none;
+  }
+}

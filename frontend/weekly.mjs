@@ -28,7 +28,7 @@ try {
   await p.locator("article .product").first().click();
   await p.getByText(/Gælder først/).waitFor();
   await button("Luk").click();
-  await button("Nu").click();
+  await button("Bedste").click();
   await button("Pepsi Max").click();
   await button("Kg / liter").click();
   await p.screenshot({ path: "/tmp/ps2/pepsi.png" });
@@ -41,7 +41,7 @@ try {
     .getByLabel("Størrelse", { exact: true })
     .selectOption({ label: "1,5 l" });
   const regular = await p.locator("article").allTextContents();
-  assert.ok(regular.some((row) => /7\s+butikker/.test(row)));
+  assert.ok(regular.some((row) => /8\s+butikker/.test(row)));
   await p
     .getByRole("group", { name: "Søgeresultater" })
     .getByRole("button", { name: /^Alle/ })

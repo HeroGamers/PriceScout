@@ -2401,3 +2401,164 @@ test("unit targets preserve fat filters and avoid false matches from rounding", 
     watchPrice({ ...rows[0], price: 800, qty: 1500, unit: "ml" }, "l") > 533,
   );
 });
+
+import { bestOffers } from "./src/deals.js";
+
+test("best offers require a clear lead over another selected store for the same pack", () => {
+  const day = "2026-12-28";
+  const base = {
+    name: "Cola",
+    id: "a",
+    store: "a",
+    unit: "ml",
+    qty: 330,
+    codes: ["5741000123676"],
+    price: 800,
+    sale: true,
+    h: [
+      ["20261220", 1100],
+      ["20261212", 1200],
+      ["20261208", 1250],
+    ],
+  };
+  const rival = {
+    ...base,
+    id: "b",
+    store: "b",
+    codes: ["05741000123676"],
+    sale: false,
+    price: 1050,
+    h: [],
+  };
+  function rank(rows, shops = ["a", "b"], opts = {}) {
+    const { table, available } = prepare({ items: rows }, day);
+    return bestOffers(
+      available,
+      table.byCode,
+      new Set(shops),
+      { channel: "all", onlyOffers: true, ...opts },
+      day,
+    );
+  }
+  assert.equal(rank([base]).size, 0);
+  assert.equal(rank([base, rival], ["a"]).size, 0);
+  for (const change of [
+    { store: "a" },
+    { price: 800 },
+    { price: 600 },
+    { qty: 500 },
+    { member: true },
+    { area: "aarhus" },
+    { preorder: true },
+    { groupOffer: true },
+    { stale: true },
+    { localCodes: rival.codes },
+    { starts: "2026-12-29" },
+    { ends: "2026-12-27" },
+    { codes: [], possibleCodes: base.codes },
+  ]) {
+    assert.equal(
+      rank([base, { ...rival, ...change }]).size,
+      0,
+      JSON.stringify(change),
+    );
+  }
+  const result = rank([base, rival, { ...rival, id: "b2", price: 1100 }]);
+  assert.equal(result.size, 1);
+  const [offer] = result.values();
+  assert.equal(offer.days, 30);
+  assert.equal(offer.other, 1050);
+  assert.equal(offer.count, 2);
+  assert.equal(rank([base, { ...rival, h: [["20261223", 750]] }]).size, 0);
+  assert.equal(
+    rank([base, { ...rival, member: true }], ["a", "b"], { member: true }).size,
+    1,
+  );
+  assert.equal(rank([{ ...base, h: base.h.slice(0, 2) }, rival]).size, 0);
+});
+test("90-day lows outrank otherwise equal 30-day lows and observations are deduplicated", () => {
+  const day = "2026-12-28";
+  const rows = ["5741000123676", "5060337502290"].flatMap((code, n) => {
+    const item = {
+      id: "a" + n,
+      name: "Drink",
+      store: "a",
+      qty: 500,
+      unit: "ml",
+      price: 700,
+      codes: [code],
+      sale: true,
+      series:
+        "20261228:700|20261225:1000|20261215:1000|20261208:1000|20261015:" +
+        (n ? 700 : 650),
+    };
+    return [
+      item,
+      { ...item, store: "b", id: "b" + n, price: 900, series: "20261225:1500" },
+    ];
+  });
+  const { table, available } = prepare({ items: rows }, day);
+  const ranked = bestOffers(
+    available,
+    table.byCode,
+    new Set(["a", "b"]),
+    { channel: "all" },
+    day,
+  );
+  assert.deepEqual(
+    [...ranked].map(([row, deal]) => [row.id, deal.days, deal.median]),
+    [
+      ["a1", 90, 1000],
+      ["a0", 30, 1000],
+    ],
+  );
+});
+
+test("best offers account for observed daily prices and reject ambiguous competitor IDs", () => {
+  const day = "2026-12-28";
+  const end = Date.parse(day) / 86400000;
+  const a = {
+    id: "a",
+    store: "a",
+    name: "Drink",
+    unit: "ml",
+    qty: 330,
+    codes: ["5741000123676"],
+    price: 700,
+    sale: true,
+  };
+  const b = {
+    ...a,
+    id: "b",
+    store: "b",
+    price: 950,
+    sale: false,
+    dailyRuns: [[end - 6, end - 3, 950]],
+  };
+  const rank = (...rows) => {
+    const { available, table } = prepare({ items: rows }, day);
+    return bestOffers(
+      available,
+      table.byCode,
+      new Set(["a", "b", "c"]),
+      { channel: "all" },
+      day,
+    );
+  };
+  assert.equal(rank(a, b).size, 1);
+  assert.equal(
+    rank(a, b, {
+      ...b,
+      id: "c",
+      store: "c",
+      price: 750,
+      codes: [...b.codes, "5060337502290"],
+    }).size,
+    0,
+  );
+  assert.equal(
+    rank(a, { ...b, dailyRuns: [...b.dailyRuns, [end - 2, end - 1, 600]] })
+      .size,
+    0,
+  );
+});

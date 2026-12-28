@@ -12,7 +12,7 @@
   import { recentChanges } from "../history.js";
   import SourceHealth from "../SourceHealth.svelte";
   import History from "../History.svelte";
-  import { currentDeals, dealBadge } from "../deals.js";
+  import { bestOffers, currentDeals, dealBadge } from "../deals.js";
   import {
     indexProducts,
     groupProducts,
@@ -821,7 +821,20 @@
     remember("grouped", grouped);
     max = 40;
   }
-  const deals = $derived(currentDeals(allowed, sellerSet));
+  let offerView = $state("best");
+  const home = $derived(page === "search" && !q.trim());
+  const ranked = $derived(bestOffers(items, byCode, sellerSet, criteria, day));
+  const showBest = $derived(
+    home && !showUpcoming && offerView === "best" && storeCount >= 2,
+  );
+  const deals = $derived(
+    showBest ? [...ranked.keys()] : currentDeals(allowed, sellerSet),
+  );
+  function chooseOffers(view) {
+    mode = "now";
+    offerView = view;
+    max = 40;
+  }
   const reserved = $derived(listingReservations(cart, index));
   function basketIssue(k) {
     const row = index[k];
@@ -1602,7 +1615,9 @@
                   ? translate("Kombinationer")
                   : q.trim()
                     ? translate("Søgeresultater")
-                    : translate("Aktuelle tilbud")}
+                    : showBest
+                      ? translate("Bedste tilbud lige nu")
+                      : translate("Aktuelle tilbud")}
             {#if !pack?.alternative}<small>
                 {page === "saved"
                   ? saved.length + rules.length
@@ -1617,16 +1632,32 @@
         </button>
       </div>
       {#if page === "search"}
-        <div class="view-toggle">
-          <button
-            aria-pressed={!showUpcoming}
-            onclick={() => {
-              mode = "now";
-              max = 40;
-            }}
-          >
-            {translate("Nu")}
-          </button>
+        <div class={["view-toggle", { "offer-tabs": home }]}>
+          {#if home}
+            <button
+              disabled={storeCount < 2}
+              aria-pressed={showBest}
+              onclick={() => chooseOffers("best")}
+            >
+              {translate("Bedste")}
+            </button>
+            <button
+              aria-pressed={!showUpcoming && !showBest}
+              onclick={() => chooseOffers("all")}
+            >
+              {translate("Alle tilbud")}
+            </button>
+          {:else}
+            <button
+              aria-pressed={!showUpcoming}
+              onclick={() => {
+                mode = "now";
+                max = 40;
+              }}
+            >
+              {translate("Nu")}
+            </button>
+          {/if}
           <button
             aria-pressed={showUpcoming}
             onclick={() => {
@@ -1638,17 +1669,33 @@
             {translate("Kommende ·")}
             {nextMatches.length}
           </button>
-          <button
-            aria-pressed={settings.onlyOffers}
-            onclick={() => {
-              settings.onlyOffers = !settings.onlyOffers;
-              mode = "now";
-              max = 40;
-            }}
-          >
-            {translate("Kun tilbud")}
-          </button>
+          {#if !home}<button
+              aria-pressed={settings.onlyOffers}
+              onclick={() => {
+                settings.onlyOffers = !settings.onlyOffers;
+                mode = "now";
+                max = 40;
+              }}
+            >
+              {translate("Kun tilbud")}
+            </button>{/if}
         </div>
+        {#if showBest}
+          <details class="offer-help">
+            <summary>
+              {translate("Laveste pris i 30 eller 90 dage · Sådan vælger vi")}
+            </summary>
+            <p>
+              {translate(
+                "Samme stregkode og pakkestørrelse i mindst to valgte butikker. Vi sammenligner én pakke før pant og fragt. Prisen skal slå den næstbilligste butik og matche eller slå den laveste registrerede pris. Vi vægter forskellen til den historiske median og til næste butik. 90-dages lavpriser får ekstra vægt. Vi har ikke priser for alle dage.",
+              )}
+            </p>
+          </details>
+        {:else if home && !showUpcoming && storeCount < 2}
+          <p class="group-hint">
+            {translate("Vælg mindst to butikker for at se de bedste tilbud.")}
+          </p>
+        {/if}
       {/if}
       {#if q.trim()}
         <div class="chips sorts">
@@ -1762,7 +1809,11 @@
           {date(day)}{translate(". Priserne gælder fra den viste dato.")}
         </p>
       {:else if page === "search"}<p class="caption">
-          {translate("Udvalgte varer på tværs af butikker ·")}
+          {translate(
+            showBest
+              ? "Besparelse i forhold til næstbilligste butik ·"
+              : "Udvalgte varer på tværs af butikker ·",
+          )}
           {date(data.day)}
         </p>{/if}
       {#if scanned && page === "search" && !showUpcoming}
@@ -1895,9 +1946,13 @@
                   )
                 : showUpcoming
                   ? translate("Ingen kommende tilbud i de valgte butikker.")
-                  : translate(
-                      "Ingen markerede tilbud. Søg efter en vare for at se priser.",
-                    )}
+                  : showBest
+                    ? translate(
+                        "Ingen tilbud med nok prishistorik og en lavere pris end de andre butikker. Prøv Alle tilbud.",
+                      )
+                    : translate(
+                        "Ingen markerede tilbud. Søg efter en vare for at se priser.",
+                      )}
           </p>{/if}
         {#if pack}
           {#key [pack.family, pack.container, pack.volumes, pack.count, pack.explicitCount].join(":")}
@@ -1937,6 +1992,7 @@
               groupActive && groupedHits.counts.has(i.id) ? i.productKey : "",
             )}
             {const lead = $derived(grouped && groupedHits?.savings.get(i.id))}
+            {const deal = $derived(showBest ? ranked.get(i) : null)}
             <article>
               <a
                 class="product"
@@ -1949,7 +2005,13 @@
                 onclick={(e) => openProduct(e, i, key)}
               >
                 {@render picture(i)}
-                {#if !q.trim() && !showUpcoming && dealBadge(i, day)}
+                {#if deal}
+                  <span class="deal-badge">
+                    {translate(
+                      deal.days === 90 ? "Lavest · 90 d." : "Lavest · 30 d.",
+                    )}
+                  </span>
+                {:else if !q.trim() && !showUpcoming && dealBadge(i, day)}
                   <span class="deal-badge">{translate(dealBadge(i, day))}</span>
                 {/if}
                 <div class="copy">
@@ -2009,6 +2071,13 @@
                             : lineDetail(i, translate)}
                     {/if}
                   </small>
+                  {#if deal}
+                    <small class="deal-gap">
+                      {translate("Spar")}
+                      {money(deal.other - i.price)} kr. · {deal.count}
+                      {translate("butikker")}
+                    </small>
+                  {/if}
                   {#if i.bundle}<small class="bundle">
                       {i.bundle.count}
                       {translate("stk. for")}

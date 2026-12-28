@@ -1,5 +1,7 @@
-import { displayOffers } from "./filters.js";
-import { rate, gauge } from "./search.js";
+import { codeMatch } from "./comparison.js";
+import { specific } from "./timing.js";
+import { displayOffers, eligible } from "./filters.js";
+import { codeKey, rate, gauge } from "./search.js";
 import { recentChanges } from "./history.js";
 
 // Start with a mix of common purchases. No product IDs or preferred sellers.
@@ -96,4 +98,104 @@ export function dealBadge(i, day) {
     return "";
   const indication = gauge(points, i.price);
   return indication?.level === "low" ? indication.label : "";
+}
+
+// A normal price at another shop is useful evidence even in offers-only mode.
+function comparable(row, stores, filters, day) {
+  return (
+    stores.has(row.store) &&
+    eligible(row, filters) &&
+    specific(row) &&
+    !row.upcoming &&
+    !row.stale &&
+    !row.preorder &&
+    row.qty > 0 &&
+    row.price > 0 &&
+    (!row.starts || row.starts <= day) &&
+    (!row.ends || row.ends >= day)
+  );
+}
+
+function singleCode(row) {
+  const codes = new Set(
+    row.codes.filter((c) => !row.localCodes?.includes(c)).map(codeKey),
+  );
+  return codes.size === 1 ? [...codes][0] : null;
+}
+
+// One low per observed day across selected shops. A 90-day badge requires
+// evidence beyond the last month. Never extrapolate missing days.
+function priorPrices(rows, day, end) {
+  const lows = new Map();
+  function record(d, p) {
+    if (d >= end - 90 && d < end && p > 0)
+      lows.set(d, Math.min(p, lows.get(d) ?? Infinity));
+  }
+  for (const row of rows) {
+    if (row.flyer) continue;
+    for (const [a, b, p] of row.dailyRuns || [])
+      for (let d = Math.max(a, end - 90); d <= Math.min(b, end - 1); d++)
+        record(d, p);
+    for (const point of recentChanges(row, day, 91))
+      record(Date.parse(point.day) / 86400000, point.p);
+  }
+  return lows;
+}
+
+export function bestOffers(items, byCode, stores, settings, day) {
+  if (stores.size < 2) return new Map();
+  const filters = { ...settings, onlyOffers: false };
+  const end = Date.parse(day) / 86400000;
+  const ranked = [],
+    seen = new Set();
+  for (const item of items) {
+    if (!item.sale || !comparable(item, stores, filters, day)) continue;
+    const code = singleCode(item);
+    if (!code || seen.has(code)) continue;
+    seen.add(code);
+    const matches = (byCode.get(code) || []).filter((row) =>
+      comparable(row, stores, filters, day),
+    );
+    if (!matches.every((r) => singleCode(r) === code && codeMatch(item, r)))
+      continue;
+    const shops = new Map();
+    for (const row of matches) {
+      const old = shops.get(row.store);
+      if (
+        !old ||
+        row.price < old.price ||
+        (row.price === old.price && row.sale && !old.sale)
+      )
+        shops.set(row.store, row);
+    }
+    const [winner, other] = [...shops.values()].sort(
+      (a, b) => a.price - b.price,
+    );
+    if (!winner?.sale || !other || winner.price >= other.price) continue;
+    const lows = priorPrices(matches, day, end);
+    const recent = [...lows].filter(([d]) => d >= end - 30).map(([, p]) => p);
+    const prices = [...lows.values()].sort((a, b) => a - b);
+    if (prices.length < 3 || !recent.length) continue;
+    const days =
+      prices.length > recent.length && winner.price <= prices[0]
+        ? 90
+        : recent.length >= 3 && winner.price <= Math.min(...recent)
+          ? 30
+          : 0;
+    const mid = Math.floor(prices.length / 2);
+    const median =
+      prices.length % 2 ? prices[mid] : (prices[mid] + prices[mid - 1]) / 2;
+    if (!days || winner.price >= median) continue;
+    const gap = 1 - winner.price / other.price;
+    const discount = 1 - winner.price / median;
+    const score = 0.6 * discount + 0.4 * gap + (days === 90 ? 0.1 : 0);
+    ranked.push([
+      winner,
+      { score, days, median, other: other.price, count: shops.size },
+    ]);
+  }
+  ranked.sort(
+    ([a, x], [b, y]) => y.score - x.score || a.id.localeCompare(b.id),
+  );
+  return new Map(ranked);
 }

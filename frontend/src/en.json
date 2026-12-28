@@ -863,5 +863,15 @@
   "Tjek emballagen": "Check packaging",
   "før pant": "before deposit",
   "Tilovers": "Left over",
-  "Frost": "Frozen"
+  "Frost": "Frozen",
+  "Bedste tilbud lige nu": "Best offers right now",
+  "Bedste": "Best",
+  "Alle tilbud": "All offers",
+  "Laveste pris i 30 eller 90 dage · Sådan vælger vi": "30- or 90-day lows · How we rank offers",
+  "Samme stregkode og pakkestørrelse i mindst to valgte butikker. Vi sammenligner én pakke før pant og fragt. Prisen skal slå den næstbilligste butik og matche eller slå den laveste registrerede pris. Vi vægter forskellen til den historiske median og til næste butik. 90-dages lavpriser får ekstra vægt. Vi har ikke priser for alle dage.": "We compare one pack with the same barcode and size at two or more selected stores, before deposits and delivery. Savings are against the next cheapest store. Prices must match or beat the recorded low. We rank by the gap to the historical median and the next store, with extra weight for 90-day lows. Some days have no observations.",
+  "Vælg mindst to butikker for at se de bedste tilbud.": "Select at least two stores to see the best offers.",
+  "Ingen tilbud med nok prishistorik og en lavere pris end de andre butikker. Prøv Alle tilbud.": "No offers beat the other stores with enough price history. Try All offers.",
+  "Lavest · 90 d.": "90-day low",
+  "Lavest · 30 d.": "30-day low",
+  "Besparelse i forhold til næstbilligste butik ·": "Savings vs. the next cheapest store ·"
 }

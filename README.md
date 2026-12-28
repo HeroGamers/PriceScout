@@ -14,6 +14,16 @@ A free Danish grocery comparison app for phones, desktop browsers and agents. Th
 - Save a product with the heart. Go to **Gemte → Sæt prisønske** to set a price per pack before pant and delivery. A badge shows when a selected shop meets your target for that listing or a matching barcode. The check runs on the device while you use the app.
 - **Kurv** compares your chosen listings against one shop, two shops and a split where possible. Checked-off purchases stay put. Totals show known deposits separately and include any delivery or travel costs you set. Historical lows need not have occurred together.
 
+## Best offers right now
+
+Clear the search box and choose **Best**. Each card shows a marked offer, its recorded 30- or 90-day low, the number of comparable shops and the saving against the next cheapest selected shop for one pack before fees and deposits. Tap a card to check other stores, conditions and history. **All offers** keeps the broader feed available and opens automatically with only one shop selected.
+
+The ranking requires a unique lowest price and matching pack sizes with one shared unrestricted barcode. It excludes stale prices, preorders and uncertain variants. Ordinary shelf prices can be comparison points. Shop, area, channel and membership filters still apply.
+
+For each observed date we take the lowest recorded price across matching listings, excluding today and leaving gaps unfilled. At least three dates are required, including one in the last month. A 90-day low needs evidence older than 30 days too. Otherwise a 30-day low needs three dates in that window. The offer must beat the 90-day median. The score weights the percentage below that median at 60% and the percentage below the next shop at 40%, with a ten-point bonus for a 90-day low.
+
+[Mobile example](docs/images/offers-mobile.png) · [Desktop example](docs/images/offers-desktop.png)
+
 ## Watch a price across stores
 
 Search **hakket oksekød**, set a maximum fat percentage and choose **Følg søgning** (Watch search). Enter **80** and choose **Pr. kg**. Under **Gemte** (Saved), the card shows the cheapest current match, the pack cost and any cheaper announced match within your target. Leave the target empty to watch for a listing at any price. A listing does not guarantee local stock.
