@@ -235,3 +235,54 @@ def test_pdf_collector_reuses_edition_and_drops_download_url(tmp_path, monkeypat
             requests.count("squid-api.tjek.com") == 1
             and requests.count("brugsen.coop.dk") == 2
         )
+
+
+def test_retailer_dates_survive_missing_pdf_and_only_narrow_matching_editions(
+    tmp_path, monkeypatch
+):
+    import httpx
+    import pytest
+
+    import extra
+    from sources import print_flyers as printed
+
+    html = """Avisen gælder fra søndag den 27. december<br>til og med torsdag den 31. december 2026
+    <div class="shopgun-wrapper" data-publication-id="test365"></div>"""
+
+    def respond(request):
+        if request.url.host == "365discount.coop.dk":
+            return httpx.Response(200, text=html)
+        return httpx.Response(404)
+
+    monkeypatch.setattr(printed.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(printed.shutil, "which", lambda binary: "pdftotext")
+    with (
+        httpx.Client(transport=httpx.MockTransport(respond)) as client,
+        pytest.raises(ValueError, match="404"),
+    ):
+        printed.collect(client, "365discount", DAY, tmp_path)
+    windows = printed.windows(tmp_path)
+    doc = {
+        "chain": "365discount",
+        "updated": DAY,
+        "fields": ["navn", "beskrivelse", "pris", "fra", "til", "tilbudId", "avisId"],
+        "items": [
+            [
+                "Cola",
+                "Maks. 6 pakker pr. kunde",
+                69,
+                "2026-12-26",
+                "2026-12-31",
+                "1",
+                "test365",
+            ]
+        ],
+    }
+    assert not list(extra.flyers([doc], "2026-12-26", windows=windows))
+    (row,) = extra.flyers([doc], "2026-12-26", windows=windows, include_future=True)
+    assert row["starts"] == DAY and row["limit"] == 6
+    doc["items"][0][-1] = "different"
+    assert (
+        next(extra.flyers([doc], "2026-12-26", windows=windows))["starts"]
+        == "2026-12-26"
+    )

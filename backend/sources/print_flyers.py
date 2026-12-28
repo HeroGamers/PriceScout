@@ -32,12 +32,11 @@ ZONE = ZoneInfo("Europe/Copenhagen")
 def publication(store, html, day):
     if store != "netto":
         # Incito (interactive) publications use a separate ID space.
-        wrapper = BeautifulSoup(html, "html.parser").select_one(
-            ".shopgun-wrapper[data-publication-id]"
-        )
+        document = BeautifulSoup(html, "html.parser")
+        wrapper = document.select_one(".shopgun-wrapper[data-publication-id]")
         edition = str(wrapper["data-publication-id"]) if wrapper else ""
         if re.fullmatch(r"[\w-]{5,32}", edition):
-            return edition, None
+            return edition, cover_window(document.get_text(" ", strip=True), day)
     else:
         text = html.replace('\\"', '"')
         _, _, payload = text.partition('"leaflets":')
@@ -145,11 +144,6 @@ def collect(client, store, day, cache=CACHE):
         raise ValueError("Flyer download paused")
     if dest.exists() and time.time() - dest.stat().st_mtime < 20 * 3600:
         return
-    binary = shutil.which(os.environ.get("PDFTOTEXT", "pdftotext")) or shutil.which(
-        str(cache.parent / "bin/pdftotext")
-    )
-    if not binary:
-        raise ValueError("Install Poppler pdftotext for printed flyers")
 
     def fetch(url, limit):
         with client.stream("GET", url, follow_redirects=False) as response:
@@ -165,10 +159,22 @@ def collect(client, store, day, cache=CACHE):
             return bytes(buf)
 
     edition, dates = publication(store, fetch(SITES[store], 2_000_000).decode(), day)
+    if dates:
+        # Keep the retailer's published dates even if the PDF is unavailable.
+        save(
+            cache / "dates" / (store + ".json"),
+            {"edition": edition, "starts": dates[0], "ends": dates[1]},
+        )
     if dest.exists():
         previous = json.loads(dest.read_bytes())
         if previous["edition"] == edition and previous["ends"] >= day:
             return
+    binary = shutil.which(os.environ.get("PDFTOTEXT", "pdftotext")) or shutil.which(
+        str(cache.parent / "bin/pdftotext")
+    )
+    if not binary:
+        raise ValueError("Install Poppler pdftotext for printed flyers")
+
     time.sleep(3)
     response = fetch(
         "https://squid-api.tjek.com/v2/catalogs/" + edition + "/download", 8192
@@ -194,10 +200,24 @@ def collect(client, store, day, cache=CACHE):
         )
     except (OSError, subprocess.SubprocessError) as error:
         raise ValueError("Cannot read PDF") from error
-    book = parse(job.stdout.decode(), store, day, dates)
+    book = parse(job.stdout.decode(), store, day, dates if store == "netto" else None)
+    if dates and (book["starts"], book["ends"]) != tuple(dates):
+        raise ValueError("Flyer cover and landing page disagree")
     if not book["offers"]:
         raise ValueError("No verifiable printed prices")
     save(dest, dict(book, edition=edition))
+
+
+def windows(cache=CACHE):
+    result = {}
+    for store in SITES:
+        path = cache / "dates" / (store + ".json")
+        if not path.exists():
+            path = cache / (store + ".json")
+        if path.exists():
+            book = json.loads(path.read_bytes())
+            result[store, book["edition"]] = (book["starts"], book["ends"])
+    return result
 
 
 def key(title):

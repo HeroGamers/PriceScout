@@ -486,7 +486,10 @@ def build():
     flyers = DATA / "hverdag.json"
     if flyers.exists():
         for offer in extra.flyers(
-            json.loads(flyers.read_bytes())["docs"], day, include_future=True
+            json.loads(flyers.read_bytes())["docs"],
+            day,
+            include_future=True,
+            windows=print_flyers.windows(),
         ):
             if offer["store"] == "bilka":
                 chains["bilka"] = "Bilka"

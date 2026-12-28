@@ -281,7 +281,7 @@ FLYERS = {
 HVERDAG = "https://mmelkersen.github.io/hverdag/data/offers.json"
 
 
-def flyers(docs, day, *, include_future=False):
+def flyers(docs, day, *, include_future=False, windows=None):
     seen = set()
     for doc in docs:
         store = FLYERS.get(doc["chain"])
@@ -289,7 +289,16 @@ def flyers(docs, day, *, include_future=False):
             continue
         for record in doc["items"]:
             fields = dict(zip(doc["fields"], record, strict=True))
-            if fields["til"] < day or (not include_future and fields["fra"] > day):
+            start = fields["fra"]
+            window = (windows or {}).get((store, fields.get("avisId")))
+            if (
+                window
+                and window[1] == fields["til"]
+                and date.fromisoformat(window[0]) - date.fromisoformat(start)
+                == timedelta(days=1)
+            ):
+                start = window[0]
+            if fields["til"] < day or (not include_future and start > day):
                 continue
             price = fields["pris"]
             uid = f"{store}-avis-{fields['tilbudId']}"
@@ -297,7 +306,11 @@ def flyers(docs, day, *, include_future=False):
                 continue
             seen.add(uid)
             desc = fields["beskrivelse"] or ""
-            limit = re.search(r"ma[ k]*[xks]+\.?\s+(\d+)\s+stk", desc, re.IGNORECASE)
+            limit = re.search(
+                r"ma[ k]*[xks]+\.?\s+(\d+)\s+(?:stk|pakker|rammer)\b",
+                desc,
+                re.IGNORECASE,
+            )
             qty, unit = measure(desc)
             reported = fields.get("enhedspris")
             if reported and qty and abs(price * 1000 / qty - reported) > 0.05:
@@ -314,7 +327,7 @@ def flyers(docs, day, *, include_future=False):
                 "sale": True,
                 "flyer": True,
                 "ends": fields["til"],
-                "starts": fields["fra"],
+                "starts": start,
                 "sourceDay": doc["updated"][:10],
                 "limit": int(limit[1]) if limit else None,
             }

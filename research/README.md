@@ -275,3 +275,9 @@ The extra delivery categories at [SuperBrugsen Hammerum](https://wolt.com/da/dnk
 The search benchmark now reports `source_impact` before duplicate suppression. It counts surviving stores for each query after dropping each aggregator and all five together. This measures listing availability on a saved snapshot. It does not simulate losing aliases, codes or history imported previously.
 
 [SuperBrugsen’s interactive flyer](https://superbrugsen.coop.dk/avis/) and [365avisen](https://365discount.coop.dk/365avis/) use Incito publication IDs. On 28 December 2026 both landing pages loaded, but the embedded requests returned HTTP 401 during anonymous browser checks. The PDF reader takes IDs only from the separate ShopGun wrapper. The stores table and current Coop flyer listings link to the public interactive pages for manual checks. These links follow the current edition and do not establish which individual products are included.
+
+### Matching retailer dates without an interactive feed
+
+On 28 December 2026 both [365avis](https://365discount.coop.dk/365avis/) and [SuperBrugsen](https://superbrugsen.coop.dk/avis/) showed the validity period in HTML even when the interactive viewer returned no listings. The [365discount print landing page](https://365discount.coop.dk/365avisen-pdf/) carried the same edition ID as the 147 [Hverdag](https://github.com/mmelkersen/hverdag) offers. Its printed start was 27 December. The secondary feed used 26 December. The same discrepancy affected 199 Netto records before existing PDF checks.
+
+The collector caches edition dates independently of the PDF download. It delays an early Hverdag start by one day only when the retailer, edition ID and end date match. This check runs before classifying offers as current or upcoming. The offer price still comes from its original source. No Incito document or credentials are needed for this check.
