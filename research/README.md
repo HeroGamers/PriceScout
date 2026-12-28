@@ -1,5 +1,7 @@
 # Danish grocery prices, 27 December 2026
 
+See [comparison features](comparison-features.md) for a review of shopping lists, price tracking and deal evidence.
+
 Start with a question a shopper can verify. Can I buy eight 500 ml cans of Monster Ultra White near me for less by changing the package or waiting until tomorrow? Make the answer auditable down to the pack, seller, channel, date and source. A general grocery search engine can come later.
 
 ## A verified product family
