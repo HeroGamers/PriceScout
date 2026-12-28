@@ -106,7 +106,10 @@ try {
       ),
     );
   }
-  assert.match(await benchmark.innerText(), /135,20 kr/);
+  assert.deepEqual(
+    history.prior_lows.map((low) => low.days),
+    [30, 60, 120, 365],
+  );
   for (const width of [320, 375, 1280]) {
     await page.setViewportSize({ width, height: 820 });
     assert.ok(

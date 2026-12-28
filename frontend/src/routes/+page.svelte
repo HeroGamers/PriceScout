@@ -9,6 +9,7 @@
   import "@fontsource-variable/inter";
   import { getContext, onMount, tick } from "svelte";
   import { recentChanges } from "../history.js";
+  import SourceHealth from "../SourceHealth.svelte";
   import History from "../History.svelte";
   import { currentDeals, dealBadge } from "../deals.js";
   import {
@@ -356,6 +357,7 @@
     sharedBasket: "Delt kurv",
     shareBasket: "Del kurv",
     stores: "Butikker",
+    sources: "Priskilder",
   };
   const tabs = [
     ["search", Search],
@@ -2130,7 +2132,12 @@
       }}
     />
   {/if}
-  {#if modal === "stores" && data}
+  {#if modal === "sources" && data && !portable}
+    <SourceHealth query={q} stores={data.stores} />
+  {:else if modal === "stores" && data}
+    {#if !portable}<button class="pill" onclick={() => show("sources")}>
+        {translate("Kildestatus og tilbudsarkiv")} →
+      </button>{/if}
     {#if Object.keys(data.areas || {}).length}
       <label class="row area-choice">
         <strong>{translate("Område")}</strong>

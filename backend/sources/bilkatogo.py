@@ -1,0 +1,160 @@
+"""Anonymous category prices for BilkaToGo. No branch selection or account."""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+from datetime import date
+from pathlib import Path
+
+from products import fold, measure
+from sources.cache import save
+
+CACHE = Path(__file__).resolve().parents[2] / "data/bilkatogo-live.json"
+PAGES = [
+    "drikkevarer/energidrikke-og-sportsdrikke/energidrikke",
+    "drikkevarer/sodavand/cola",
+    "koed-og-fisk/oksekoed/hakket-oksekoed",
+    "mejeri-og-koel/mejeri/maelk",
+    "mejeri-og-koel/aeg-og-gaer/aeg",
+    "mejeri-og-koel/mejeri/smoer-og-fedtstof/smoer",
+    "frugt-og-groent/frugt/bananer",
+    "frugt-og-groent/groentsager/kartofler-og-rodfrugter/guleroedder",
+    "drikkevarer/spiritus-og-likoer/rom",
+    "drikkevarer/spiritus-og-likoer/vodka",
+    "drikkevarer/oel",
+    "kolonial/kaffe-te-og-kakao/kaffe",
+]
+
+
+def collect(client, day, path=CACHE):
+    pause = path.with_suffix(".pause")
+    if pause.exists() and float(pause.read_text()) > time.time():
+        raise ValueError("BilkaToGo cooling down")
+    if path.exists() and time.time() - path.stat().st_mtime < 20 * 3600:
+        return
+    chrome = shutil.which(os.environ.get("CHROMIUM") or "chromium")
+    if not chrome:
+        raise ValueError("Chromium unavailable")
+    save(pause, str(time.time() + 3600))
+    try:
+        job = subprocess.run(
+            ["node", str(Path(__file__).with_suffix(".mjs")), json.dumps(PAGES)],
+            capture_output=True,
+            check=False,
+            timeout=420,
+            env={**os.environ, "CHROMIUM": chrome},
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise ValueError("Browser failed") from e
+    if job.returncode == 2:
+        save(pause, str(time.time() + 48 * 3600))
+    pages = [json.loads(line) for line in job.stdout.splitlines()]
+    if job.returncode or [p["path"] for p in pages] != PAGES:
+        raise ValueError(f"Only {len(pages)} complete BilkaToGo pages")
+    for page in pages:
+        if not page["hits"]:
+            raise ValueError("Empty category")
+        for hit in page["hits"]:
+            if not hit["name"] or not str(hit["objectID"]).isdigit():
+                raise ValueError("Invalid product")
+            observation(hit)
+    save(path, {"day": day, "pages": pages})
+    save(pause, "0")
+
+
+def observation(hit):
+    """Only take a shared price and shared terms from available branches."""
+    stores = [s for s in hit["storeData"].values() if s.get("inStock") is True]
+    if (
+        not stores
+        or hit.get("cpOffer")
+        or any(
+            s.get(k)
+            for s in stores
+            for k in (
+                "multipromo",
+                "multiPromoPrice",
+                "offerCount",
+                "offerFrom",
+                "offerUntil",
+            )
+        )
+    ):
+        return None
+    terms = {
+        (s["price"], s["offerMax"], s["offerDescription"], s["unitsOfMeasureShowPrice"])
+        for s in stores
+    }
+    if len(terms) != 1:
+        return None
+    price, cap, label, rate = terms.pop()
+    if (
+        type(price) is not int
+        or price <= 0
+        or type(cap) is not int
+        or cap < 0
+        or label not in ("", "Skarp pris")
+    ):
+        return None
+    qty, unit = measure(hit["netcontent"])
+    if not qty or not rate or abs(rate - price * 1000 / qty) > 1:
+        return None
+    return price, cap, label, qty, unit
+
+
+def attach(items, chains, dates, day, path=CACHE):
+    if not path.exists():
+        return
+    doc = json.loads(path.read_bytes())
+    stamp = doc["day"]
+    if not 0 <= (date.fromisoformat(day) - date.fromisoformat(stamp)).days <= 1:
+        return
+    existing = {i["id"]: i for i in items if i["store"] == "bilkatogo"}
+    seen = set()
+    for page in doc["pages"]:
+        for hit in page["hits"]:
+            sku = str(hit["objectID"])
+            values = observation(hit)
+            if not values or not re.fullmatch(r"[0-9]+", sku) or sku in seen:
+                continue
+            seen.add(sku)
+            price, cap, label, qty, unit = values
+            uid = "bilkatogo-" + sku
+            row = existing.get(uid)
+            if row:
+                if (
+                    row.get("sourceDay", "") > stamp
+                    or (qty, unit) != (row["qty"], row["unit"])
+                    or fold(hit["name"]) not in fold(row["name"])
+                ):
+                    continue
+            else:
+                row = {
+                    "id": uid,
+                    "store": "bilkatogo",
+                    "name": " · ".join(
+                        filter(None, [hit["brand"], hit["name"], hit["netcontent"]])
+                    ),
+                    "qty": qty,
+                    "unit": unit,
+                    "codes": [],
+                    "h": [],
+                }
+                items.append(row)
+            compact = stamp.replace("-", "")
+            history = [[d, p] for d, p in row["h"] if d < compact]
+            row.update(
+                price=price,
+                source="bilkatogo-live",
+                sourceDay=stamp,
+                sale=bool(label),
+                h=[[compact, price], *history],
+                online=True,
+            )
+            if cap:
+                row["limit"] = cap
+            chains["bilkatogo"] = "BilkaToGo"
+            dates["bilkatogo"] = max(stamp, dates.get("bilkatogo", ""))

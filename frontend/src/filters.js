@@ -38,7 +38,9 @@ export function shopGroups(keys) {
 }
 export { placeKey as shopName } from "./spelling.js";
 export const sourceName = (i, stores) => {
-  if (i.source === "salling-flyer") return stores[i.store];
+  if (i.source === "bilkatogo-live") return "BilkaToGo";
+  if (i.source === "salling-flyer" || i.source === "print-flyer")
+    return stores[i.store];
   if (i.source === "coop-member") return "Coop Medlem";
   if (i.source === "netto-plus") return "Netto+";
   if (i.source === "wolt") return "Wolt · " + i.branch;

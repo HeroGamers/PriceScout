@@ -152,6 +152,16 @@ SHELVES = {
 }
 
 COOP_SHELVES = {
+    "Pålægsalat": "sandwich-salads",
+    "Delikatesse": "deli",
+    "Desserter": "desserts",
+    "Ketchup, senned & ristede løg": "condiments",
+    "Morgenmadspålæg": "breakfast-spreads",
+    "Kolonial dessert": "pantry-desserts",
+    "Børnemad": "baby-food",
+    "Husholdningspapir": "paper",
+    "Vaskemidler": "laundry",
+    "Rengøring": "cleaning",
     "Juice": "juice",
     "Saft": "cordial",
     "Knækbrød": "crispbread",

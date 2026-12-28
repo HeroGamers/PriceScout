@@ -212,3 +212,22 @@ Run the HTTP service first. With the optional [official Python SDK](https://gith
 The adapter uses the loopback API on port 8765. It opens no listener and only reads the local service. Available tools are `list_stores`, `find_branches`, `search_prices`, `barcode_prices`, `community_prices`, `compare_prices`, `price_history`, `upcoming_offers`, `compare_packs`, `price_ingredients` and `quote_basket`. The last two take `ingredients` and `basket` objects respectively, with the same fields as the HTTP bodies above. The other tools take optional nested `filters` where applicable. External barcode discovery is excluded.
 
 For a short response, the adapter returns up to three ingredient candidates, 15 listings per comparison group and 30 changes per historical series. Quote summaries keep full assignments for the winning plan. REST exposes the longer results. Run `uv run --locked --extra agents python verify_agent.py` from `backend/` to exercise the real stdio client against the local catalogue.
+
+### Price sources and expired flyers
+
+Open **Stores → Source health and flyer archive** on the connected site. This panel reads the local service. A search there never contacts a retailer.
+
+```sh
+curl -fsS "$api/sources"
+curl -fsSG "$api/flyers/history" --data-urlencode 'q=Pepsi Max' -d 'store=netto&limit=10'
+```
+
+`GET /sources` counts primary price evidence before grouping, including overlapping listings. The in-store subtotal excludes membership, local delivery and online shops. Its aggregator count covers Daglige Priser, Hverdag, Madpris, MineTilbud and Tilbudsugen. Other providers include shopping platforms. A smaller aggregator share alone does not establish independence. Barcode and historical enrichment can have different origins.
+
+`collection` describes the latest attempted run, which can differ from the published snapshot. A successful collector may have reused its cache. Check the store dates and older-price counts. The optional `review` compares consecutive publications. It flags feeds losing more than half of at least 50 listings and shows up to 50 same-name, same-source SKU changes in metric quantity or price by a factor of three. Treat these as review candidates. Promotions and measurement corrections can explain them.
+
+`GET /flyers/history` searches expired ads by words in the archived label, newest end date first. The required `q` takes 2–100 characters. Optional `store` uses the seller ID and `limit` defaults to 50 with a maximum of 100. Prices are in øre. Terms vary by publisher. A single campaign may have revisions, membership prices and multiple independent reports. Never sum them as sales or use an archived price in a current basket.
+
+The daily collector refreshes the current Hverdag archive at most weekly after a successful download. Each normal build retains dated flyer facts in `data/flyers.sqlite`. A cached build also imports available `data/benchmark/tilbud-YYYY.json` files. Preview builds leave this database untouched. Only offers ending before the Danish calendar day appear in archive search.
+
+See the [mobile view in English](images/sources-mobile.png) and the [desktop view in Danish](images/sources-desktop.png).

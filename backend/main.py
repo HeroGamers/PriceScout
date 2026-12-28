@@ -22,11 +22,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
 import checks
+import flyer_history
 import packs
 import photos
 import planner
 import product_groups
 import references
+import source_health
 import timing
 from catalog import DATA, ROOT, today
 from market import Market
@@ -295,6 +297,40 @@ def require_item(index, item_id):
     if row is None:
         raise HTTPException(404, "Unknown or expired listing")
     return row
+
+
+@app.get("/api/v1/sources", operation_id="source_coverage")
+def sources():
+    """Primary price sources, including overlaps before search grouping."""
+    index = current()
+    manifest = DATA / "catalogue.json"
+    metadata = json.loads(manifest.read_bytes()) if manifest.exists() else {}
+    if not hasattr(index, "source_counts"):
+        index.source_counts = source_health.coverage(index)
+    return {
+        **index.source_counts,
+        "review": metadata.get("review")
+        if metadata.get("day") == index.snapshot_day
+        else None,
+        "collection": source_health.collection(DATA / "collection.json"),
+        "expired_ads": flyer_history.read(DATA, index.day),
+    }
+
+
+@app.get("/api/v1/flyers/history", operation_id="expired_flyers")
+def expired_flyers(
+    q: Annotated[str, Query(min_length=2, max_length=100)],
+    store: Annotated[str, Query(max_length=80)] = "",
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+):
+    """Expired ad evidence in øre. A campaign may have several sources or revisions."""
+    day = today().isoformat()
+    return {
+        "day": day,
+        "currency": "DKK",
+        "minor_unit": "øre",
+        "ads": flyer_history.read(DATA, day, q, store, limit),
+    }
 
 
 @app.get("/api/v1/stores", operation_id="list_stores")

@@ -17,15 +17,18 @@ import httpx
 import checks
 import coop
 import extra
+import flyer_history
 import ledger
 import patterns
 import product_groups
 import references
 import snapshot
+import source_health
 from pricing import active_on, calendar_status, flyer_limits
 from products import dagrofa_size, enrich, measure, ore
 from sources import (
     archive,
+    bilkatogo,
     branches,
     drinks,
     grocers,
@@ -36,6 +39,7 @@ from sources import (
     nemlig_codes,
     open_prices,
     pantry,
+    print_flyers,
     retail,
     salling_flyers,
     spar,
@@ -210,6 +214,10 @@ def download():
             ),
         ]
         attempt("hverdag", flyers)
+        attempt("flyer-history", flyer_history.collect, client, stamp, DATA)
+        attempt("bilkatogo-live", bilkatogo.collect, client, stamp)
+        for key in print_flyers.SITES:
+            attempt("print-" + key, print_flyers.collect, client, key, stamp)
         for key in coop.CHAINS:
             attempt(key, coop_page, key)
         for key in STORES:
@@ -492,6 +500,7 @@ def build():
     nemlig_codes.attach(items, day)
     supplement.additional(items, chains, dates, day)
     members.attach(items, chains, dates, day)
+    bilkatogo.attach(items, chains, dates, day)
     supplement.attach_salling(items, day)
     wolt.attach(items, chains, dates, day)
     areas = wolt.areas(chains)
@@ -500,6 +509,7 @@ def build():
     retail.attach(items, day)
     leaflets.attach(items, upcoming, chains, dates, day)
     salling_flyers.attach(items, upcoming, day)
+    print_flyers.attach(items, upcoming, chains, dates, day)
     for ad in items + upcoming:
         if ad.get("source") == "salling-flyer":
             chains.setdefault(
@@ -549,11 +559,16 @@ def build():
         "upcoming": upcoming,
     }
     if "--preview" not in sys.argv:
+        flyer_history.record(DATA, day, items + upcoming)
+        review = {}
         references.remember_missing(
             DATA / "dk.gz",
             DATA / "references.sqlite",
             {r["id"] for r in items + upcoming},
             day,
+            review=lambda previous: review.update(
+                source_health.changes(previous, items)
+            ),
         )
     snapshot.publish(DATA / ("preview.gz" if "--preview" in sys.argv else "dk.gz"), out)
     if "--preview" not in sys.argv:
@@ -564,6 +579,7 @@ def build():
                 "upcoming": len(upcoming),
                 "day": day,
                 "dates": dates,
+                "review": review,
                 "change_points": sum(len(r.get("h", ())) for r in items),
             },
         )

@@ -8,8 +8,10 @@ from collections import defaultdict
 from pathlib import Path
 
 from flyer_replay import replay
-from market import Market, Scope
+from market import Market, Scope, distinct
+from pricing import evidence
 from product_groups import group_rows
+from source_health import AGGREGATORS
 
 # Independent expectations, not derived from the query parser.
 COOP = {
@@ -83,6 +85,26 @@ def represented(ad, rows):
     return False
 
 
+def source_impact(candidates):
+    scenarios = {
+        "all": set(),
+        "without_aggregators": AGGREGATORS,
+        **{f"without_{key}": {key} for key in sorted(AGGREGATORS)},
+    }
+    report = {}
+    for key, excluded in scenarios.items():
+        counts = {
+            q: len({r["store"] for r in rows if evidence(r) not in excluded})
+            for q, rows in candidates.items()
+        }
+        report[key] = {
+            "found": sum(n > 0 for n in counts.values()),
+            "multi_store": sum(n >= 2 for n in counts.values()),
+            "empty": [q for q, n in counts.items() if not n],
+        }
+    return report
+
+
 def benchmark(index, suite):
     scope = Scope(channel="store")
     titles = defaultdict(list)
@@ -93,10 +115,12 @@ def benchmark(index, suite):
     failures = []
     coverage = []
     cache = {}
+    candidates = {}
 
     def search(q):
         if q not in cache:
-            cache[q] = index.search(q, scope)
+            candidates[q] = index.search(q, scope, collapse=False)
+            cache[q] = distinct(candidates[q])
         return cache[q]
 
     for section, q, target in cases(suite):
@@ -184,6 +208,7 @@ def benchmark(index, suite):
     return {
         "day": index.day,
         "queries": results,
+        "source_impact": source_impact({q: candidates[q] for q in results}),
         "empty": coverage,
         "failures": failures,
     }
@@ -204,6 +229,8 @@ def main():
     suite = json.loads(SUITE.read_bytes())
     suite["coop"] = {q: kind for q, (kind, _) in COOP.items()}
     report = benchmark(index, suite)
+    for scenario, result in report["source_impact"].items():
+        print(scenario, result["found"], "found,", result["multi_store"], "multi-store")
     report["failures"].extend(inferred_conflicts(index))
     for section in suite:
         queries = [v for v in report["queries"].values() if v["section"] == section]

@@ -210,6 +210,7 @@ class Market:
         flavour="",
         qty=0,
         unit="",
+        collapse=True,
     ):
         spec = query.parse(text, max_fat)
         if not spec:
@@ -258,7 +259,7 @@ class Market:
             )
 
         matches.sort(key=score)
-        return distinct(matches)
+        return distinct(matches) if collapse else matches
 
     def grouped(self, rows):
         """One representative for repeated, confidently identified search hits.

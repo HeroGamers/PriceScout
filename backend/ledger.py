@@ -9,7 +9,8 @@ from pathlib import Path
 def tracked(row):
     return not row.get("flyer") and (
         row["store"] in ("nemlig", "lidl")
-        or row.get("source") in {"madpris", "shopify", "wolt", "direct", "barcode"}
+        or row.get("source")
+        in {"madpris", "shopify", "bilkatogo-live", "wolt", "direct", "barcode"}
     )
 
 

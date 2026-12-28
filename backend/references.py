@@ -85,11 +85,15 @@ def cutoff(day):
     return (date.fromisoformat(day) - timedelta(days=KEEP_DAYS)).isoformat()
 
 
-def remember_missing(snapshot: Path, db_path: Path, current: set[str], day: str):
+def remember_missing(
+    snapshot: Path, db_path: Path, current: set[str], day: str, *, review=None
+):
     if not snapshot.exists():
         return
     with gzip.open(lite(snapshot), "rb") as stream:
         old = json.load(stream)
+    if review is not None:
+        review(old)
     missing = [
         (
             i["id"],
