@@ -194,7 +194,7 @@
     min-width: 0;
     height: 44px;
     font-size: 16px;
-    background: white;
+    background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 12px;
     padding: 8px 10px;
@@ -212,7 +212,7 @@
     color: var(--grey);
   }
   [role="alert"] {
-    color: #983d26;
+    color: var(--alert, #983d26);
   }
   @media (min-width: 620px) {
     form {

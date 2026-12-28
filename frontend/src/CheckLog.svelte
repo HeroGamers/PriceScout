@@ -71,7 +71,7 @@
     color: var(--grey);
   }
   .remove:hover {
-    color: #b13628;
+    color: var(--alert, #b13628);
   }
   strong,
   small {

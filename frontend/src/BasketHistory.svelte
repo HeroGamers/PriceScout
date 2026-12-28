@@ -149,7 +149,7 @@
   }
   select {
     border: 1px solid var(--line);
-    background: white;
+    background: var(--surface);
     padding: 8px;
     border-radius: 11px;
     font-size: 14px;
@@ -175,7 +175,7 @@
   }
   .historic {
     border: 1px solid var(--line);
-    background: white;
+    background: var(--surface);
     padding: 14px;
     border-radius: 14px;
     overflow-wrap: anywhere;
@@ -185,7 +185,7 @@
   .basis {
     font-size: 13px;
     line-height: 1.55;
-    color: #486258;
+    color: var(--subtext, #486258);
   }
   small {
     display: block;

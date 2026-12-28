@@ -198,8 +198,8 @@
     margin-top: 12px;
   }
   .plan {
-    background: white;
-    border: 1px solid #dfeae3;
+    background: var(--surface);
+    border: 1px solid var(--outline, #dfeae3);
     padding: 12px 14px;
     border-radius: 14px;
   }

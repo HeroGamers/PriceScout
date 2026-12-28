@@ -36,6 +36,8 @@ For example, the 27 December snapshot priced eight 1.5 l Pepsi Max bottles at 64
 
 ## Take it shopping
 
+PriceScout follows your device’s light or dark appearance. Open **DK → Tema** (English **Theme**) to choose light or dark. Returning to the system setting clears the local override. See the [mobile](docs/images/theme-mobile.png) and [desktop](docs/images/theme-desktop.png) previews.
+
 Load [the app](http://127.0.0.1:8765/) on the host. On the same Wi-Fi use the private address printed by the launcher, or scan the QR code in **DK → Åbn PriceScout på telefonen** on desktop. Keep the computer awake.
 
 A **Vis medlemspriser** button with a count appears when a search has matching member offers. This changes the same saved preference as **Butikker → Vis også medlemspriser**. Tap the button again to hide them. For linked regular and Plus prices, open the item to switch between the two and check the retailer’s flyer page and any store exceptions.

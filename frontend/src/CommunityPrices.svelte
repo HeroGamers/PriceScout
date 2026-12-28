@@ -67,7 +67,7 @@
     color: var(--ink);
     border: 1px solid var(--line);
     border-radius: 13px;
-    background: #fff;
+    background: var(--surface);
     padding: 0 12px;
   }
   summary {

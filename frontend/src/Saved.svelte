@@ -231,7 +231,7 @@
   .active,
   .active:hover {
     background: var(--green);
-    color: white;
+    color: var(--on-accent);
   }
   .saved-list {
     display: grid;
@@ -280,7 +280,7 @@
     letter-spacing: -0.03em;
   }
   .unlike {
-    color: #c73b4f;
+    color: var(--alert, #c73b4f);
     width: 38px;
     flex-shrink: 0;
     padding: 0;

@@ -295,7 +295,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    background: #f3f8f6;
+    background: var(--tint, #f3f8f6);
     padding: 11px 12px;
     border-radius: 12px;
     color: var(--green);
@@ -329,8 +329,8 @@
     justify-content: space-between;
     text-decoration: none;
     font-size: 13px;
-    color: #543c0e;
-    background: #fff6df;
+    color: var(--caution-text, #543c0e);
+    background: var(--caution, #fff6df);
     padding: 11px 12px;
     border-radius: 12px;
     margin: 10px 0;
@@ -343,11 +343,11 @@
   }
   .lead small,
   .note {
-    color: #715115;
+    color: var(--caution-text, #715115);
   }
   .line:hover {
     color: var(--green);
-    background: #f6faf8;
+    background: var(--tint, #f6faf8);
   }
   .comparison-switch {
     display: flex;
@@ -364,7 +364,7 @@
   .comparison-switch button[aria-pressed="true"] {
     border-color: var(--green);
     background: var(--green);
-    color: white;
+    color: var(--on-accent);
   }
   @media (min-width: 860px) {
     section {
@@ -392,7 +392,7 @@
   .tag {
     font-size: 11px;
     border-radius: 6px;
-    background: #fff2d6;
+    background: var(--caution, #fff2d6);
     padding: 2px 6px;
   }
   small {
@@ -426,7 +426,7 @@
   .expand {
     margin: 4px 0;
     width: 100%;
-    background: #eef6f1;
+    background: var(--tint, #eef6f1);
     border-radius: 12px;
   }
 </style>

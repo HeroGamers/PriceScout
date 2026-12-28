@@ -25,13 +25,13 @@
     crossOnly = $state(false),
     pos = $state(1000);
   const colours = [
-    "#007455",
-    "#5254c7",
-    "#bf581e",
-    "#b22b67",
-    "#1683a0",
-    "#785331",
-    "#464855",
+    "var(--series-1, #007455)",
+    "var(--series-2, #5254c7)",
+    "var(--series-3, #bf581e)",
+    "var(--series-4, #b22b67)",
+    "var(--series-5, #1683a0)",
+    "var(--series-6, #785331)",
+    "var(--series-7, #464855)",
   ];
   const fmt = (d, full = true) =>
     new Date(d + "T12:00:00").toLocaleDateString(dateLocale(), {
@@ -182,7 +182,7 @@
             x2="345"
             y1={layout.y(p)}
             y2={layout.y(p)}
-            stroke="#d8e5de"
+            stroke="var(--outline, #d8e5de)"
           />
         {/each}
         {#each layout.lines as s}
@@ -206,7 +206,7 @@
               cy={pt.y}
               r={pt.day === focus ? 4 : 1.6}
               fill={s.colour}
-              stroke="white"
+              stroke="var(--surface)"
               stroke-width=".6"
             />
           {/each}
@@ -216,7 +216,7 @@
           x2={layout.x(focus)}
           y1="4"
           y2="124"
-          stroke="#26483c"
+          stroke="var(--chart-cursor, #26483c)"
           stroke-dasharray="2 3"
         />
       </svg>
@@ -373,7 +373,7 @@
   .tick,
   .axis {
     font-size: 11px;
-    color: #51655e;
+    color: var(--subtext, #51655e);
     font-variant-numeric: tabular-nums;
   }
   .tick {
@@ -398,7 +398,7 @@
     margin: 14px 0 8px;
   }
   .timeframe button {
-    background: white;
+    background: var(--surface);
     border: 1px solid var(--line);
     padding: 10px 4px;
     flex: 1;
@@ -421,7 +421,7 @@
     overflow: visible;
   }
   text {
-    fill: #63706b;
+    fill: var(--subtext, #63706b);
     font-size: 11px;
     font-variant-numeric: tabular-nums;
   }
@@ -456,7 +456,7 @@
   }
   .readout {
     padding: 12px;
-    background: #eff5f1;
+    background: var(--tint, #eff5f1);
     border-radius: 12px;
     font-size: 13px;
     flex-wrap: wrap;
@@ -513,12 +513,12 @@
     padding: 5px 0;
   }
   .uncertain {
-    background: #faf6ea;
+    background: var(--caution, #faf6ea);
     padding: 12px;
     border-radius: 12px;
   }
   .uncertain summary {
-    color: #745712;
+    color: var(--caution-text, #745712);
     line-height: 1.55;
   }
 </style>

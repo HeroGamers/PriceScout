@@ -85,10 +85,10 @@
     font-size: 16px;
     max-width: 230px;
     padding: 10px 12px;
-    border: 1px solid #bacdc3;
+    border: 1px solid var(--outline, #bacdc3);
     border-radius: 11px;
     margin: 6px 0;
-    background: #fff;
+    background: var(--surface);
   }
   input:focus {
     border-color: var(--green);
@@ -100,11 +100,11 @@
     gap: 6px;
   }
   .primary {
-    color: white;
+    color: var(--on-accent);
     background: var(--green);
   }
   [role="alert"] {
-    color: #923b18;
+    color: var(--alert, #923b18);
     margin: 4px 0;
   }
 </style>

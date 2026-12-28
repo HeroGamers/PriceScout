@@ -322,7 +322,7 @@
     font-size: 16px;
   }
   .stores {
-    background: #eef2ee;
+    background: var(--tint, #eef2ee);
     border-radius: 12px;
     padding: 4px;
     gap: 4px;
@@ -336,7 +336,7 @@
   }
   .stores button[aria-pressed="true"] {
     color: var(--green);
-    background: white;
+    background: var(--surface);
     box-shadow: 0 1px 3px #153d3017;
   }
   .best,
@@ -344,15 +344,15 @@
     justify-content: space-between;
   }
   .best {
-    background: #e8f6ef;
-    border: 1px solid #c9e8d9;
+    background: var(--positive, #e8f6ef);
+    border: 1px solid var(--outline, #c9e8d9);
     border-radius: 15px;
     margin-top: 12px;
     padding: 15px;
   }
   .best strong {
     display: block;
-    color: #00583d;
+    color: var(--positive-text, #00583d);
     font-size: 29px;
     letter-spacing: -0.7px;
     margin: 4px 0;
@@ -400,7 +400,7 @@
   p {
     font-size: 13px;
     line-height: 1.45;
-    color: #526960;
+    color: var(--subtext, #526960);
   }
   small {
     display: block;

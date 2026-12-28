@@ -89,7 +89,7 @@
 <style>
   .lookup {
     padding: 16px;
-    background: white;
+    background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 16px;
     margin: 12px 0;

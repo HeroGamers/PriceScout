@@ -100,7 +100,7 @@
     padding: 18px 22px;
     border-radius: 20px;
     border: 1px solid var(--line);
-    background: white;
+    background: var(--surface);
     overflow-wrap: anywhere;
   }
   header {

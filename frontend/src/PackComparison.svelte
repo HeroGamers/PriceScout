@@ -414,10 +414,10 @@
   }
   .adverts {
     margin-top: 12px;
-    background: #fff7e2;
-    border: 1px solid #f1e4c7;
+    background: var(--caution, #fff7e2);
+    border: 1px solid var(--caution-line, #f1e4c7);
     border-radius: 12px;
-    color: #59451a;
+    color: var(--caution-text, #59451a);
     font-size: 13px;
     padding: 10px 12px;
   }
@@ -425,7 +425,7 @@
     margin-top: 6px;
   }
   .adverts small {
-    color: #725d2c;
+    color: var(--caution-text, #725d2c);
   }
   .sources {
     display: flex;
@@ -465,7 +465,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    border-top: 1px solid #cde2d6;
+    border-top: 1px solid var(--outline, #cde2d6);
     padding: 10px 0;
   }
   .option:first-of-type {
@@ -505,7 +505,7 @@
   }
   .add {
     background: var(--green);
-    color: white;
+    color: var(--on-accent);
     display: grid;
     place-items: center;
     width: 38px;

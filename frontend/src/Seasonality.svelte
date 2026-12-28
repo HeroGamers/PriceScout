@@ -126,7 +126,7 @@
   button[aria-pressed="true"] {
     border-color: var(--green);
     background: var(--green);
-    color: white;
+    color: var(--on-accent);
   }
   button span {
     display: flex;
@@ -136,8 +136,8 @@
   button b {
     display: grid;
     place-items: center;
-    background: #edf0ee;
-    color: #52655e;
+    background: var(--tint, #edf0ee);
+    color: var(--subtext, #52655e);
     border-radius: 5px;
     width: 19px;
     height: 20px;
@@ -145,8 +145,8 @@
     font-weight: 550;
   }
   button b.fall {
-    background: #cdf1df;
-    color: #04533f;
+    background: var(--positive, #cdf1df);
+    color: var(--positive-text, #04533f);
     font-weight: 750;
   }
   button b.unknown {

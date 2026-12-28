@@ -316,7 +316,7 @@
     margin: 20px auto;
     border: 1px solid var(--line);
     border-radius: 18px;
-    background: white;
+    background: var(--surface);
     text-align: left;
   }
   .toggle {
@@ -393,7 +393,7 @@
   }
   textarea {
     padding: 14px;
-    border: 1px solid #c8d6cf;
+    border: 1px solid var(--outline, #c8d6cf);
     width: 100%;
     min-width: 0;
     max-width: 100%;
@@ -404,7 +404,7 @@
     font-size: 16px;
     line-height: 1.6;
     color: inherit;
-    background: #fbfcfa;
+    background: var(--tint, #fbfcfa);
   }
   .headline {
     font-size: 16px;
@@ -460,7 +460,7 @@
   }
   .miss {
     margin: 8px 0;
-    color: #764900;
+    color: var(--caution-text, #764900);
   }
   .apply {
     width: 100%;

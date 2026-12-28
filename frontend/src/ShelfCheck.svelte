@@ -243,7 +243,7 @@
     border-radius: 13px;
     padding: 9px 12px;
     font-size: 14px;
-    background: white;
+    background: var(--surface);
     line-height: 1.45;
   }
   summary {
@@ -268,7 +268,7 @@
     margin-top: 4px;
     width: 100%;
     min-width: 0;
-    border: 1px solid #b7c7c1;
+    border: 1px solid var(--outline, #b7c7c1);
     border-radius: 10px;
     display: block;
     padding: 10px 8px;
@@ -298,7 +298,7 @@
   .estimate {
     padding: 12px;
     border-radius: 11px;
-    background: #edf8f1;
+    background: var(--positive, #edf8f1);
   }
   .estimate b,
   strong,
@@ -316,12 +316,12 @@
     margin: 4px 0 8px;
   }
   small {
-    color: #465f56;
+    color: var(--subtext, #465f56);
     font-size: 13px;
   }
   button:disabled {
     background: var(--line);
-    color: #466257;
+    color: var(--subtext, #466257);
     cursor: default;
   }
   h4 {

@@ -125,8 +125,8 @@
   }
   .estimate {
     padding: 10px;
-    background: #fff2d6;
-    color: #604715;
+    background: var(--caution, #fff2d6);
+    color: var(--caution-text, #604715);
     border-radius: 12px;
   }
   .estimate strong {

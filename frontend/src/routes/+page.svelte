@@ -6,6 +6,7 @@
     startLanguage,
     chooseLanguage,
   } from "../language.svelte.js";
+  import { theme, startTheme, chooseTheme } from "../theme.svelte.js";
   import "@fontsource-variable/inter";
   import { getContext, onMount, tick } from "svelte";
   import { recentChanges } from "../history.js";
@@ -426,6 +427,7 @@
     }
   }
   onMount(startLanguage);
+  onMount(startTheme);
   onMount(() => {
     // Let SvelteKit restore page.state before reading the destination's
     // comparison filters and scroll position. A hash traversal may emit both events.
@@ -2139,6 +2141,18 @@
     {#if !portable}<button class="pill" onclick={() => show("sources")}>
         {translate("Kildestatus og tilbudsarkiv")} →
       </button>{/if}
+    <label class="row area-choice">
+      <strong>{translate("Tema")}</strong>
+      <select
+        aria-label={translate("Tema")}
+        value={theme.preference}
+        onchange={(e) => chooseTheme(e.currentTarget.value)}
+      >
+        <option value="auto">{translate("Følg systemet")}</option>
+        <option value="light">{translate("Lyst")}</option>
+        <option value="dark">{translate("Mørkt")}</option>
+      </select>
+    </label>
     {#if Object.keys(data.areas || {}).length}
       <label class="row area-choice">
         <strong>{translate("Område")}</strong>
