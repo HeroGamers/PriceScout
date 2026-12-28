@@ -188,3 +188,16 @@ def test_compact_json_can_be_read_one_block_at_a_time(tmp_path):
     assert whole["items"] == [snapshot.compact(i) for i in items]
     assert whole["upcoming"] == [snapshot.compact(items[-1])]
     assert all(snapshot.changes(i) == [["20261225", 650]] for i in whole["items"])
+
+
+def test_catalogue_enabled_domains(monkeypatch):
+    import pytest
+
+    monkeypatch.setenv("PRICESCOUT_COLLECTOR_DOMAINS", " Groceries ")
+    selected = catalog.collector_selection()
+    assert selected.domains == ("groceries",)
+    assert selected.sources(catalog.COLLECTORS.values())
+    for bad in ("", "groceries,typo"):
+        monkeypatch.setenv("PRICESCOUT_COLLECTOR_DOMAINS", bad)
+        with pytest.raises(ValueError):
+            catalog.collector_selection()

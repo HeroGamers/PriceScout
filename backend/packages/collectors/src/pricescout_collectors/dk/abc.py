@@ -6,6 +6,7 @@ from datetime import date
 from bs4 import BeautifulSoup
 
 from ..base import Offer
+from .domains import domain
 
 
 def parse(store, html, day):
@@ -21,11 +22,13 @@ def parse(store, html, day):
             end = date.fromisoformat(item["validTo"][1][:10])
             p = round(item["price"][1] * 100)
             if day <= end and p > 0:
+                title = item["heading"][1]
                 yield Offer(
                     id=item["offerId"][1],
                     store=store,
                     observed=day,
-                    name=item["heading"][1] + " · Se pakning på tilbudsbilledet",
+                    domain=domain(title),
+                    name=title + " · Se pakning på tilbudsbilledet",
                     price=p,
                     image=item["largeImageUrl"][1],
                     link=item["largeImageUrl"][1],

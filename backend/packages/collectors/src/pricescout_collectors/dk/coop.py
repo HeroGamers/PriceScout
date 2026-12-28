@@ -6,6 +6,7 @@ from urllib.parse import urljoin
 from bs4 import BeautifulSoup
 
 from ..base import Offer
+from .domains import domain
 
 CHAINS = {
     "kvickly": "Kvickly",
@@ -42,10 +43,12 @@ def parse(store, html, day):
             continue
         desc = info.get_text(" ", strip=True) if info else ""
         cap = re.search(r"Maks\. (\d+) ", desc)
+        title = name.get_text(strip=True).strip("*")
         yield Offer(
             id=store + "-" + m[1],
             store=store,
-            name=name.get_text(strip=True).strip("*") + " · " + desc,
+            domain=domain(title),
+            name=title + " · " + desc,
             price=p,
             observed=day,
             link=url,

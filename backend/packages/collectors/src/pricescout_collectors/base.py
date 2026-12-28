@@ -25,6 +25,7 @@ class Offer:
     image: str | None = None
     limit: int | None = None
     ends: date | None = None
+    domain: str | None = None
 
     def __post_init__(self):
         if (
@@ -51,6 +52,16 @@ class Collector(Protocol):
     @property
     def market(self) -> str: ...
     @property
+    def retailer(self) -> str: ...
+    @property
+    def provider(self) -> str: ...
+    @property
+    def domains(self) -> tuple[str, ...]: ...
+    @property
+    def channels(self) -> tuple[str, ...]: ...
+    @property
+    def timezone(self) -> str: ...
+    @property
     def capabilities(self) -> tuple[str, ...]: ...
     def collect(self, client: httpx.Client, cache: Path, day: date) -> list[Offer]: ...
     def cached(self, cache: Path, day: date) -> list[Offer]: ...
@@ -66,6 +77,14 @@ class HtmlOffers:
     market: str = "DK"
     timezone: str = "Europe/Copenhagen"
     capabilities: tuple[str, ...] = ("offers",)
+
+    provider: str = ""
+    domains: tuple[str, ...] = ()
+    channels: tuple[str, ...] = ()
+
+    @property
+    def retailer(self) -> str:
+        return self.store
 
     @property
     def id(self):

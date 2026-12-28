@@ -2,14 +2,23 @@
 
 from .base import Collector, HtmlOffers, Offer
 from .dk import abc, coop
+from .selection import Selection
 
-__all__ = ["COLLECTORS", "Collector", "HtmlOffers", "Offer"]
+__all__ = ["COLLECTORS", "Collector", "HtmlOffers", "Offer", "Selection"]
 
 COLLECTORS: dict[str, Collector] = {
     c.id: c
     for c in [
         *(
-            HtmlOffers(store, label, coop.home(store), coop.parse)
+            HtmlOffers(
+                store,
+                label,
+                coop.home(store),
+                coop.parse,
+                provider="coop",
+                domains=("groceries",),
+                channels=("physical",),
+            )
             for store, label in coop.CHAINS.items()
         ),
         HtmlOffers(
@@ -18,6 +27,9 @@ COLLECTORS: dict[str, Collector] = {
             "https://www.abc-lavpris.dk/",
             abc.parse,
             max_age_days=None,
+            provider="abc",
+            domains=("groceries",),
+            channels=("physical",),
         ),
     ]
 }

@@ -1,6 +1,7 @@
 """Build the local, offline Danish catalogue. Prices in øre."""
 
 import json
+import os
 import re
 import sqlite3
 import sys
@@ -13,7 +14,7 @@ from threading import Lock
 from zoneinfo import ZoneInfo
 
 import httpx
-from pricescout_collectors import COLLECTORS, Offer
+from pricescout_collectors import COLLECTORS, Offer, Selection
 
 import checks
 import extra
@@ -76,7 +77,19 @@ def collect_group(attempt, *readers):
             attempt(tag, fn, client)
 
 
+def collector_selection() -> Selection:
+    configured = os.getenv("PRICESCOUT_COLLECTOR_DOMAINS", "groceries")
+    domains = tuple(
+        dict.fromkeys(d.strip().casefold() for d in configured.split(",") if d.strip())
+    )
+    supported = {d for c in COLLECTORS.values() if c.market == "DK" for d in c.domains}
+    if not domains or (supported and set(domains) - supported):
+        raise ValueError(f"Unknown or empty collector domains: {configured}")
+    return Selection(market="DK", domains=domains, capability="offers")
+
+
 def download():
+    selection = collector_selection()
     DATA.mkdir(exist_ok=True)
     report = {}
     stamp = today().isoformat()
@@ -208,15 +221,14 @@ def download():
         attempt("bilkatogo-live", bilkatogo.collect, client, stamp)
         for key in print_flyers.SITES:
             attempt("print-" + key, print_flyers.collect, client, key, stamp)
-        for collector in COLLECTORS.values():
-            if collector.market == "DK":
-                attempt(
-                    collector.id.removeprefix("dk."),
-                    collector.collect,
-                    client,
-                    DATA,
-                    date.fromisoformat(stamp),
-                )
+        for collector in selection.sources(COLLECTORS.values()):
+            attempt(
+                collector.id.removeprefix("dk."),
+                collector.collect,
+                client,
+                DATA,
+                date.fromisoformat(stamp),
+            )
         for key in STORES:
             attempt("daglige-" + key, daglige, key, DATA / f"{key}.json")
             time.sleep(1.5)
@@ -317,6 +329,8 @@ def catalogue_offer(offer: Offer) -> dict:
         "link": offer.link,
         "image": offer.image,
     }
+    if offer.domain:
+        row["domain"] = offer.domain
     if offer.limit is not None:
         row["limit"] = offer.limit
     if offer.ends:
@@ -448,10 +462,11 @@ def build():
     chains = {k: v for k, v in STORES.items() if k in dates}
     items = [active_on(i, day) if i.get("future") else i for i in items]
     items = [i for i in items if calendar_status(i, day) == "current"]
-    for collector in COLLECTORS.values():
-        if collector.market != "DK":
-            continue
+    selection = collector_selection()
+    for collector in selection.sources(COLLECTORS.values()):
         for offer in collector.cached(DATA, date.fromisoformat(day)):
+            if not selection.accepts(offer):
+                continue
             chains[offer.store] = collector.label
             dates[offer.store] = offer.observed.isoformat()
             items.append(catalogue_offer(offer))

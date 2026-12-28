@@ -114,3 +114,127 @@ def test_parser_cannot_cross_store_boundary():
     broken = HtmlOffers("other", "Other", "https://example.org", lambda *_: foreign)
     with pytest.raises(ValueError, match="mismatched"):
         broken.parse(html, DAY)
+
+
+def test_coverage_matrix(monkeypatch, capsys):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "pricescout",
+            "collectors",
+            "--market",
+            "dk",
+            "--provider",
+            "Coop",
+            "--domain",
+            "groceries",
+            "--channel",
+            "physical",
+            "--capability",
+            "offers",
+            "--json",
+        ],
+    )
+    main()
+    rows = json.loads(capsys.readouterr().out)
+    assert {row["retailer"] for row in rows} == {
+        "brugsen",
+        "superbrugsen",
+        "365discount",
+        "kvickly",
+    }
+    assert all(row["market"] == "DK" and row["provider"] == "coop" for row in rows)
+
+
+def test_combined_filters_before_live_lookup(monkeypatch, tmp_path):
+    def fail(*args, **kwargs):
+        pytest.fail("A mismatched source should never contact a retailer")
+
+    monkeypatch.setattr(httpx.Client, "get", fail)
+    for filters in (
+        ["--market", "se"],
+        ["--channel", "delivery"],
+        ["--domain", "electronics"],
+        ["--capability", "barcode"],
+        ["--retailer", "abc", "--provider", "coop"],
+        ["--provider", ""],
+    ):
+        monkeypatch.setattr(
+            sys, "argv", ["pricescout", "collect", *filters, "--live", str(tmp_path)]
+        )
+        with pytest.raises(SystemExit) as exc:
+            main()
+        assert exc.value.code == 2
+
+
+def test_select_multiple_cached_sources(monkeypatch, tmp_path, capsys):
+    today = datetime.now(ZONE).date()
+    for store in ("brugsen", "365discount"):
+        write_fixture(tmp_path, store, today)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "pricescout",
+            "collect",
+            "--provider",
+            "coop",
+            "--domain",
+            "groceries",
+            "--cached",
+            str(tmp_path),
+        ],
+    )
+    main()
+    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert {row["store"] for row in rows} == {"brugsen", "365discount"}
+    assert all(row["domain"] == "groceries" for row in rows)
+
+
+def test_offer_domain_filter_on_mixed_page(monkeypatch, tmp_path, capsys):
+    html = (FIXTURES / "coop.html").read_text()
+    mixed = (
+        html
+        + html.replace("1234", "1235").replace("Eksempelkaffe", "Smart TV")
+        + html.replace("1234", "1236").replace("Eksempelkaffe", "Kaffe kværn")
+    )
+    fixture = tmp_path / "mixed.html"
+    fixture.write_text(mixed)
+    argv = [
+        "pricescout",
+        "collect",
+        "dk.brugsen",
+        "--fixture",
+        str(fixture),
+        "--day",
+        DAY.isoformat(),
+    ]
+    monkeypatch.setattr(sys, "argv", argv)
+    main()
+    assert [
+        json.loads(line)["domain"] for line in capsys.readouterr().out.splitlines()
+    ] == ["groceries", None, None]
+    monkeypatch.setattr(sys, "argv", [*argv, "--domain", "groceries"])
+    main()
+    assert json.loads(capsys.readouterr().out)["id"] == "brugsen-1234"
+
+
+def test_multidomain_source_does_not_assign_all_offers_to_every_domain():
+    from dataclasses import replace
+
+    from pricescout_collectors import Selection
+
+    source = COLLECTORS["dk.brugsen"]
+    assert isinstance(source, HtmlOffers)
+    mixed = replace(source, domains=("groceries", "electronics"))
+    [coffee] = mixed.parse((FIXTURES / "coop.html").read_text(), DAY)
+    tv = replace(coffee, domain="electronics", name="Smart TV")
+    groceries = Selection(domains=("groceries",))
+    both = Selection(domains=("groceries", "electronics"))
+    assert (
+        groceries.matches(mixed)
+        and groceries.accepts(coffee)
+        and not groceries.accepts(tv)
+    )
+    assert both.accepts(tv) and both.accepts(coffee)

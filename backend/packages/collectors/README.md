@@ -20,6 +20,44 @@ uv run --locked --extra agents pytest -q packages/collectors/tests
 Each output line is a JSON object. The example coffee costs 3995 øre, has a
 two-pack purchase limit and carries a synthetic observation date.
 
+## Select sources and products
+
+Run these examples from `backend/`. The first two inspect declared coverage.
+The last two read cached offers from the local catalogue directory.
+
+```sh
+uv run --locked --extra agents pricescout collectors --market dk --json
+uv run --locked --extra agents pricescout collectors --provider coop --channel physical
+uv run --locked --extra agents pricescout collect --domain groceries --market dk --cached ../data
+uv run --locked --extra agents pricescout collect --retailer brugsen --capability offers --cached ../data
+```
+
+| Filter | Meaning | Example |
+| --- | --- | --- |
+| `--market` | Geography of one collector registration | `dk` |
+| `--retailer` | Chain selling the product | `brugsen` |
+| `--provider` | Source shared by one or more retailers | `coop` |
+| `--domain` | Product family covered by the source and assigned to the offer | `groceries` |
+| `--channel` | Purchase channel supported by the source | `physical` |
+| `--capability` | Operation implemented by the collector | `offers` |
+
+Filters intersect. Repeat `--domain` to allow any of several domains.
+Use a collector ID or at least one filter to collect. A fixture requires
+exactly one matching collector. A live run can fetch multiple pages, so
+inspect the matching registrations with `collectors` first.
+
+Source selection runs before fetching. Domain selection also runs on the
+individual offers. The Danish front pages omit department IDs, so the two
+parsers use conservative title hints in `dk/domains.py`. Unrecognised items
+have a null domain and appear only when no domain filter is applied.
+A complete raw HTML page may contain unrelated products.
+
+The DK catalogue builder enables `groceries` by default. Override
+`PRICESCOUT_COLLECTOR_DOMAINS` with a comma-separated list of supported
+domains. Empty values and unknown domains fail validation. Groceries is
+currently the only supported domain. These settings apply to the five
+registered collectors. Legacy adapters keep their existing scope.
+
 ## Read retailer pages
 
 ```sh
@@ -65,7 +103,9 @@ for offer in COLLECTORS["dk.brugsen"].cached(Path("data"), today):
    cannot be represented safely.
 3. Register an `HtmlOffers` instance in `__init__.py`. For another transport
    implement the `Collector` protocol, including an offline `cached` method.
-   The DK builder automatically includes registered DK offer sources.
+   Set the provider, domains and purchase channels explicitly. Give each
+   market a distinct registration. Assign the offer domain from item evidence.
+   The DK builder selects registered DK offer sources with enabled domains.
 4. Add a small synthetic response in `tests/fixtures/` and an offline test.
    Check prices, dates, duplicates, malformed input and failed refreshes.
    Document the source URL, scope, refresh policy and restrictions.

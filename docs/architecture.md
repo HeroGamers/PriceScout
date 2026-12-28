@@ -38,6 +38,13 @@ replacing the cache. Reading the cache returns immutable offers without network
 access. The CLI writes JSON Lines and the catalogue builder translates the
 same observations into snapshot rows. Matching and history stay in the backend.
 
+Markets are geographical. Each collector registration identifies one market,
+retailer and provider, with independent lists of domains, channels and
+capabilities. The CLI and builder share a selection policy. A domain must
+match both the source's declared coverage and the individual offer.
+For example, a mixed retailer can supply groceries and electronics while
+a grocery import accepts only offers classified as groceries.
+
 The remaining adapters migrate incrementally. Keep specialised capabilities
 such as publication discovery, barcode lookups and member prices separate
 until the common model can preserve their conditions. SQLite and compressed
