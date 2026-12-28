@@ -281,3 +281,16 @@ The search benchmark now reports `source_impact` before duplicate suppression. I
 On 28 December 2026 both [365avis](https://365discount.coop.dk/365avis/) and [SuperBrugsen](https://superbrugsen.coop.dk/avis/) showed the validity period in HTML even when the interactive viewer returned no listings. The [365discount print landing page](https://365discount.coop.dk/365avisen-pdf/) carried the same edition ID as the 147 [Hverdag](https://github.com/mmelkersen/hverdag) offers. Its printed start was 27 December. The secondary feed used 26 December. The same discrepancy affected 199 Netto records before existing PDF checks.
 
 The collector caches edition dates independently of the PDF download. It delays an early Hverdag start by one day only when the retailer, edition ID and end date match. This check runs before classifying offers as current or upcoming. The offer price still comes from its original source. No Incito document or credentials are needed for this check.
+
+### Incito section evidence
+
+A supplied 365discount section from the 27–31 December 2026 edition contained four offer cards. Each card paired an accessibility label ending in a DKK amount with nested text for the title, terms and printed price. The layout renders 79.95 as 7995 with superscript styling. The reader checks the printed digits against the labelled amount. It ignores unrelated page badges, including off-canvas pack sizes. Offer IDs identify adverts within an edition. The sample supplied no GTINs.
+
+Use saved catalogue metadata and matching section response bodies only. Keep raw captures outside the repository. Omit headers, credentials and request logs. The section body lacks an edition identifier, so supply sections from one edition together. The publication layout containing embedded requests is unnecessary.
+
+```sh
+cd backend
+uv run --locked --extra agents python -m sources.incito /tmp/catalog.json /tmp/section-*.json
+```
+
+Check the output and skipped count. Adding `--save` replaces that edition’s parsed evidence in `data/incito/`. Run `catalog.py --cached --preview` to check the resulting matches. This offline reader makes no network requests and only supports the observed three-text card structure. It matches existing ads by store, dates, title, price and membership, withholding conflicting sizes and limits. It leaves the original source and price intact. A match adds `incitoEvidence` with edition and offer IDs. Variable weights are price bases, and ranges remain unsized. In the first-page sample all four offers matched existing Hverdag rows. The remaining pages have not been evaluated.
