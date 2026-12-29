@@ -12,13 +12,13 @@ export function validCode(code) {
 export function localCode(code) {
   return /^.(?:02|04|2)/.test(code.padStart(14, "0"));
 }
-export async function checkCode(code, signal) {
+export async function checkCode(code, signal, refresh = false) {
   if (!validCode(code) || localCode(code)) throw Error("Ugyldig stregkode.");
   for (let n = 0; n < 6; n++) {
     const r = await fetch("/api/v1/checks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code }),
+      body: JSON.stringify(refresh ? { code, refresh } : { code }),
       signal,
     });
     if (!r.ok) throw Error("Opslaget mislykkedes.");

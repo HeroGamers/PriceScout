@@ -96,6 +96,18 @@ def reserve(cache: Path, purpose: str, now: float, cooldown: float) -> float:
     return at - now
 
 
+def pause(cache, response):
+    now = time.time()
+    reset = response.headers.get("X-RateLimit-Reset", "")
+    retry = response.headers.get("Retry-After", "")
+    until = max(
+        float(reset) if reset.isdigit() else 0,
+        now + (int(retry) if retry.isdigit() else 900),
+    )
+    with closing(sqlite3.connect(cache / "budget.sqlite")) as db, db:
+        db.execute("INSERT OR REPLACE INTO throttle VALUES('madpris',?)", (until,))
+
+
 def get(client: httpx.Client, resource: str, params: dict, *, cache: Path = CACHE):
     purpose = {
         "merged-products": "catalog",
@@ -112,15 +124,7 @@ def get(client: httpx.Client, resource: str, params: dict, *, cache: Path = CACH
         response.status_code == 429
         or int(response.headers.get("X-RateLimit-Remaining", 500)) < 30
     ):
-        now = time.time()
-        reset = response.headers.get("X-RateLimit-Reset", "")
-        retry = response.headers.get("Retry-After", "")
-        until = max(
-            float(reset) if reset.isdigit() else 0,
-            now + (int(retry) if retry.isdigit() else 900),
-        )
-        with closing(sqlite3.connect(cache / "budget.sqlite")) as db, db:
-            db.execute("INSERT OR REPLACE INTO throttle VALUES('madpris',?)", (until,))
+        pause(cache, response)
         raise QuotaReached("upstream")
     if resource == "product-by-ean" and response.status_code == 404:
         return None

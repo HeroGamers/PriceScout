@@ -190,7 +190,9 @@ The split checks whether skipping a shop saves more in fees than it adds in merc
 
 ## Optional discovery
 
-Only the explicit `POST /api/v1/checks` operation can start a new external price lookup from a shopper request. Supply JSON such as `{"code":"5741000123676"}`. An indexed barcode returns immediately. A valid, globally comparable code missing from the index can be sent to Madpris. Images, personal lists and addresses stay on the device. Codes and lookup state persist locally for caching and later checks.
+`GET /api/v1/previous?q=blossa%20gl%C3%B6gg&stores=fotex,bilkatogo` searches dated barcode observations. Omit stores for all chains. Each result includes a code, store, name, price in øre and observation date. These prices cannot confirm availability. Use the separate flyer archive for expired adverts without barcodes.
+
+Only the explicit `POST /api/v1/checks` operation can start a new external price lookup from a shopper request. Supply JSON such as `{"code":"5741000123676"}`. An indexed barcode returns immediately. Use `{"code":"5712877247260","refresh":true}` to check missing sellers even when another seller is indexed. PriceScout checks Madpris and REMA 1000 by exact global barcode. The shared cache and source budgets apply to both modes. Images, personal lists and addresses stay on the device. Codes and lookup state persist locally for caching and later checks.
 
 A pending lookup may return 202 with `Retry-After`. The result reports `indexed`, `found`, `no_match`, `pending`, `busy` or `unavailable`. There is no client-supplied source URL or forced refresh. See [the collection notes](local-beta.md) for the budgets. A verified miss says nothing about unindexed sellers.
 
@@ -278,3 +280,7 @@ The daily collector refreshes the current Hverdag archive at most weekly after a
 See the [mobile view in English](images/sources-mobile.png) and the [desktop view in Danish](images/sources-desktop.png).
 
 Current Coop flyer offers also link to each chain’s weekly publication. See [365discount on mobile](images/coop-flyer-mobile.png) and [SuperBrugsen on desktop](images/coop-flyer-desktop.png). These links change with the weekly edition.
+
+## Previous prices in the app
+
+When a name has no current results, choose **Search previous prices** to query the local archive for the selected stores. Each barcode has its own **Check price** button. A normal search never triggers an external check. See the [mobile example](images/previous-mobile.png) and [desktop example](images/previous-desktop.png). Run `node previous.mjs` from `frontend/` with the December Blossa observations available to verify the history view and simulated price responses.

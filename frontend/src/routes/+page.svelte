@@ -9,7 +9,7 @@
   import { theme, startTheme, chooseTheme } from "../theme.svelte.js";
   import "@fontsource-variable/inter";
   import { getContext, onMount, tick } from "svelte";
-  import { recentChanges } from "../history.js";
+  import { changes, recentChanges } from "../history.js";
   import SourceHealth from "../SourceHealth.svelte";
   import History from "../History.svelte";
   import { bestOffers, currentDeals, dealBadge } from "../deals.js";
@@ -23,7 +23,6 @@
   import { alternatives } from "../comparison.js";
   import {
     registers,
-    addRow,
     searchPool,
     comparisonPool,
     barcodeFlyers,
@@ -51,6 +50,7 @@
   } from "../basket.js";
   import CommunityPrices from "../CommunityPrices.svelte";
   import { loadCommunity } from "../community.js";
+  import PreviousPrices from "../PreviousPrices.svelte";
   import BarcodeLookup from "../BarcodeLookup.svelte";
   import ShelfCheck from "../ShelfCheck.svelte";
   import CheckLog from "../CheckLog.svelte";
@@ -503,47 +503,14 @@
       document.removeEventListener("visibilitychange", checkDay);
     };
   });
-  function extend(d, batch) {
-    if (!batch?.items?.length) return [];
-    const added = [];
-    for (const row of batch.items) {
-      if (
-        !row.id ||
-        !row.store ||
-        !row.codes.length ||
-        index[row.id] ||
-        !onDay(row, day) ||
-        row.starts > day
-      )
-        continue;
-      if (
-        row.codes.some((c) =>
-          byCode.get(codeKey(c))?.some((r) => r.store === row.store),
-        )
-      )
-        continue;
-      d.stores[row.store] ??= batch.stores[row.store];
-      if (!d.dates[row.store] || d.dates[row.store] < row.sourceDay)
-        d.dates[row.store] = row.sourceDay;
-      addRow(table, row);
-      added.push(row);
-    }
-    return added;
-  }
   function found(batch) {
     const all = stores.length === Object.keys(data.stores).length;
-    const added = extend(data, batch);
-    if (!added.length) return;
-    data = { ...data, items: [...data.items, ...added] };
-    items = [...items, ...added];
-    table = { ...table };
-    index = table.byId = Object.assign(Object.create(null), table.byId);
-    table.coverage = { ...table.coverage };
-    table.channels = {
-      store: { ...table.channels.store },
-      online: { ...table.channels.online },
-    };
-    byCode = table.byCode = new Map(table.byCode);
+    install({ ...data, items: [...data.items] }, batch, {
+      table,
+      available: items,
+      later,
+      day,
+    });
     if (all) stores = Object.keys(data.stores);
   }
   function resetFilters() {
@@ -557,16 +524,56 @@
     mode = "now";
   }
   function install(d, extra, prepared) {
-    const active = prepared?.day === day ? prepared : prepare(d, day);
+    let active = prepared?.day === day ? prepared : prepare(d, day);
+    if (extra?.items?.length) {
+      let changed = false;
+      const ids = new Set();
+      for (const row of extra.items) {
+        if (
+          !row.id ||
+          !row.store ||
+          row.codes.length !== 1 ||
+          !onDay(row, day) ||
+          row.starts > day ||
+          ids.has(row.id)
+        )
+          continue;
+        const old = active.table.byCode
+          .get(codeKey(row.codes[0]))
+          ?.find((i) => i.store === row.store);
+        if (old) {
+          if (
+            !old.stale ||
+            old.codes.length !== 1 ||
+            old.flyer ||
+            old.future?.length ||
+            (old.starts && old.ends)
+          )
+            continue;
+          const pos = d.items.findIndex((i) => i.id === old.id);
+          if (pos === -1) continue;
+          const replacement = { ...row, id: old.id };
+          if (row.qty && old.qty === row.qty && old.unit === row.unit) {
+            replacement.h = [...changes(row), ...changes(old)];
+            replacement.dailyRuns = old.dailyRuns;
+          }
+          d.items[pos] = replacement;
+        } else {
+          if (active.table.byId[row.id]) continue;
+          d.items.push(row);
+        }
+        changed = true;
+        ids.add(row.id);
+        d.stores[row.store] ??= extra.stores[row.store];
+        if (!d.dates[row.store] || d.dates[row.store] < row.sourceDay)
+          d.dates[row.store] = row.sourceDay;
+      }
+      if (changed) active = prepare(d, day);
+    }
     table = active.table;
     index = table.byId;
     byCode = table.byCode;
     later = active.later;
-    const added = extend(d, extra);
-    if (added.length) {
-      d.items.push(...added);
-      active.available.push(...added);
-    }
     items = active.available;
     data = d;
   }
@@ -1971,6 +1978,19 @@
                         "Ingen markerede tilbud. Søg efter en vare for at se priser.",
                       )}
           </p>{/if}
+        {#if !portable && !visible.length && !scanned && !showUpcoming && !settings.onlyOffers && q.trim().length >= 3 && q.trim().length <= 100}
+          {#key JSON.stringify([q, stores, available])}
+            <PreviousPrices
+              query={q.trim()}
+              shops={available.filter((k) => sellerSet.has(k))}
+              labels={data.stores}
+              {date}
+              {money}
+              onfound={found}
+              {search}
+            />
+          {/key}
+        {/if}
         {#if pack}
           {#key [pack.family, pack.container, pack.volumes, pack.count, pack.explicitCount].join(":")}
             <PackComparison

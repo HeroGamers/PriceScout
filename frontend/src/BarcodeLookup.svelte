@@ -21,16 +21,17 @@
     loading: "Tjekker stregkoden …",
     pending: "Et opslag er allerede i gang. Prøv igen om lidt.",
     busy: "Dagens grænse for opslag er nået, eller kilden er optaget. Prøv senere.",
-    no_match: "Ingen aktuelle priser med den stregkode hos Madpris.",
+    no_match:
+      "Ingen aktuelle priser med den stregkode hos Madpris eller REMA 1000.",
     unavailable:
       "Kunne ikke hente priser. Du kan stadig søge i det lokale katalog.",
-    found: "Varen er tilføjet. Vi tjekker den igen ved kommende opdateringer.",
+    found: "Priser fundet. Vi tjekker varen igen ved kommende opdateringer.",
     indexed: "Varen findes allerede i kataloget.",
   };
   async function check() {
     status = "loading";
     try {
-      const result = await checkCode(code, controller.signal);
+      const result = await checkCode(code, controller.signal, found);
       if (controller.signal.aborted) return;
       status = result.status;
       if (result.items?.length) onfound(result);
@@ -40,7 +41,7 @@
   }
 </script>
 
-{#if !found || !visible || status}
+{#if !found || !visible || status || (!portable && validCode(code) && !localCode(code))}
   <section class="lookup" aria-label={translate("Pristjek")}>
     {#if !validCode(code)}
       <p>
@@ -69,16 +70,20 @@
           "Ingen sikker stregkode i offlinekopien. Prøv at søge på varens navn.",
         )}
       </p>
-    {:else if !found}
-      <p><strong>{translate("Ingen sikker stregkode i kataloget")}</strong></p>
+    {:else}
+      {#if !found}<p>
+          <strong>{translate("Ingen sikker stregkode i kataloget")}</strong>
+        </p>{/if}
       <p>
         {translate(
-          "Tjek andre priser via Madpris. Vi sender kun nummeret og følger fundne varer ved senere opdateringer.",
+          "Tjek andre priser via Madpris og REMA 1000. Vi sender kun nummeret og følger fundne varer ved senere opdateringer.",
         )}
       </p>
       {#if !status || ["pending", "unavailable"].includes(status)}
         <button class="solid" onclick={check}>
-          <Search size={16} />{translate("Tjek stregkode")}
+          <Search size={16} />{translate(
+            found ? "Tjek pris" : "Tjek stregkode",
+          )}
         </button>
       {/if}
     {/if}

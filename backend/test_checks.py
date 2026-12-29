@@ -12,6 +12,11 @@ NOW = datetime.fromisoformat("2026-12-27T09:00:00+01:00").timestamp()
 GTIN = "5060337502290"
 
 
+@pytest.fixture(autouse=True)
+def offline_rema(monkeypatch):
+    monkeypatch.setattr(checks.rema, "by_barcode", lambda *args: None)
+
+
 def product(code=GTIN, **overrides):
     return {
         "store": "Bilka",
@@ -99,9 +104,9 @@ def test_miss_timeout_and_recovery(tmp_path, monkeypatch):
     for n in range(10):
         assert lookup(n)["status"] == "no_match"
     assert len(attempts) == 1
-    assert lookup(900)["status"] == "found"
-    assert lookup(4500)["status"] == "unavailable"
-    assert lookup(4800)["status"] == "found"
+    assert lookup(24 * 3600)["status"] == "found"
+    assert lookup(25 * 3600)["status"] == "unavailable"
+    assert lookup(25 * 3600 + 900)["status"] == "found"
     assert len(attempts) == 4
     with pytest.raises(ValueError):
         checks.lookup("2000000000008", None, cache=tmp_path, now=NOW)

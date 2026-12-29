@@ -31,6 +31,7 @@ import labels
 import packs
 import photos
 import planner
+import previous
 import product_groups
 import references
 import shopping
@@ -750,7 +751,35 @@ def find_deals(params: Annotated[Deals, Query()]):
     )
 
 
+@app.get("/api/v1/previous", operation_id="previous_prices")
+def previous_prices(
+    q: Annotated[str, Query(min_length=3, max_length=100)],
+    response: Response,
+    stores: Annotated[str, Query(max_length=1800)] = "",
+):
+    """Historical observations only. Availability and current prices are unknown."""
+    response.headers["Cache-Control"] = "no-store"
+    index = current()
+    selected = set(index.stores)
+    if stores:
+        selected.intersection_update(stores.split(","))
+    rows = previous.search(DATA, q, index.day, sorted(selected), limit=200)
+    return {
+        "items": [
+            r
+            for r in rows
+            if not any(
+                item["store"] == r["store"]
+                and not item.get("upcoming")
+                and not index.stale(item)
+                for item in index.codes.get(r["code"].zfill(14), ())
+            )
+        ][:30]
+    }
+
+
 class BarcodeRequest(planner.Request):
+    refresh: bool = False
     code: str = Field(min_length=8, max_length=14)
 
 
@@ -767,7 +796,7 @@ def discoveries():
 
 @app.post("/api/v1/checks", operation_id="check_missing_barcode")
 def check_barcode(payload: BarcodeRequest, request: Request, response: Response):
-    """Explicitly check one valid missing GTIN via the bounded Madpris cache. No image is transmitted."""
+    """Check an exact barcode via Madpris and REMA. Refresh includes missing sellers and respects the shared cache."""
     origin = request.headers.get("origin")
     if origin and origin != (public or f"{request.url.scheme}://{request.url.netloc}"):
         raise HTTPException(403, "Cross-origin checks disabled")
@@ -778,7 +807,7 @@ def check_barcode(payload: BarcodeRequest, request: Request, response: Response)
     known = [
         r for r in index.codes.get(payload.code.zfill(14), ()) if not r.get("upcoming")
     ]
-    if known:
+    if known and not payload.refresh:
         return {
             "status": "indexed",
             "items": [index.render(row, history=True) for row in known],

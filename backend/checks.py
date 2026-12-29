@@ -4,7 +4,7 @@ import json
 import sqlite3
 import time
 from contextlib import closing
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -12,12 +12,15 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from products import enrich, global_code
-from sources import madpris, supplement
+from snapshot import changes
+from sources import madpris, rema, supplement
 
 CACHE = madpris.CACHE
 ZONE = ZoneInfo("Europe/Copenhagen")
 HOUR = 3600
 MISS = 900
+UNKNOWN = 24 * HOUR
+GAP = 6 * HOUR
 LEASE = 45
 DAILY_RECHECKS = 20
 
@@ -152,29 +155,43 @@ def lookup(code, client, *, cache=CACHE, now=None):
     old = json.loads(previous["payload"]) if previous else []
     if not token:
         return response(previous["state"], old, day, True)
-    result = old
     misses = previous["misses"] if previous else 0
-    try:
-        payload = madpris.get(client, "product-by-ean", {"ean": code}, cache=cache)
-        result = parse_response(payload, code, day)
-        state = "found" if result else "no_match"
-        ttl = HOUR if result else MISS
-        if result:
-            misses = 0
-        elif old or misses:
-            # Keep an explicit enrolment through short gaps without claiming a price.
-            misses += 1
-    except madpris.QuotaReached:
-        state, ttl = "busy", MISS
-    except (
+    result = []
+    failures = (
         httpx.HTTPError,
         KeyError,
         ValueError,
         TypeError,
         AttributeError,
         ArithmeticError,
-    ):
-        state, ttl = "unavailable", 300
+    )
+    error = ""
+    payload = None
+    try:
+        payload = madpris.get(client, "product-by-ean", {"ean": code}, cache=cache)
+        result = parse_response(payload, code, day)
+    except madpris.QuotaReached:
+        error = "busy"
+    except failures:
+        error = "unavailable"
+    try:
+        direct = rema.by_barcode(client, code, day, cache)
+        if direct:
+            enrich([direct])
+            result = [row for row in result if row["store"] != "rema1000"] + [direct]
+    except madpris.QuotaReached:
+        error = "busy"
+    except failures:
+        error = "unavailable"
+    if result:
+        state, ttl, misses = "found", HOUR, 0
+    elif error:
+        state, ttl, result = error, MISS, old
+    else:
+        state = "no_match"
+        ttl = GAP if payload or old or misses else UNKNOWN
+        if old or misses:
+            misses += 1
     finished = time.time() if now is None else now
     with closing(database(cache)) as db, db:
         update = db.execute(
@@ -233,14 +250,42 @@ def extend(items, chains, dates, day, cache=CACHE):
     extra = additions(day, cache)
     if not extra:
         return
+    cutoff = (date.fromisoformat(day) - timedelta(days=3)).isoformat()
     present = {
-        (item["store"], code.zfill(14)) for item in items for code in item["codes"]
+        (item["store"], code.zfill(14)): item
+        for item in items
+        for code in item["codes"]
     }
+    ids = {item["id"] for item in items}
     labels = stores()
     for row in extra:
         store = row["store"]
-        if any((store, c.zfill(14)) in present for c in row["codes"]):
+        key = store, row["codes"][0].zfill(14)
+        old = present.get(key)
+        if old:
+            if (
+                len(old["codes"]) != 1
+                or old.get("flyer")
+                or old.get("sourceDay", day) >= cutoff
+                or old.get("future")
+                or (old.get("starts") and old.get("ends"))
+            ):
+                continue
+            row = {**row, "id": old["id"]}
+            if row["qty"] and (row["qty"], row["unit"]) == (
+                old.get("qty"),
+                old.get("unit"),
+            ):
+                row["h"] = row["h"] + changes(old)
+                if old.get("dailyRuns"):
+                    row["dailyRuns"] = old["dailyRuns"]
+            old.clear()
+            old.update(row)
+        elif row["id"] not in ids:
+            items.append(row)
+            ids.add(row["id"])
+        else:
             continue
-        items.append(row)
+        present[key] = row
         chains.setdefault(store, labels[store])
         dates[store] = max(dates.get(store, ""), row["sourceDay"])

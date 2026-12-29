@@ -21,6 +21,7 @@ import extra
 import flyer_history
 import ledger
 import patterns
+import previous
 import product_groups
 import references
 import snapshot
@@ -52,6 +53,7 @@ from sources import (
     wolt,
 )
 from sources.cache import save
+from sources.rema import rema_listing, rema_terms
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
@@ -297,20 +299,6 @@ def clean(name):
     ).strip(" ·/")
 
 
-def rema_terms(price):
-    return {
-        "deposit": ore(price["deposit"]),
-        "limit": price["max_quantity"],
-        "over": ore(price["price_over_max_quantity"]),
-        "sale": price["is_campaign"],
-        "ends": price["ending_at"][:10] if price["ending_at"] else None,
-        "rate": price["compare_unit_price"]
-        if price["compare_unit"] in ["kg", "ltr"]
-        else None,
-        "basis": price["compare_unit"],
-    }
-
-
 def catalogue_offer(offer: Offer) -> dict:
     """Translate a validated observation to the existing DK snapshot format."""
     if offer.currency != "DKK":
@@ -403,66 +391,8 @@ def build():
     if live.exists():
         dates["rema1000"] = day
     for i in json.loads(live.read_bytes()) if live.exists() else []:
-        if i["department"]["slug"] == "kiosk" and i["category"]["name"] not in (
-            "Spiritus",
-            "Shots",
-        ):
-            continue
-        rows = sorted(i["prices"], key=lambda x: x["starting_at"] or "")
-        active = [
-            r
-            for r in rows
-            if (r["starting_at"] or "")[:10]
-            <= day
-            <= (r["ending_at"] or "9999-12-31")[:10]
-        ]
-        if not active:
-            continue
-        r = active[-1]
-        p = ore(r["price"])
-        if p <= 0:
-            continue
-        sku = str(i["id"])
-        name = i["name"].capitalize() + " · " + i["underline"].strip(" /")
-        q, u = measure(name)
-        h, w, t = prior.get(sku, ([], 0, ""))
-        if w != q or t != u:
-            h = []
-        if not h or h[0][1] != p:
-            h.insert(0, [day.replace("-", ""), p])
-        future = [
-            {
-                "day": x["starting_at"][:10],
-                "price": ore(x["price"]),
-                "terms": rema_terms(x),
-            }
-            for x in rows
-            if (x["starting_at"] or "")[:10] > day and x["price"]
-        ]
-        items.append(
-            {
-                "id": "rema1000-" + sku,
-                "store": "rema1000",
-                "link": f"https://shop.rema1000.dk/varer/{sku}",
-                "sourceDay": day,
-                "name": name,
-                "price": p,
-                "qty": q,
-                "unit": u,
-                "h": h,
-                "codes": i["barcodes"],
-                "image": (i["images"] or [{}])[0].get("small"),
-                **rema_terms(r),
-                "future": future,
-                "limited": not i["is_available_in_all_stores"],
-                **(
-                    {"frozen": True}
-                    if (i.get("temperature_zone") or "").startswith("frozen")
-                    else {}
-                ),
-                "category": i["category"]["name"],
-            }
-        )
+        if row := rema_listing(i, day, prior):
+            items.append(row)
     day = today().isoformat()
     chains = {k: v for k, v in STORES.items() if k in dates}
     items = [active_on(i, day) if i.get("future") else i for i in items]
@@ -582,6 +512,8 @@ def build():
         "upcoming": upcoming,
     }
     if "--preview" not in sys.argv:
+        previous.remember(DATA, items)
+        previous.remember(DATA, previous.observations(DATA))
         flyer_history.record(DATA, day, items + upcoming)
         review = {}
         references.remember_missing(
