@@ -43,7 +43,15 @@ The importer automatically reads the policy. The standalone CLI takes it explici
 
 ## Grant access
 
-From `backend/`, run `uv run --locked --extra agents python access.py` for each password. Paste the entire generated [scrypt](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) hash into `data/users.toml`.
+From the repository root, use the self-hosting launcher.
+
+```sh
+./pricescout user add alice --group family --group friends
+```
+
+Omit `--group` to enter comma-separated groups interactively. Enter the password twice at the hidden prompts. For automation, pipe one password line from a secret manager to `./pricescout user add alice --group family --password-stdin`. Passwords in command arguments are rejected.
+
+The command creates or updates `data/users.toml` with a [scrypt](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) hash. Existing usernames are rejected. Accounts work immediately with the running API. The password stays valid until changed. To reset it, run `uv run --locked --extra agents python access.py` in `backend/` and replace only that user's hash in the file.
 
 ```toml
 [users.alice]
