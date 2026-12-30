@@ -59,6 +59,14 @@ password_hash = "REPLACE_WITH_GENERATED_HASH"
 groups = ["family"]
 ```
 
+To replace all memberships, list every group the user should retain. The following command grants Alice access to `friends` and `staff` and removes any other memberships.
+
+```sh
+./pricescout user set-groups alice --group friends --group staff
+```
+
+At least one group is required. Existing sessions use the new memberships on their next request. Reload an open shopping page to fetch the updated catalogue.
+
 Use one API worker and HTTPS. Terminate TLS directly or use a trusted reverse proxy that overwrites forwarded headers and keeps the origin private. Plain HTTP is supported only on loopback for development. The HTTP LAN bridge is for anonymous browsing.
 
 Visit `/login` directly to sign in and `/logout` to sign out. No navigation links appear. The browser uses a Secure, HttpOnly, SameSite=Lax session cookie. Without a users file these pages return 404. Group edits apply on the next request. Changing the password hash or deleting the user revokes access. Sessions expire after 12 hours or a server restart. Login is limited to 12 attempts per minute across the instance.

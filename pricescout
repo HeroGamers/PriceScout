@@ -70,5 +70,5 @@ case "${1:-status}" in
     done
     curl -fsS -o /dev/null -w 'Desktop http://127.0.0.1:8765/ HTTP %{http_code}\n' http://127.0.0.1:8765/
     ;;
-  *) echo "Usage: ./pricescout start [WINDOWS_IP/24] | status | reload | stop | origin HTTPS_ORIGIN | user add USERNAME [--group GROUP ...]" >&2; exit 2 ;;
+  *) echo "Usage: ./pricescout start [WINDOWS_IP/24] | status | reload | stop | origin HTTPS_ORIGIN | user {add,set-groups} USERNAME [--group GROUP ...]" >&2; exit 2 ;;
 esac

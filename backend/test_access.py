@@ -12,6 +12,7 @@ import access
 import catalog
 import edge
 import snapshot
+import user_cli
 import visibility
 
 ORIGIN = "https://pricescout.example.org"
@@ -132,7 +133,7 @@ def test_access_partition(site, tmp_path):
     assert site.get("/api/v1/items/secret").status_code == 404
     assert site.get("/api/v1/items/secret", headers=headers).status_code == 200
     users = tmp_path / "users.toml"
-    users.write_text(users.read_text().replace("family", "friends"))
+    user_cli.main(["set-groups", "alice", "--group", "friends"], users)
     changed = site.get(
         private["catalog"],
         headers={**headers, "If-None-Match": private["catalogueETag"]},

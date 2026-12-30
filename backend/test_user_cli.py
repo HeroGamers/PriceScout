@@ -57,3 +57,41 @@ def test_bad_input_preserves_accounts(tmp_path, monkeypatch, capsys):
     assert "secret-value" not in capsys.readouterr().err
     assert path.read_text() == "invalid TOML"
     assert not path.with_suffix(".lock").exists()
+
+
+def test_set_groups(tmp_path):
+    path = tmp_path / "users.toml"
+    digest = "scrypt$" + "01" * 16 + "$" + "ab" * 64
+    other = f'[users.bob]\npassword_hash = "{digest}"\ngroups = ["staff"]\n'
+    path.write_text(
+        f'[users."alice.dk"]\npassword_hash = "{digest}"\ngroups = ["family"] # access\n\n'
+        + other
+    )
+    user_cli.main(
+        [
+            "set-groups",
+            "alice.dk",
+            "--group",
+            "friends",
+            "--group",
+            "staff",
+            "--group",
+            "friends",
+        ],
+        path,
+    )
+    assert access.users(path)["alice.dk"] == {
+        "groups": ["friends", "staff"],
+        "password_hash": digest,
+    }
+    assert "# access" in path.read_text()
+    assert path.read_text().endswith(other)
+    before = path.read_bytes()
+    for args in [
+        ["unknown", "--group", "family"],
+        ["alice.dk"],
+        ["alice.dk", "--group", " "],
+    ]:
+        with pytest.raises(SystemExit):
+            user_cli.main(["set-groups", *args], path)
+        assert path.read_bytes() == before
