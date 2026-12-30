@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from pricescout_collectors import COLLECTORS, Offer, Selection
+from pricescout_collectors.plugins import cache_for, registry, validate
 
 import checks
 import extra
@@ -79,19 +80,23 @@ def collect_group(attempt, *readers):
             attempt(tag, fn, client)
 
 
-def collector_selection() -> Selection:
+def collector_selection(sources=None) -> Selection:
+    if sources is None:
+        sources = registry()
     configured = os.getenv("PRICESCOUT_COLLECTOR_DOMAINS", "groceries")
     domains = tuple(
         dict.fromkeys(d.strip().casefold() for d in configured.split(",") if d.strip())
     )
-    supported = {d for c in COLLECTORS.values() if c.market == "DK" for d in c.domains}
+    supported = {d for c in sources.values() if c.market == "DK" for d in c.domains}
     if not domains or (supported and set(domains) - supported):
         raise ValueError(f"Unknown or empty collector domains: {configured}")
     return Selection(market="DK", domains=domains, capability="offers")
 
 
-def download():
-    selection = collector_selection()
+def download(sources=None):
+    if sources is None:
+        sources = registry()
+    selection = collector_selection(sources)
     DATA.mkdir(exist_ok=True)
     report = {}
     stamp = today().isoformat()
@@ -223,12 +228,14 @@ def download():
         attempt("bilkatogo-live", bilkatogo.collect, client, stamp)
         for key in print_flyers.SITES:
             attempt("print-" + key, print_flyers.collect, client, key, stamp)
-        for collector in selection.sources(COLLECTORS.values()):
+        for collector in selection.sources(sources.values()):
+            cache = cache_for(collector, DATA)
+            cache.mkdir(parents=True, exist_ok=True)
             attempt(
                 collector.id.removeprefix("dk."),
                 collector.collect,
                 client,
-                DATA,
+                cache,
                 date.fromisoformat(stamp),
             )
         for key in STORES:
@@ -326,7 +333,20 @@ def catalogue_offer(offer: Offer) -> dict:
     return row
 
 
-def build():
+def cached_offers(collector, day, selection):
+    stamp = date.fromisoformat(day)
+    rows = collector.cached(cache_for(collector, DATA), stamp)
+    for offer in validate(collector, rows, stamp):
+        if selection.accepts(offer):
+            row = catalogue_offer(offer)
+            if collector.channels == ("online",):
+                row["online"] = True
+            yield row
+
+
+def build(sources=None):
+    if sources is None:
+        sources = registry()
     items: list[dict] = []
     prior = {}
     dates = {}
@@ -397,14 +417,14 @@ def build():
     chains = {k: v for k, v in STORES.items() if k in dates}
     items = [active_on(i, day) if i.get("future") else i for i in items]
     items = [i for i in items if calendar_status(i, day) == "current"]
-    selection = collector_selection()
-    for collector in selection.sources(COLLECTORS.values()):
-        for offer in collector.cached(DATA, date.fromisoformat(day)):
-            if not selection.accepts(offer):
-                continue
-            chains[offer.store] = collector.label
-            dates[offer.store] = offer.observed.isoformat()
-            items.append(catalogue_offer(offer))
+    selection = collector_selection(sources)
+    selected = selection.sources(sources.values())
+    for collector in selected:
+        if collector.id in COLLECTORS:
+            for row in cached_offers(collector, day, selection):
+                chains[row["store"]] = collector.label
+                dates[row["store"]] = row["sourceDay"]
+                items.append(row)
     for k, label, more in [
         ("lidl", "Lidl", extra.lidl(day)),
         ("nemlig", "Nemlig", extra.online(day)),
@@ -466,6 +486,17 @@ def build():
                 ad["store"], "Føtex" if ad["store"] == "fotex" else "Bilka"
             )
             dates.setdefault(ad["store"], ad["sourceDay"])
+    for collector in selected:
+        if collector.id in COLLECTORS:
+            continue
+        shop = collector.retailer
+        if shop in chains or shop in STORES:
+            raise ValueError(f"{collector.id}: existing retailer ID")
+        for row in cached_offers(collector, day, selection):
+            chains[shop] = collector.label
+            dates[shop] = max(dates.get(shop, ""), row["sourceDay"])
+            row["qty"], row["unit"] = measure(row["name"])
+            items.append(row)
     checks.extend(items, chains, dates, day)
     enrich(items)
     enrich(upcoming)
@@ -553,9 +584,10 @@ def run():
             mutex.execute("BEGIN IMMEDIATE")
         except sqlite3.OperationalError as error:
             raise SystemExit("Another catalogue update is running") from error
+        sources = registry()
         if "--cached" not in sys.argv:
-            download()
-        build()
+            download(sources)
+        build(sources)
 
 
 if __name__ == "__main__":

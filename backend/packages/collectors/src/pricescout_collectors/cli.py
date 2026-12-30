@@ -10,7 +10,8 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from . import COLLECTORS, HtmlOffers, Selection
+from . import HtmlOffers, Selection
+from .plugins import cache_for, registry, validate
 
 
 def tag(value: str) -> str:
@@ -38,7 +39,7 @@ def main():
     listing.add_argument(
         "--json", action="store_true", help="Print the coverage matrix as JSON"
     )
-    collect.add_argument("source", nargs="?", choices=sorted(COLLECTORS))
+    collect.add_argument("source", nargs="?")
     mode = collect.add_mutually_exclusive_group(required=True)
     mode.add_argument(
         "--fixture", type=Path, help="Parse saved HTML offline with --day"
@@ -61,7 +62,10 @@ def main():
         channel=args.channel,
         capability=args.capability,
     )
-    sources = selection.sources(COLLECTORS.values())
+    try:
+        sources = selection.sources(registry().values())
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.command == "collectors":
         matrix = [
             {
@@ -115,9 +119,12 @@ def main():
                         args.fixture.read_text(encoding="utf-8"), args.day
                     )
                 elif client is not None:
-                    rows = source.collect(client, args.live, day)
+                    cache = cache_for(source, args.live)
+                    cache.mkdir(parents=True, exist_ok=True)
+                    rows = source.collect(client, cache, day)
                 else:
-                    rows = source.cached(args.cached, day)
+                    rows = source.cached(cache_for(source, args.cached), day)
+                validate(source, rows, args.day or day)
             except (
                 httpx.HTTPError,
                 OSError,

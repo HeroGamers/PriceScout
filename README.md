@@ -107,6 +107,8 @@ Run a synthetic Coop offer through the same parser as the catalogue from the rep
   --fixture packages/collectors/tests/fixtures/coop.html --day 2026-12-28)
 ```
 
+Self-hosters can [load trusted collectors from a separate checkout](backend/packages/collectors/README.md#external-collectors) with `PRICESCOUT_COLLECTOR_PATHS`. No fork is required.
+
 The [collector guide](backend/packages/collectors/README.md) covers standalone installation, JSON Lines output, caching and adding a retailer.
 
 ## Start the beta

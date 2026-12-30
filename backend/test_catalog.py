@@ -13,7 +13,6 @@ def test_refresh_overlaps_hosts_and_serializes_nemlig(tmp_path, monkeypatch):
 
     monkeypatch.setattr(catalog, "DATA", tmp_path)
     monkeypatch.setattr(catalog, "STORES", {})
-    monkeypatch.setattr(catalog, "COLLECTORS", {})
     (tmp_path / "nemlig-archive.json").write_text("{}")
     for source, attr in [
         (catalog.pantry, "DEPARTMENTS"),
@@ -85,7 +84,7 @@ def test_refresh_overlaps_hosts_and_serializes_nemlig(tmp_path, monkeypatch):
         "collect",
         lambda c, rows, day: chain.append(("labels", c, get_ident())),
     )
-    catalog.download()
+    catalog.download({})
     assert len(set(clients.values())) == 4
     assert all(c.is_closed for c in clients.values())
     assert [item[0] for item in chain] == ["root", "shelves", "labels"]
@@ -211,3 +210,38 @@ def test_catalogue_enabled_domains(monkeypatch):
         monkeypatch.setenv("PRICESCOUT_COLLECTOR_DOMAINS", bad)
         with pytest.raises(ValueError):
             catalog.collector_selection()
+
+
+def test_external_cached_catalogue(tmp_path, monkeypatch):
+    from datetime import datetime
+    from pathlib import Path
+    from zoneinfo import ZoneInfo
+
+    import pytest
+    from pricescout_collectors.plugins import cache_for
+
+    examples = Path(__file__).parent / "packages/collectors/examples"
+    monkeypatch.setenv("PRICESCOUT_COLLECTOR_PATHS", str(examples / "local_shop.py"))
+    monkeypatch.setenv("PRICESCOUT_COLLECTOR_DOMAINS", "groceries")
+    monkeypatch.setattr(catalog, "DATA", tmp_path)
+    sources = catalog.registry()
+    shop = sources["dk.localshop"]
+    cache = cache_for(shop, tmp_path)
+    assert cache == tmp_path / "plugins" / shop.id
+    cache.mkdir(parents=True)
+    (cache / "localshop.html").write_bytes((examples / "local_shop.html").read_bytes())
+    selection = catalog.collector_selection(sources)
+    day = datetime.now(ZoneInfo(shop.timezone)).date().isoformat()
+    [row] = catalog.cached_offers(shop, day, selection)
+    assert row["price"] == 1995 and row["store"] == "localshop"
+    invalid = catalog.Offer(
+        "bad",
+        "foreign",
+        "Demo",
+        500,
+        date.fromisoformat(day),
+        "https://example.org",
+        domain="groceries",
+    )
+    with pytest.raises(ValueError, match="invalid store"):
+        catalog.validate(shop, [invalid], date.fromisoformat(day))

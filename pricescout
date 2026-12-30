@@ -18,7 +18,12 @@ check_installation() {
 }
 start_app() {
   check_installation
-  run_unit pricescout-api "$work/.venv/bin/python" -m uvicorn main:app --host 127.0.0.1 --port 8765 --no-access-log
+  local name
+  local -a config=()
+  for name in PRICESCOUT_COLLECTOR_PATHS PRICESCOUT_COLLECTOR_DOMAINS; do
+    if [[ -v "$name" ]]; then config+=("--setenv=$name=${!name}"); fi
+  done
+  run_unit pricescout-api "${config[@]}" "$work/.venv/bin/python" -m uvicorn main:app --host 127.0.0.1 --port 8765 --no-access-log
   curl -fsS --retry 5 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:8765/
   echo 'Desktop http://127.0.0.1:8765/'
 }

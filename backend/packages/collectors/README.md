@@ -93,6 +93,69 @@ for offer in COLLECTORS["dk.brugsen"].cached(Path("data"), today):
     print(offer.name, offer.price, offer.currency)
 ```
 
+## External collectors
+
+A private checkout can supply one or more collectors. Point
+`PRICESCOUT_COLLECTOR_PATHS` at a Python file or a package directory containing
+`__init__.py`. Use absolute paths for services. Separate multiple entries with
+`:` on Linux and WSL or `;` on native Windows. Package modules can use relative
+imports. PriceScout imports only the configured entries and never clones,
+updates or installs their dependencies.
+
+**Only enable trusted code.** Listing collectors, parsing fixtures and
+building catalogues all execute Python with the caller's permissions, including
+access to its environment and files. Review each checkout before updating it.
+Published prices, labels and URLs are visible to users of the instance.
+Keep credentials out of offer fields.
+
+### Try it without network requests
+
+From `backend/`, copy the example to a separate directory. This uses a synthetic
+HTML fixture and a placeholder shop URL.
+
+```sh
+shop_dir=$(mktemp -d)
+cp packages/collectors/examples/local_shop.py "$shop_dir/shop.py"
+export PRICESCOUT_COLLECTOR_PATHS="$shop_dir/shop.py"
+uv run --locked --extra agents pricescout collectors --provider localshop --json
+uv run --locked --extra agents pricescout collect dk.localshop \
+  --fixture packages/collectors/examples/local_shop.html --day 2026-12-30
+unset PRICESCOUT_COLLECTOR_PATHS
+```
+
+### Connect a real checkout
+
+Start from [local_shop.py](examples/local_shop.py). Export
+`PRICESCOUT_API = 1` and a nonempty `COLLECTORS` dictionary keyed by collector
+ID. Each value implements the [Collector protocol](src/pricescout_collectors/base.py).
+Use a unique retailer slug and ID such as `dk.myshop`, stable shop-prefixed
+offer IDs, explicit domains on offers and prices in øre. A collector can
+implement its own transport using `collect` and offline `cached`. Its cache
+directory is `<cache root>/plugins/dk.myshop/`. Missing cache files should
+yield an empty list. A package can split its parser into sibling files and
+import them with `from .parser import parse`.
+
+The DK catalogue accepts DKK offers with enabled domains, by default
+`groceries`. Set `channels=("online",)` for a web-only shop. Existing
+registrations cannot be overridden. Invalid configuration stops the build
+before a new snapshot is published.
+
+```sh
+# From backend/ with a trusted checkout present
+export PRICESCOUT_COLLECTOR_PATHS=/srv/private-shop/src/myshop
+uv run --locked --extra agents pricescout collect dk.myshop --live ../data
+uv run --locked --extra agents python catalog.py --cached --preview
+```
+
+After reviewing the preview, run the same catalogue command without
+`--preview` to publish from cache. For daily updates, set the variable in the
+collector service environment. The repository launcher forwards it on
+`./pricescout start` or `./pricescout reload` from the repository root.
+Use reload for an already running service after the current import finishes.
+The next collection process reads updated source files. Unset the variable
+and rebuild to remove external listings. Readers, including the public
+origin, consume the published snapshot without importing the checkout.
+
 ## Add a collector
 
 1. Add a parser in `src/pricescout_collectors/dk/`. Start from `dk/abc.py`.
