@@ -94,7 +94,7 @@ Under **Butikker → Find butikker efter by eller postnummer**, enter a town or 
 
 ## Privacy
 
-The app and API documentation use no cookies, advertising or visitor analytics. Local storage keeps shopping features you use, including your basket, filters, saved searches, saved items, shelf checks and fees. Clear site data to remove them. Personal offline copies are separate files. The local launcher disables routine HTTP access logs.
+Anonymous browsing uses no cookies. Optional sign-in sets a functional session cookie. PriceScout uses no advertising or visitor analytics. Local storage keeps shopping features you use, including your basket, filters, saved searches, saved items, shelf checks and fees. Clear site data to remove them. Personal offline copies are separate files. The local launcher disables routine HTTP access logs.
 
 Product pictures load through the local server from selected public image hosts. The server may request the pictured product from its supplier without sending your browser cookies, search terms or page URL. Disable photos in **Butikker → Privatliv og produktbilleder**. Explicit missing-barcode lookups can send a barcode to Madpris. Following an external link opens the supplier’s site under its own policies.
 
@@ -108,6 +108,8 @@ Run a synthetic Coop offer through the same parser as the catalogue from the rep
 ```
 
 Self-hosters can [load trusted collectors from a separate checkout](backend/packages/collectors/README.md#external-collectors) with `PRICESCOUT_COLLECTOR_PATHS`. A single uv project can register multiple modules and install locked dependencies in its own environment.
+
+Self-hosters can [disable or replace collectors and restrict access by group](docs/collector-access.md).
 
 The [collector guide](backend/packages/collectors/README.md) covers standalone installation, JSON Lines output, caching and adding a retailer.
 

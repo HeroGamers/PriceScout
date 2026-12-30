@@ -12,6 +12,7 @@ import httpx
 
 from . import HtmlOffers, Selection
 from .plugins import cache_for, registry, validate
+from .policy import read_policy
 from .project import ProjectCollector
 
 
@@ -23,6 +24,7 @@ def tag(value: str) -> str:
 
 def main():
     parser = argparse.ArgumentParser(prog="pricescout", description=__doc__)
+    parser.add_argument("--policy", type=Path, help="Local collectors.toml")
     commands = parser.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("collectors", help="List registered collectors")
     collect = commands.add_parser(
@@ -71,9 +73,10 @@ def main():
     try:
         sources = selection.sources(
             registry(
+                rules=read_policy(args.policy) if args.policy else {},
                 offline=not (
                     getattr(args, "live", None) or getattr(args, "sync", False)
-                )
+                ),
             ).values()
         )
     except ValueError as exc:

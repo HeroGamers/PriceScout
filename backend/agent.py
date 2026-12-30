@@ -1,6 +1,7 @@
 """Optional stdio MCP adapter. Every tool reads the already running local API."""
 
 import logging
+import os
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
@@ -82,7 +83,12 @@ async def request(
         params.update(filters.model_dump(exclude_defaults=True))
     try:
         async with httpx.AsyncClient(
-            base_url=API, timeout=30, trust_env=False
+            base_url=API,
+            timeout=30,
+            trust_env=False,
+            headers={"Authorization": f"Bearer {token}"}
+            if (token := os.getenv("PRICESCOUT_TOKEN"))
+            else {},
         ) as client:
             response = (
                 await client.get(path, params=params)

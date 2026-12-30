@@ -659,7 +659,10 @@
         const manifest = await fetch("/api/v1/info");
         if (!manifest.ok) throw Error();
         const info = await manifest.json();
-        if (!/^\/catalog\/dk\/[a-f0-9]{64}\.json$/.test(info.catalog))
+        if (
+          info.catalog !== "/api/v1/catalog?compact=true" &&
+          !/^\/catalog\/dk\/[a-f0-9]{64}\.json$/.test(info.catalog)
+        )
           throw Error();
         release = info.catalogueETag;
         checked = Date.now();
@@ -2483,7 +2486,7 @@
       <summary>{translate("Privatliv og produktbilleder")}</summary>
       <p>
         {translate(
-          "Ingen cookies, annoncer eller besøgsstatistik. Kurv, gemte varer, filtre, gebyrer og egne hyldepriser gemmes i denne browser. Du kan slette dem ved at rydde webstedsdata.",
+          "Ingen sporingscookies, annoncer eller besøgsstatistik. Kurv, gemte varer, filtre, gebyrer og egne hyldepriser gemmes i denne browser. Du kan slette dem ved at rydde webstedsdata.",
         )}
       </p>
       <p>

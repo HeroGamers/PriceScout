@@ -23,6 +23,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
+import access
 import checks
 import edge
 import flyer_history
@@ -37,6 +38,7 @@ import references
 import shopping
 import source_health
 import timing
+import visibility
 from catalog import DATA, ROOT, today
 from market import Market
 from planner import Basket, Batch, Filters
@@ -111,16 +113,49 @@ app = FastAPI(
     ),
 )
 file = DATA / "dk.gz"
+access.register(app, DATA, public)
 
 
 @app.middleware("http")
 async def delivery(request: Request, call_next):
     if public and (blocked := edge.guard(request, public)):
         return blocked
-    response = await call_next(request)
+    try:
+        groups = access.groups(request, DATA / "users.toml", public)
+        visible = visibility.allowed(file, groups)
+    except HTTPException as error:
+        return Response(
+            status_code=error.status_code,
+            headers={"Cache-Control": "no-store", "WWW-Authenticate": "Bearer"},
+        )
+    except (ValueError, OSError, KeyError, TypeError):
+        return Response(
+            "Collector configuration requires attention",
+            status_code=503,
+            headers={"Cache-Control": "no-store"},
+        )
+    token = visibility.scope.set(visible)
+    try:
+        response = await call_next(request)
+    finally:
+        visibility.scope.reset(token)
     if public:
         edge.cache(request, response, datetime.now(edge.ZONE))
-    response.headers["Referrer-Policy"] = "no-referrer"
+    if (
+        access.COOKIE in request.cookies
+        or "authorization" in request.headers
+        or request.url.path.rstrip("/") in {"/login", "/logout"}
+        or "set-cookie" in response.headers
+    ):
+        if "Cloudflare-CDN-Cache-Control" in response.headers:
+            del response.headers["Cloudflare-CDN-Cache-Control"]
+        response.headers["Cache-Control"] = "private, no-store"
+    if (DATA / "users.toml").exists():
+        response.headers.add_vary_header("Authorization, Cookie")
+    # Browsers suppress the Origin of form posts with no-referrer.
+    response.headers["Referrer-Policy"] = (
+        "same-origin" if request.url.path in {"/login", "/logout"} else "no-referrer"
+    )
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Permissions-Policy"] = (
         "camera=(self), geolocation=(), microphone=()"
@@ -147,10 +182,12 @@ def interactive_docs():
     )
 
 
-@lru_cache(maxsize=1)
-def snapshot(version: int, day: str, checks_version: int):
+@lru_cache(maxsize=3)
+def snapshot(version: int, day: str, checks_version: int, visible=None):
     with gzip.open(lite(file), "rb") as stream:
         data = json.load(stream)
+    if visible:
+        visibility.extend(data, file, *visible)
     # A lookup can finish while the importer is compressing its snapshot.
     # The export's modification time does not establish which codes it read.
     if checks_version:
@@ -164,7 +201,10 @@ read_lock = Lock()
 def current():
     with read_lock:
         return snapshot(
-            file.stat().st_mtime_ns, today().isoformat(), checks.generation()
+            visibility.version(file),
+            today().isoformat(),
+            checks.generation(),
+            visibility.scope.get(),
         )
 
 
@@ -208,6 +248,10 @@ if public:
     @app.get("/catalog/dk/{version}.json", include_in_schema=False)
     def published_catalog(version: str):
         path = file.parent / "published" / f"{version}.gz"
+        if (DATA / "restricted.json").exists() and edge.manifest(file, public)[
+            "catalogueETag"
+        ] != f'"{version}"':
+            raise HTTPException(404)
         if not re.fullmatch("[a-f0-9]{64}", version) or not path.is_file():
             raise HTTPException(404)
         return FileResponse(
@@ -221,6 +265,13 @@ if public:
 @app.get("/api/v1/info")
 def info():
     """Share address and mobile catalogue validator. Public mode adds a versioned URL."""
+    if visible := visibility.scope.get():
+        return {
+            "market": "dk",
+            "shareOrigin": public or references.share_origin(),
+            "catalogueETag": visibility.tag(visible, True),
+            "catalog": "/api/v1/catalog?compact=true",
+        }
     if public:
         return edge.manifest(file, public)
     return {
@@ -232,6 +283,15 @@ def info():
 @app.get("/api/v1/catalog")
 def catalog(request: Request, compact: bool = False):
     """Entire gzip JSON export. compact=true packs change points for the mobile client."""
+    if visible := visibility.scope.get():
+        etag = visibility.tag(visible, compact)
+        if request.headers.get("if-none-match") == etag:
+            return Response(status_code=304, headers={"ETag": etag})
+        return Response(
+            visibility.export(file, visible, compact),
+            media_type="application/json",
+            headers={"Content-Encoding": "gzip", "ETag": etag},
+        )
     path = lite(file) if compact else file
     if public and compact:
         etag = edge.manifest(file, public)["catalogueETag"]
@@ -359,8 +419,11 @@ def sources():
         **index.source_counts,
         "review": metadata.get("review")
         if metadata.get("day") == index.snapshot_day
+        and not (DATA / "restricted.json").exists()
         else None,
-        "collection": source_health.collection(DATA / "collection.json"),
+        "collection": None
+        if (DATA / "restricted.json").exists()
+        else source_health.collection(DATA / "collection.json"),
         "expired_ads": flyer_history.read(DATA, index.day),
     }
 
@@ -532,7 +595,9 @@ def last_seen(item_id: str):
     old = index.expired.get(item_id) or references.retired(
         DATA / "references.sqlite", item_id, index.day
     )
-    if not old:
+    if not old or (
+        (DATA / "restricted.json").exists() and old["store"] not in index.stores
+    ):
         raise HTTPException(404, "Unknown product link")
     candidates = {
         r["id"]: r

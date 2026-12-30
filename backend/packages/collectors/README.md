@@ -179,8 +179,8 @@ yield an empty list. A package can split its parser into sibling files and
 import them with `from .parser import parse`.
 
 The DK catalogue accepts DKK offers with enabled domains, by default
-`groceries`. Set `channels=("online",)` for a web-only shop. Existing
-registrations cannot be overridden. Invalid configuration stops the build
+`groceries`. Set `channels=("online",)` for a web-only shop. Duplicate registrations fail by default.
+Self-hosters can explicitly [replace a built-in or restrict access](../../../docs/collector-access.md). Invalid configuration stops the build
 before a new snapshot is published.
 
 ```sh

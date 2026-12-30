@@ -65,37 +65,51 @@ def _load(path: Path):
         raise ValueError(f"{entry}: {exc}") from exc
 
 
-def registry(*, offline: bool = True) -> dict[str, Collector]:
-    """Load once per CLI or catalogue run, alongside unchanged built-ins."""
+def registry(
+    *, offline: bool = True, rules: dict | None = None
+) -> dict[str, Collector]:
+    """Load once per CLI or catalogue run, with explicit built-in replacements."""
     result = COLLECTORS.copy()
     configured = os.environ.get("PRICESCOUT_COLLECTOR_PATHS")
-    if configured is None:
-        return result
-    for raw in configured.split(os.pathsep):
+    rules = rules or {}
+    replacements = {key for key, rule in rules.items() if rule.get("replace")}
+    if replacements - COLLECTORS.keys():
+        raise ValueError("Only built-in collectors can be replaced")
+    for raw in configured.split(os.pathsep) if configured is not None else ():
         if not raw.strip():
             raise ValueError("Empty entry in PRICESCOUT_COLLECTOR_PATHS")
         path = Path(raw).expanduser().resolve()
         sources = project_sources(path, offline) if modules(path) else _load(path)
         conflicts = result.keys() & sources.keys()
-        if conflicts:
+        if conflicts - replacements:
             raise ValueError(f"{path}: duplicate collectors {sorted(conflicts)}")
+        replacements -= conflicts
         result.update(sources)
-    return result
+    if replacements:
+        raise ValueError(f"Missing replacements: {sorted(replacements)}")
+    if unknown := rules.keys() - result.keys():
+        raise ValueError(f"Unknown collector policies: {sorted(unknown)}")
+    return {
+        key: c for key, c in result.items() if not rules.get(key, {}).get("disabled")
+    }
 
 
 def cache_for(source: Collector, root: Path) -> Path:
-    return root if source.id in COLLECTORS else root / "plugins" / source.id
+    return root if COLLECTORS.get(source.id) is source else root / "plugins" / source.id
 
 
 def validate(source: Collector, rows: list[Offer], day: date):
-    if source.id in COLLECTORS:
+    if COLLECTORS.get(source.id) is source:
         return rows
     seen = set()
     for row in rows:
         if (
             not isinstance(row, Offer)
             or row.store != source.retailer
-            or row.domain not in source.domains
+            or (
+                row.domain not in source.domains
+                and not (source.id in COLLECTORS and row.domain is None)
+            )
             or row.observed > day
             or (row.ends and row.ends < day)
             or row.id in seen

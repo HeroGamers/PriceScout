@@ -4,7 +4,7 @@ import sys
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import IPv4Interface, ip_address
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 POST_PATHS = {
     "/api/v1/checks",
@@ -44,6 +44,10 @@ class Proxy(BaseHTTPRequestHandler):
             or "\\" in self.path
         ):
             self.send_error(400)
+            return
+        # Never offer a password form over the plaintext Wi-Fi bridge.
+        if unquote(urlsplit(self.path).path).rstrip("/") in {"/login", "/logout"}:
+            self.send_error(404)
             return
         outgoing = {}
         if "Sec-Fetch-Site" in self.headers:

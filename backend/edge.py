@@ -115,7 +115,10 @@ def guard(request: Request, origin: str) -> Response | None:
     if request.method == "POST":
         if request.headers.get("origin", origin) != origin:
             return reject(403)
-        if request.headers.get("content-type", "").split(";")[0] != "application/json":
+        accepted = {"application/json"}
+        if request.url.path in {"/login", "/logout"}:
+            accepted.add("application/x-www-form-urlencoded")
+        if request.headers.get("content-type", "").split(";")[0] not in accepted:
             return reject(415)
         size = request.headers.get("content-length", "")
         if (

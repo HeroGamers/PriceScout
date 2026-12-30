@@ -27,6 +27,7 @@ import product_groups
 import references
 import snapshot
 import source_health
+import visibility
 from pricing import active_on, calendar_status, flyer_limits
 from products import dagrofa_size, enrich, measure, ore
 from sources import (
@@ -82,7 +83,7 @@ def collect_group(attempt, *readers):
 
 def collector_selection(sources=None) -> Selection:
     if sources is None:
-        sources = registry()
+        sources = registry(rules=visibility.policy(DATA))
     configured = os.getenv("PRICESCOUT_COLLECTOR_DOMAINS", "groceries")
     domains = tuple(
         dict.fromkeys(d.strip().casefold() for d in configured.split(",") if d.strip())
@@ -95,7 +96,7 @@ def collector_selection(sources=None) -> Selection:
 
 def download(sources=None):
     if sources is None:
-        sources = registry(offline=False)
+        sources = registry(offline=False, rules=visibility.policy(DATA))
     selection = collector_selection(sources)
     DATA.mkdir(exist_ok=True)
     report = {}
@@ -344,9 +345,31 @@ def cached_offers(collector, day, selection):
             yield row
 
 
-def build(sources=None):
+def partition_collectors(sources, selection, rules, day):
+    """Read restricted sources separately before any shared enrichment or persistence."""
+    selected = []
+    restricted = {}
+    for collector in selection.sources(sources.values()):
+        rule = rules.get(collector.id, {})
+        if rule.get("disabled"):
+            continue
+        if not rule.get("groups"):
+            selected.append(collector)
+            continue
+        rows = list(cached_offers(collector, day, selection))
+        for row in rows:
+            row["qty"], row["unit"] = measure(row["name"])
+        enrich(rows)
+        product_groups.assign(rows)
+        restricted[collector.id] = {"label": collector.label, "items": rows}
+    return selected, restricted
+
+
+def build(sources=None, rules=None):
+    if rules is None:
+        rules = visibility.policy(DATA)
     if sources is None:
-        sources = registry()
+        sources = registry(rules=rules)
     items: list[dict] = []
     prior = {}
     dates = {}
@@ -418,7 +441,7 @@ def build(sources=None):
     items = [active_on(i, day) if i.get("future") else i for i in items]
     items = [i for i in items if calendar_status(i, day) == "current"]
     selection = collector_selection(sources)
-    selected = selection.sources(sources.values())
+    selected, restricted = partition_collectors(sources, selection, rules, day)
     for collector in selected:
         if collector.id in COLLECTORS:
             for row in cached_offers(collector, day, selection):
@@ -486,6 +509,10 @@ def build(sources=None):
                 ad["store"], "Føtex" if ad["store"] == "fotex" else "Bilka"
             )
             dates.setdefault(ad["store"], ad["sourceDay"])
+    for key in restricted.keys() - COLLECTORS.keys():
+        shop = sources[key].retailer
+        if shop in chains or shop in STORES:
+            raise ValueError(f"{key}: existing retailer ID")
     for collector in selected:
         if collector.id in COLLECTORS:
             continue
@@ -513,7 +540,12 @@ def build(sources=None):
     archive.attach_daglige(items, entries, DATA / "nemlig-archive.json")
     archive.attach_observations(items)
     patterns.attach(items, day)
-    if len({i["id"] for i in items + upcoming}) != len(items) + len(upcoming):
+    all_rows = (
+        items
+        + upcoming
+        + [row for source in restricted.values() for row in source["items"]]
+    )
+    if len({i["id"] for i in all_rows}) != len(all_rows):
         raise ValueError("Duplicate listing identifier")
     if not items or any(
         (row["price"] <= 0 or row["store"] not in chains) for row in items + upcoming
@@ -558,6 +590,7 @@ def build(sources=None):
         )
     snapshot.publish(DATA / ("preview.gz" if "--preview" in sys.argv else "dk.gz"), out)
     if "--preview" not in sys.argv:
+        visibility.publish(DATA / "dk.gz", rules, restricted)
         save(
             manifest,
             {
@@ -584,10 +617,11 @@ def run():
             mutex.execute("BEGIN IMMEDIATE")
         except sqlite3.OperationalError as error:
             raise SystemExit("Another catalogue update is running") from error
-        sources = registry(offline="--cached" in sys.argv)
+        rules = visibility.policy(DATA)
+        sources = registry(offline="--cached" in sys.argv, rules=rules)
         if "--cached" not in sys.argv:
             download(sources)
-        build(sources)
+        build(sources, rules)
 
 
 if __name__ == "__main__":

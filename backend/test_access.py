@@ -1,0 +1,197 @@
+import os
+import runpy
+from datetime import date
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from pricescout_collectors import HtmlOffers
+from pricescout_collectors.plugins import cache_for, registry, validate
+
+import access
+import catalog
+import edge
+import snapshot
+import visibility
+
+ORIGIN = "https://pricescout.example.org"
+
+
+def test_replacement_is_explicit(tmp_path, monkeypatch):
+    plugin = tmp_path / "replacement.py"
+    plugin.write_text("""from dataclasses import replace
+from pricescout_collectors import COLLECTORS
+PRICESCOUT_API=1
+COLLECTORS={"dk.abc":replace(COLLECTORS["dk.abc"],label="Custom")}
+""")
+    config = tmp_path / "collectors.toml"
+    config.write_text(
+        '[collectors."dk.abc"]\nreplace=true\n[collectors."dk.kvickly"]\ndisabled=true'
+    )
+    rules = visibility.policy(tmp_path)
+    monkeypatch.delenv("PRICESCOUT_COLLECTOR_PATHS", raising=False)
+    with pytest.raises(ValueError, match="Missing replacements"):
+        registry(rules=rules)
+    monkeypatch.setenv("PRICESCOUT_COLLECTOR_PATHS", str(plugin))
+    with pytest.raises(ValueError, match="duplicate collectors"):
+        registry()
+    sources = registry(rules=rules)
+    assert "dk.kvickly" not in sources
+    assert sources["dk.abc"].label == "Custom"
+
+    day = date(2026, 12, 30)
+    assert isinstance(sources["dk.abc"], HtmlOffers)
+    fixture = Path(__file__).parent / "packages/collectors/tests/fixtures/abc.html"
+    rows = sources["dk.abc"].parse(
+        fixture.read_text().replace("Eksempelkaffe", "Smart TV"), day
+    )
+    assert validate(sources["dk.abc"], rows, day)[0].domain is None
+    assert cache_for(sources["dk.abc"], tmp_path) == tmp_path / "plugins/dk.abc"
+    monkeypatch.setenv("PRICESCOUT_COLLECTOR_PATHS", os.pathsep.join([str(plugin)] * 2))
+    with pytest.raises(ValueError, match="duplicate collectors"):
+        registry(rules=rules)
+
+
+@pytest.fixture
+def site(tmp_path, monkeypatch):
+    monkeypatch.setenv("PRICESCOUT_PUBLIC_ORIGIN", ORIGIN)
+    monkeypatch.setattr(catalog, "DATA", tmp_path)
+    monkeypatch.setattr(edge, "limits", edge.Limits())
+    monkeypatch.setattr(access, "_sessions", {})
+    access._attempts.clear()
+    namespace = runpy.run_path(str(Path(__file__).with_name("main.py")))
+    file = tmp_path / "dk.gz"
+    day = catalog.today().isoformat()
+
+    def row(shop):
+        return {
+            "id": shop,
+            "store": shop,
+            "name": shop + " Milk",
+            "price": 900,
+            "qty": 1,
+            "unit": "l",
+            "codes": [],
+            "sourceDay": day,
+            "h": [[day.replace("-", ""), 900]],
+        }
+
+    snapshot.publish(
+        file,
+        {
+            "items": [row("open")],
+            "stores": {"open": "Open"},
+            "day": day,
+            "dates": {"open": day},
+        },
+    )
+    (tmp_path / "collectors.toml").write_text(
+        '[collectors."dk.secret"]\ngroups=["family","staff"]\n[collectors."dk.friend"]\ngroups=["friends"]'
+    )
+    visibility.publish(
+        file,
+        visibility.policy(tmp_path),
+        {
+            "dk." + shop: {"label": shop, "items": [row(shop)]}
+            for shop in ("secret", "friend")
+        },
+    )
+    digest = access.password_hash("correct")
+    (tmp_path / "users.toml").write_text(
+        f'[users.alice]\ngroups=["family"]\npassword_hash="{digest}"'
+    )
+    with TestClient(
+        namespace["app"],
+        base_url=ORIGIN,
+        headers={"CF-Connecting-IP": "192.0.2.1"},
+        client=("127.0.0.1", 10000),
+    ) as client:
+        yield client
+
+
+def test_access_partition(site, tmp_path):
+    url = "/api/v1/catalog"
+    info = "/api/v1/info"
+    public = site.get(info).json()
+    payload = {"username": "alice", "password": "correct"}
+    assert site.post("/login", json={**payload, "password": "bad"}).status_code == 401
+    result = site.post("/login", json=payload)
+    assert "no-store" in result.headers["cache-control"]
+    headers = {"Authorization": "Bearer " + result.json()["access_token"]}
+    manifest = site.get(info, headers=headers)
+    assert "cloudflare-cdn-cache-control" not in manifest.headers
+    private = manifest.json()
+    assert private["catalog"] == url + "?compact=true"
+    for path in [url, private["catalog"], "/api/v1/search?q=milk", "/api/v1/stores"]:
+        response = site.get(path, headers=headers)
+        assert response.status_code == 200
+        assert "secret" in response.text and "friend" not in response.text
+        assert "no-store" in response.headers["cache-control"]
+        assert "secret" not in site.get(path).text
+    assert "secret" not in site.get(public["catalog"], headers=headers).text
+    assert site.get("/api/v1/items/secret").status_code == 404
+    assert site.get("/api/v1/items/secret", headers=headers).status_code == 200
+    users = tmp_path / "users.toml"
+    users.write_text(users.read_text().replace("family", "friends"))
+    changed = site.get(
+        private["catalog"],
+        headers={**headers, "If-None-Match": private["catalogueETag"]},
+    )
+    assert "secret" not in changed.text and "friend" in changed.text
+    assert site.post("/logout", headers=headers, json={}).status_code == 204
+    assert site.get(url, headers=headers).status_code == 401
+
+
+def test_form_and_policy_changes(site, tmp_path):
+    assert site.get("/login").headers["referrer-policy"] == "same-origin"
+    result = site.post(
+        "/login",
+        headers={"Origin": ORIGIN},
+        data={"username": "alice", "password": "correct"},
+        follow_redirects=False,
+    )
+    assert result.status_code == 303
+    assert (
+        "HttpOnly" in result.headers["set-cookie"]
+        and "Secure" in result.headers["set-cookie"]
+    )
+    assert "secret" in site.get("/api/v1/catalog").text
+    assert (
+        site.get(
+            "/api/v1/catalog", headers={"Authorization": "Bearer invalid"}
+        ).status_code
+        == 401
+    )
+    assert (
+        site.post(
+            "/logout", headers={"Origin": "https://other.example.org"}, json={}
+        ).status_code
+        == 403
+    )
+    site.post(
+        "/logout",
+        headers={"Origin": ORIGIN},
+        data={"out": "yes"},
+        follow_redirects=False,
+    )
+    assert "secret" not in site.get("/api/v1/catalog").text
+    for value in ("groups=[]", 'group=["staff"]', "disabled=true"):
+        (tmp_path / "collectors.toml").write_text('[collectors."dk.secret"]\n' + value)
+        assert site.get("/api/v1/catalog").status_code == 503
+
+
+def test_private_import_is_separate(tmp_path, monkeypatch):
+    examples = Path(__file__).parent / "packages/collectors/examples"
+    monkeypatch.setattr(catalog, "DATA", tmp_path)
+    monkeypatch.setenv("PRICESCOUT_COLLECTOR_PATHS", str(examples / "local_shop.py"))
+    sources = registry()
+    cache = cache_for(sources["dk.localshop"], tmp_path)
+    cache.mkdir(parents=True)
+    (cache / "localshop.html").write_bytes((examples / "local_shop.html").read_bytes())
+    selection = catalog.collector_selection(sources)
+    rules = {"dk.localshop": {"groups": ["staff"]}}
+    selected, restricted = catalog.partition_collectors(
+        sources, selection, rules, catalog.today().isoformat()
+    )
+    assert {c.id for c in selected} == set(catalog.COLLECTORS)
+    assert restricted["dk.localshop"]["items"][0]["price"] == 1995

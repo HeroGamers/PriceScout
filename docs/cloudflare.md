@@ -27,6 +27,8 @@ Review source redistribution permissions first. This exposes the catalogue, hist
 ))
 ```
 
+For [restricted collectors](collector-access.md), add a final **Bypass cache** rule for requests with an Authorization header, a [session cookie](https://developers.cloudflare.com/cache/how-to/cache-rules/examples/bypass-cache-on-cookie/) containing `pricescout_session=`, or paths `/login` and `/logout`. Check that signed-in requests never produce a cache hit. The origin marks them private with no-store. Only the current public version remains available at the origin while a collector policy file has a published sidecar.
+
 The backend further restricts eligibility with [Cloudflare-CDN-Cache-Control](https://developers.cloudflare.com/cache/concepts/cdn-cache-control/). Mutable responses revalidate in browsers. Edge lifetimes end by Copenhagen midnight.
 
 | Response | Maximum edge lifetime |
@@ -54,6 +56,6 @@ Successful live publications then prepare the archive and purge the manifest, st
 
 ## Operational checks
 
-Repeat `curl -sS -D - -o /dev/null https://pricescout.treeland.io/api/v1/info` and the returned catalogue URL. Check CF-Cache-Status and Age, verify the version changes after publication, and confirm search and basket responses never show a cache hit. Check the phone camera, share URLs and a same-origin POST. POSTs require JSON with Content-Length up to 64 KiB.
+Repeat `curl -sS -D - -o /dev/null https://pricescout.treeland.io/api/v1/info` and the returned catalogue URL. Check CF-Cache-Status and Age, verify the version changes after publication, and confirm search and basket responses never show a cache hit. Check the phone camera, share URLs and a same-origin POST. Except for login and logout forms, POSTs require JSON with Content-Length up to 64 KiB.
 
 Origin limits count requests reaching one worker per client IP. Per minute, allow 10 live checks, 15 plans, 30 other batch operations, 120 other API calls, 300 photos and 600 static requests. Exports share a 30-per-hour allowance. Counters reset on restart. Apply additional edge limits if necessary. Disconnect the tunnel to withdraw public access and purge cached URLs when removing published material.
