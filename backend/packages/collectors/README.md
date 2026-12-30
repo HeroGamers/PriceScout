@@ -95,18 +95,61 @@ for offer in COLLECTORS["dk.brugsen"].cached(Path("data"), today):
 
 ## External collectors
 
-A private checkout can supply one or more collectors. Point
-`PRICESCOUT_COLLECTOR_PATHS` at a Python file or a package directory containing
-`__init__.py`. Use absolute paths for services. Separate multiple entries with
-`:` on Linux and WSL or `;` on native Windows. Package modules can use relative
-imports. PriceScout imports only the configured entries and never clones,
-updates or installs their dependencies.
+Point `PRICESCOUT_COLLECTOR_PATHS` at a uv project, Python file or package
+directory containing `__init__.py`. Use absolute paths for services. Separate
+multiple entries with `:` on Linux and WSL or `;` on native Windows. PriceScout
+never clones or updates a checkout. Plain files and packages share the host
+Python environment. A uv project manages its own dependencies.
 
 **Only enable trusted code.** Listing collectors, parsing fixtures and
 building catalogues all execute Python with the caller's permissions, including
 access to its environment and files. Review each checkout before updating it.
 Published prices, labels and URLs are visible to users of the instance.
 Keep credentials out of offer fields.
+
+### One private repo with several modules
+
+Copy the [example project](../../../examples/uv-shops/) into a standalone
+checkout outside the backend workspace. It contains two modules, one of
+which uses PyYAML. Each module exports its own `PRICESCOUT_API = 1` and
+`COLLECTORS` dictionary and may register several retailers.
+
+```toml
+[project]
+name = "private-shops"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = ["beautifulsoup4>=4.15", "httpx>=0.29", "pyyaml>=6"]
+
+[tool.pricescout]
+modules = ["coffee.py", "shops"]
+```
+
+Keep HTTPX and Beautiful Soup in the project for the collector SDK.
+PriceScout supplies the SDK itself. Use `uv add` for additional libraries
+in the checkout and commit both `pyproject.toml` and `uv.lock`. Module
+paths are relative to the project root. Packages can use relative imports.
+All modules in one checkout share its `.venv`. Use separate projects for
+conflicting dependencies.
+
+From `backend/`, run the example without contacting retailers.
+
+```sh
+export PRICESCOUT_COLLECTOR_PATHS="$(realpath ../examples/uv-shops)"
+uv run --locked --extra agents pricescout collectors --sync --json
+uv run --locked --extra agents pricescout collect dk.localtea \
+  --fixture "$PRICESCOUT_COLLECTOR_PATHS/tea.yaml" --day 2026-12-30
+unset PRICESCOUT_COLLECTOR_PATHS
+```
+
+Live runs and `collectors --sync` allow uv to install locked runtime
+dependencies automatically. Other operations run uv offline and require a
+prepared environment or locally cached packages. A missing or stale lockfile
+stops the run. The service needs `uv` on PATH and write access to the project
+environment. Project operations run in fresh Python processes with a five-minute
+timeout. They exchange metadata and offers as JSON. Write logs to stderr.
+Separate environments isolate dependencies. They still run with the host
+user's permissions.
 
 ### Try it without network requests
 

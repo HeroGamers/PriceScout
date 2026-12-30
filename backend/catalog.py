@@ -95,7 +95,7 @@ def collector_selection(sources=None) -> Selection:
 
 def download(sources=None):
     if sources is None:
-        sources = registry()
+        sources = registry(offline=False)
     selection = collector_selection(sources)
     DATA.mkdir(exist_ok=True)
     report = {}
@@ -584,7 +584,7 @@ def run():
             mutex.execute("BEGIN IMMEDIATE")
         except sqlite3.OperationalError as error:
             raise SystemExit("Another catalogue update is running") from error
-        sources = registry()
+        sources = registry(offline="--cached" in sys.argv)
         if "--cached" not in sys.argv:
             download(sources)
         build(sources)

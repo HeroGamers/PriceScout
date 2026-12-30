@@ -10,6 +10,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from . import COLLECTORS, Collector, Offer
+from .project import modules, project_sources
 
 
 def _load(path: Path):
@@ -64,7 +65,7 @@ def _load(path: Path):
         raise ValueError(f"{entry}: {exc}") from exc
 
 
-def registry() -> dict[str, Collector]:
+def registry(*, offline: bool = True) -> dict[str, Collector]:
     """Load once per CLI or catalogue run, alongside unchanged built-ins."""
     result = COLLECTORS.copy()
     configured = os.environ.get("PRICESCOUT_COLLECTOR_PATHS")
@@ -74,7 +75,7 @@ def registry() -> dict[str, Collector]:
         if not raw.strip():
             raise ValueError("Empty entry in PRICESCOUT_COLLECTOR_PATHS")
         path = Path(raw).expanduser().resolve()
-        sources = _load(path)
+        sources = project_sources(path, offline) if modules(path) else _load(path)
         conflicts = result.keys() & sources.keys()
         if conflicts:
             raise ValueError(f"{path}: duplicate collectors {sorted(conflicts)}")

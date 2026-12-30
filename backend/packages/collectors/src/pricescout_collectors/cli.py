@@ -12,6 +12,7 @@ import httpx
 
 from . import HtmlOffers, Selection
 from .plugins import cache_for, registry, validate
+from .project import ProjectCollector
 
 
 def tag(value: str) -> str:
@@ -36,6 +37,11 @@ def main():
             type=tag,
             help="Repeat to include multiple domains",
         )
+    listing.add_argument(
+        "--sync",
+        action="store_true",
+        help="Allow uv to download locked collector dependencies",
+    )
     listing.add_argument(
         "--json", action="store_true", help="Print the coverage matrix as JSON"
     )
@@ -63,7 +69,13 @@ def main():
         capability=args.capability,
     )
     try:
-        sources = selection.sources(registry().values())
+        sources = selection.sources(
+            registry(
+                offline=not (
+                    getattr(args, "live", None) or getattr(args, "sync", False)
+                )
+            ).values()
+        )
     except ValueError as exc:
         parser.error(str(exc))
     if args.command == "collectors":
@@ -113,7 +125,7 @@ def main():
             day = datetime.now(ZoneInfo(source.timezone)).date()
             try:
                 if args.fixture:
-                    if not isinstance(source, HtmlOffers):
+                    if not isinstance(source, (HtmlOffers, ProjectCollector)):
                         parser.error("This source does not support HTML fixtures")
                     rows = source.parse(
                         args.fixture.read_text(encoding="utf-8"), args.day
