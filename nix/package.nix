@@ -46,6 +46,8 @@ let
     startSet = [
       { key = "pricescout"; }
       { key = "mcp"; }
+      # MCP requires pyjwt[crypto].
+      { key = "cryptography"; }
     ];
     operator =
       p:
@@ -66,7 +68,10 @@ let
       compatible =
         w:
         lib.hasSuffix "-none-any.whl" w.url
-        || (lib.hasInfix "-cp313-cp313-manylinux" w.url && lib.hasSuffix "_${arch}.whl" w.url);
+        || (
+          (lib.hasInfix "-cp313-cp313-manylinux" w.url || lib.hasInfix "-cp311-abi3-manylinux" w.url)
+          && lib.hasSuffix "_${arch}.whl" w.url
+        );
       wheel =
         lib.findFirst compatible (throw "Missing Python 3.13 wheel for ${p.key} on ${arch}")
           packages.${p.key}.wheels;
