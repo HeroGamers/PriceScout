@@ -6,3 +6,6 @@ __pycache__/
 node_modules/
 .svelte-kit/
 frontend/build/
+
+/result
+/result-*

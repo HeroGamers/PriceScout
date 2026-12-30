@@ -9,12 +9,12 @@ import re
 import time
 import xml.etree.ElementTree as ET
 from datetime import date
-from pathlib import Path
 
+from paths import DATA
 from sources.cache import retry_after, save
 from spelling import unaccent
 
-CACHE = Path(__file__).resolve().parents[2] / "data/branches.json"
+CACHE = DATA / "branches.json"
 EXPORT = "https://pub.fvst.dk/publikationer/Smileydata.xml"
 SOURCE = "https://www.findsmiley.dk/om-smiley/statistik-og-data/hent-smileydata"
 REFRESH = 7 * 86400

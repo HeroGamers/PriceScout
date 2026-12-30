@@ -7,15 +7,15 @@ community sighting to quotes, inferred discounts, product matches or stock.
 import json
 import time
 from datetime import date, datetime
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import httpx
 
+from paths import DATA
 from products import global_code, ore
 from sources.cache import save
 
-CACHE = Path(__file__).resolve().parents[2] / "data/open-prices"
+CACHE = DATA / "open-prices"
 FILE = "denmark.json"
 API = "https://prices.openfoodfacts.org/api/v1/prices"
 FILTERS = {"location__osm_address_country_code": "dk", "currency": "DKK", "size": 100}

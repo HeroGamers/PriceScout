@@ -8,18 +8,18 @@ import subprocess
 import time
 from datetime import date, datetime, timedelta
 from hashlib import sha256
-from pathlib import Path
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
 from pricescout_collectors.dk import coop
 
+from paths import DATA
 from products import fold, measure
 from sources.cache import retry_after, save
 from sources.salling_flyers import cents, consistent, cover_window
 
-CACHE = Path(__file__).resolve().parents[2] / "data/print-flyers"
+CACHE = DATA / "print-flyers"
 SITES = {
     key: f"https://{key}.coop.dk/avis-pdf/"
     for key in ("kvickly", "superbrugsen", "brugsen")

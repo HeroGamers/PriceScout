@@ -10,16 +10,16 @@ import re
 import time
 from datetime import date, timedelta
 from decimal import Decimal
-from pathlib import Path
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
 
+from paths import DATA, SHARED
 from products import fold
 from sources.cache import retry_after, save
 
-CACHE = Path(__file__).resolve().parents[2] / "data/salling-flyers"
-CHOICES = json.loads((CACHE.parents[1] / "shared/dk-flyer-choices.json").read_bytes())
+CACHE = DATA / "salling-flyers"
+CHOICES = json.loads((SHARED / "dk-flyer-choices.json").read_bytes())
 SITES = {
     "fotex": ("https://www.foetex.dk/foetex-avis/", "avis.foetex.dk"),
     "bilka": ("https://www.bilka.dk/bilkaavisen/", "avis.bilka.dk"),

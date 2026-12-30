@@ -1,70 +1,80 @@
-# PriceScout on NixOS with Caddy
+# PriceScout on NixOS
 
-The [NixOS module](../nix/pricescout.nix) runs a single API worker on IPv4 loopback, serves the SvelteKit build through FastAPI and schedules a separate daily import. Caddy handles TLS. No Cloudflare account, tunnel or public application port is needed.
-
-## Prepare a release
-
-From a clean PriceScout checkout, archive only the committed application files. The archive excludes the working database, credentials, personal settings and local dependencies.
-
-```sh
-git archive --format=tar --output=../pricescout.tar HEAD backend frontend shared
-sha256sum ../pricescout.tar
-```
-
-Transfer the archive through your usual secure deployment channel. Verify the checksum on the VPS and install it as a root-owned file readable by the service at `/opt/pricescout.tar`. Keep the archive available across reboots. Only deploy trusted code. The service runs build scripts as the unprivileged `pricescout` account.
-
-Copy `nix/pricescout.nix` alongside the host's NixOS configuration. For the `oci-vps` flake host, add it under `nixos/oci-vps/`, include it in Git so the flake sees it, and merge these settings into the existing configuration.
+Import the [module](../nix/pricescout.nix) from the PriceScout flake. For local testing, add a Git checkout as an input to your host flake, replacing the example path. For a shared configuration use a Git URL that all builders can read. The flake lock pins the application revision.
 
 ```nix
-{
-  imports = [ ./pricescout.nix ];
-  services.pricescout = {
-    enable = true;
-    domain = "pricescout.herogamers.dev";
-    browserCollectors = true;
-  };
-}
+inputs.pricescout.url = "git+file:///home/hero/code/openprices";
 ```
 
-The optional Chromium dependency enables browser-based retailer integrations. Disable it for a smaller closure. The default `port` is 8766. The existing host Caddy module already allows TCP 80 and 443. Check OCI ingress separately. Verify the VPS address before creating DNS records. Only publish an AAAA record if IPv6 works. Use direct DNS with no proxy in front of Caddy.
+Include `inputs.pricescout.nixosModules.default` in your host's `modules` list or in `imports` if the host receives `inputs` via `specialArgs`. The module builds the package with the host's nixpkgs. Set `services.pricescout.package = inputs.pricescout.packages.${pkgs.stdenv.hostPlatform.system}.default;` to use PriceScout's own nixpkgs pin.
 
-Evaluate the host with `just check-host oci-vps` in the dotfiles checkout before activation. Keep TLS and public traffic off until you have reviewed source permissions and configured any private collectors. Use a staging hostname or block public ingress during setup.
+## Local service
 
-## First start
+```nix
+services.pricescout.enable = true;
+```
 
-On activation, `pricescout-prepare.service` builds the release with Python 3.13, uv and Node 24 on the host architecture. Allow outbound access to package registries. It reuses completed builds when the archive and runtime paths match. The API returns an uncached 503 while the first catalogue is missing.
-
-The persistent state is in `/var/lib/pricescout/data/`. Configure [collector access](collector-access.md) there before the first import. For external collectors, use a root-owned `/etc/pricescout/environment` with systemd environment assignments. The importer can write to existing projects under `/var/lib/pricescout/plugins/` for their uv environments. Home directories are hidden.
+Open [localhost:8765](http://localhost:8765). The service binds to IPv4 loopback. It leaves web servers and firewall rules alone. A first import starts automatically if `dk.gz` is missing. Expect a temporary HTTP 503 until publication. Initial collection can take over an hour. Subsequent refreshes run daily at 10:00 Copenhagen time, independently of the API.
 
 ```sh
-sudo systemctl status pricescout-prepare pricescout
-sudo systemctl start --no-block pricescout-refresh
+systemctl status pricescout.service
+systemctl list-timers 'pricescout-*'
 sudo journalctl -fu pricescout-refresh
-systemctl list-timers pricescout-refresh.timer
+sudo systemctl start --no-block pricescout-refresh
 ```
 
-The first collection can take over an hour. Subsequent refreshes run daily at 10:00 Copenhagen time. Failed imports leave the prior catalogue available unless an access policy change requires rebuilding. Back up the data directory including SQLite history and account configuration. Never expose this directory through Caddy.
+## Public site
 
-Check the local API on the VPS before inviting visitors.
+```nix
+services.pricescout = {
+  enable = true;
+  url = "https://pricescout.herogamers.dev";
+};
+```
+
+Use a direct HTTPS origin without a trailing slash. The `oci-vps` host already uses Caddy. Review source permissions before enabling public access. Verify DNS, including IPv6 if applicable, and allow inbound TCP 80 and 443 in the host and provider firewalls. Keep the application port private.
+
+| `proxy` | With a public URL |
+| --- | --- |
+| `"auto"` (default) | Reuses enabled nginx or Caddy. Enables Caddy on a host with neither. Requires an explicit choice if both are enabled. |
+| `"caddy"` | Configures a Caddy virtual host with automatic HTTPS. |
+| `"nginx"` | Configures nginx with HTTPS redirection and ACME. Configure ACME contact details and accept its terms in your host configuration. |
+| `null` | Leaves the HTTPS proxy to the operator. |
+
+The supplied proxies preserve the public Host and overwrite `CF-Connecting-IP` with the direct peer address for rate limiting. Use the same behavior on an external loopback proxy. For [Cloudflare Tunnel](cloudflare.md), use `proxy = null;` and point the tunnel to the configured port (8765 by default). Keep authenticated requests out of shared caches. The public URL determines the share origin.
+
+## Optional settings
+
+```nix
+services.pricescout = {
+  port = 8765;
+  dataDir = "/var/lib/pricescout/data";
+  usersFile = config.sops.secrets.pricescout-users.path;
+  collectors = {
+    browser = true;
+    schedule = "*-*-* 10:00:00 Europe/Copenhagen";
+    extraPaths = [ "/opt/collectors/shop" ];
+    disabled = [ "dk.abc" ];
+    restrictions."dk.myshop" = [ "family" ];
+    environmentFile = "/run/secrets/pricescout-collector-env";
+  };
+};
+```
+
+- The service owns the dedicated data directory. Back it up, including SQLite history and account configuration. Never serve it through a web server. Set `collectors.enable = false;` for an externally maintained catalogue.
+- Enable `collectors.browser` to install Chromium for browser-based feeds. Only load trusted code from system-readable locations outside home directories. External uv projects use separate environments in `/var/cache/pricescout/environments` and may download their own locked dependencies.
+- For a replacement, add its implementation to `extraPaths` and list the built-in ID in `collectors.replacements`. Choose either Nix collector rules or a local `collectors.toml`. Combining the two fails closed. Refresh after changing rules. To reset the last rule, follow the [explicit reset procedure](collector-access.md). Rules cover registered collectors only. Independent feeds and historical exports require separate review when withdrawing data.
+- Without `usersFile`, run `sudo -u pricescout pricescout-user add alice --group family` or `sudo -u pricescout pricescout-user set-groups alice --group friends`. With `usersFile`, manage the [account file](collector-access.md) externally. Systemd loads a credential at startup, so restart the API after rotating it. Keep secrets out of Nix expressions.
+
+## Build, test and upgrade
 
 ```sh
-curl -fsS -H 'Host: pricescout.herogamers.dev' -H 'CF-Connecting-IP: 127.0.0.1' \
-  http://127.0.0.1:8766/api/v1/info
-curl -fsS https://pricescout.herogamers.dev/api/v1/info
+nix build --no-link
+nix flake check
 ```
 
-Caddy [overwrites the upstream header](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy) used for rate limiting with the [direct peer address](https://caddyserver.com/docs/caddyfile/concepts). Uvicorn ignores forwarded headers. Keep the loopback port private. The vhost disables access logging and uses no shared response cache.
+The flake targets x86-64 and ARM64 Linux. The package builds the static site from the npm lock and installs Python 3.13 wheels from the base dependency tree in `backend/uv.lock`. Changes to the npm lock can require updating `npmDepsHash` in [package.nix](../nix/package.nix). The NixOS VM check uses a synthetic import and contacts no retailers.
 
-For account management on the host, run the installed CLI as the service user.
+Update the PriceScout input in your host flake and deploy through your normal NixOS workflow. Rolling back a system generation restores the application code. Data remains in the configured directory.
 
-```sh
-cd /var/lib
-sudo -u pricescout /var/lib/pricescout/current/backend/.venv/bin/python \
-  /var/lib/pricescout/current/backend/user_cli.py add alice --group family
-```
-
-## Upgrade or roll back
-
-Wait for any active refresh to finish. Keep the previous archive, install the new one under a temporary filename in `/opt`, then rename it over `/opt/pricescout.tar`. Restart `pricescout-prepare.service` and check `pricescout.service`. The API follows the preparation restart. If a build fails, restore the previous archive and start both units again. Code rollback does not roll back data. Review old builds in `/var/lib/pricescout/releases/` and versioned public exports in `data/published/` when budgeting disk space.
-
-To withdraw a source, suspend public access while reviewing all feeds for that retailer. Disable the relevant registered collectors, rerun the refresh and check public search, history and exports. Review old archives and any downstream caches. Changing one collector cannot recall prior downloads or remove independent feeds.
+For migration from the earlier archive module, replace `domain` with `url`, move `browserCollectors` to `collectors.browser`, and remove `archive`. The prior data directory is still the default. Set `port = 8766;` if external clients depend on the old port. There is no longer a preparation service or runtime application build.

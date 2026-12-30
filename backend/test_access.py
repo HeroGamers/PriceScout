@@ -196,3 +196,15 @@ def test_private_import_is_separate(tmp_path, monkeypatch):
     )
     assert {c.id for c in selected} == set(catalog.COLLECTORS)
     assert restricted["dk.localshop"]["items"][0]["price"] == 1995
+
+
+def test_external_policy_fails_closed(tmp_path, monkeypatch):
+    external = tmp_path / "rules.toml"
+    monkeypatch.setenv("PRICESCOUT_POLICY_FILE", str(external))
+    with pytest.raises(FileNotFoundError):
+        visibility.policy(tmp_path)
+    external.write_text('[collectors."dk.abc"]\ngroups=["family"]')
+    assert visibility.policy(tmp_path) == {"dk.abc": {"groups": ["family"]}}
+    (tmp_path / "collectors.toml").write_text('[collectors."dk.other"]\ndisabled=true')
+    with pytest.raises(ValueError, match="Choose either"):
+        visibility.policy(tmp_path)

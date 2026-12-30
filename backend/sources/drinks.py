@@ -12,6 +12,7 @@ from html import unescape
 
 from bs4 import BeautifulSoup
 
+from paths import SHARED
 from products import global_code, measure, ore
 from sources.cache import retry_after, save
 from sources.grocers import dkk, text
@@ -26,9 +27,7 @@ ORIGIN = {
     "bodyman": "https://www.bodyman.dk",
     "mxevent": "https://mxeventudlejning.dk",
 }
-PAGES: dict[str, list[str]] = json.loads(
-    (CACHE.parents[1] / "shared/dk-drink-pages.json").read_bytes()
-)
+PAGES: dict[str, list[str]] = json.loads((SHARED / "dk-drink-pages.json").read_bytes())
 
 
 def product_nodes(doc):

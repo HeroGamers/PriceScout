@@ -5,7 +5,6 @@ import re
 import time
 from datetime import date, datetime, timedelta
 from hashlib import sha256
-from pathlib import Path
 from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
 from zoneinfo import ZoneInfo
@@ -13,10 +12,11 @@ from zoneinfo import ZoneInfo
 import httpx
 from bs4 import BeautifulSoup
 
+from paths import DATA
 from products import fold, measure, ore
 from sources.cache import save
 
-CACHE = Path(__file__).resolve().parents[2] / "data/minetilbud"
+CACHE = DATA / "minetilbud"
 CHAINS = {
     "brugsen": ("brugsen", "Brugsen"),
     "kvickly": ("kvickly", "Kvickly"),

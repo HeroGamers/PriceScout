@@ -9,7 +9,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import date, datetime
-from pathlib import Path
 from threading import Lock
 from zoneinfo import ZoneInfo
 
@@ -28,6 +27,7 @@ import references
 import snapshot
 import source_health
 import visibility
+from paths import DATA
 from pricing import active_on, calendar_status, flyer_limits
 from products import dagrofa_size, enrich, measure, ore
 from sources import (
@@ -57,8 +57,6 @@ from sources import (
 from sources.cache import save
 from sources.rema import rema_listing, rema_terms
 
-ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data"
 STORES = {
     "netto": "Netto",
     "fotex": "Føtex",

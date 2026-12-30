@@ -87,6 +87,10 @@ def test_real_uv_project(tmp_path, monkeypatch):
     assert isinstance(tea, ProjectCollector)
     [offer] = tea.parse((root / "tea.yaml").read_text(), date(2026, 12, 30))
     assert offer.price == 2750 and (root / ".venv").is_dir()
+    cache = tmp_path / "environments"
+    monkeypatch.setenv("PRICESCOUT_PLUGIN_ENVS", str(cache))
+    assert "dk.localshop" in registry()
+    assert len(list(cache.glob("*/pyvenv.cfg"))) == 1
     config = root / "pyproject.toml"
     config.write_text(
         config.read_text().replace('version = "0.1.0"', 'version = "0.2.0"')

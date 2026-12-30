@@ -16,12 +16,13 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from paths import DATA, SHARED
 from products import dagrofa_size, global_code, measure, ore
 from sources.cache import save
 
-CACHE = Path(__file__).resolve().parents[2] / "data/spar"
+CACHE = DATA / "spar"
 SHOP = "spar-risskov-web"
-BRANCHES = json.loads((CACHE.parents[1] / "shared/dk-click-collect.json").read_bytes())
+BRANCHES = json.loads((SHARED / "dk-click-collect.json").read_bytes())
 DEPARTMENTS = (
     "/produkter/drikkevarer/sodavand-og-vand",
     "/produkter/drikkevarer/energidrik",

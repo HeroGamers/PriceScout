@@ -10,11 +10,12 @@ from zoneinfo import ZoneInfo
 
 from pricescout_collectors.dk import coop
 
+from paths import DATA
 from products import fold
 from sources.cache import save
 from sources.leaflets import price_terms
 
-CACHE = Path(__file__).resolve().parents[2] / "data/incito"
+CACHE = DATA / "incito"
 LABEL = re.compile(r"(.+), DKK (\d{1,5}(?:[.,]\d{1,2})?)")
 ZONE = ZoneInfo("Europe/Copenhagen")
 

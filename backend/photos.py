@@ -4,15 +4,15 @@ import re
 import time
 from collections import defaultdict
 from functools import lru_cache
-from pathlib import Path
 from threading import BoundedSemaphore, Lock
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 
+from paths import DATA
 from sources.cache import retry_after, save
 
-CACHE = Path(__file__).resolve().parents[1] / "data/photos"
+CACHE = DATA / "photos"
 MAX_BYTES = 384 * 1024
 PATHS = {
     "product-images.nemlig.io": r"/[0-9]+\.webp",

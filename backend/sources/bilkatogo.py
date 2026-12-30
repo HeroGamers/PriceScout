@@ -9,10 +9,11 @@ import time
 from datetime import date
 from pathlib import Path
 
+from paths import DATA
 from products import fold, measure
 from sources.cache import save
 
-CACHE = Path(__file__).resolve().parents[2] / "data/bilkatogo-live.json"
+CACHE = DATA / "bilkatogo-live.json"
 PAGES = [
     "drikkevarer/energidrikke-og-sportsdrikke/energidrikke",
     "drikkevarer/sodavand/cola",

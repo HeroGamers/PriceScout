@@ -4,12 +4,12 @@ import json
 import re
 import time
 from datetime import date, datetime, timedelta
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import httpx
 from bs4 import BeautifulSoup
 
+from paths import DATA
 from products import measure, ore
 from sources.cache import save
 from sources.nemlig import ROOT as NEM
@@ -17,7 +17,6 @@ from sources.nemlig import comparison_weight, page, paused, recent, state
 from sources.nemlig_codes import SKU as NEMLIG_SKU
 from sources.nemlig_codes import product_url
 
-DATA = Path(__file__).resolve().parents[1] / "data"
 LIDL = "https://www.lidl.dk/q/api/search?q=*&assortment=DK&locale=da_DK&version=2.0"
 
 

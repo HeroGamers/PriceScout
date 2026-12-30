@@ -1,5 +1,6 @@
 """Run a trusted project in its own uv environment across a JSON boundary."""
 
+import hashlib
 import json
 import os
 import subprocess
@@ -50,7 +51,13 @@ def invoke(root: Path, action: str, *, offline=True, **params):
         "PRICESCOUT_COLLECTOR_PATHS",
     ):
         env.pop(key, None)
-    env["UV_PROJECT_ENVIRONMENT"] = str(root / ".venv")
+    # System services may mount the checkout read-only. Keep each project's
+    # environment isolated even when two directories have the same basename.
+    if cache := env.pop("PRICESCOUT_PLUGIN_ENVS", None):
+        key = hashlib.sha256(os.fsencode(root.resolve())).hexdigest()
+        env["UV_PROJECT_ENVIRONMENT"] = str(Path(cache) / key)
+    else:
+        env["UV_PROJECT_ENVIRONMENT"] = str(root / ".venv")
     args = ["uv", "run", "--locked", "--no-dev"]
     if offline:
         args.append("--offline")

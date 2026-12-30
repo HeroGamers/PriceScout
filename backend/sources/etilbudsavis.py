@@ -7,15 +7,15 @@ import re
 import time
 from collections import defaultdict
 from datetime import date, datetime, timedelta
-from pathlib import Path
 
 from pricescout_collectors.dk import coop
 
+from paths import DATA
 from sources.cache import save
 from sources.incito import ZONE, clean, key
 from sources.leaflets import price_terms, window
 
-CACHE = Path(__file__).resolve().parents[2] / "data/etilbudsavis"
+CACHE = DATA / "etilbudsavis"
 CITY = "København"
 CHAINS = {
     **coop.CHAINS,

@@ -2,14 +2,14 @@
 
 import argparse
 import time
-from pathlib import Path
 
 import httpx
 
+from paths import DATA
 from products import global_code
 from sources.cache import save
 
-CACHE = Path(__file__).resolve().parents[2] / "data/food-labels"
+CACHE = DATA / "food-labels"
 FIELDS = "code,product_name,nutriments,allergens_tags,traces_tags,last_modified_t"
 
 

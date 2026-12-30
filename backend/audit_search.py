@@ -9,6 +9,7 @@ from pathlib import Path
 
 from flyer_replay import replay
 from market import Market, Scope, distinct
+from paths import DATA
 from pricing import evidence
 from product_groups import group_rows
 from source_health import AGGREGATORS
@@ -224,7 +225,7 @@ def main():
         "--baseline", type=Path, help="Compare against a previous JSON report"
     )
     args = parser.parse_args()
-    with gzip.open(ROOT / "data/dk.mobile.gz") as stream:
+    with gzip.open(DATA / "dk.mobile.gz") as stream:
         index = Market(json.load(stream))
     suite = json.loads(SUITE.read_bytes())
     suite["coop"] = {q: kind for q, (kind, _) in COOP.items()}

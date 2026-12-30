@@ -12,8 +12,9 @@ from pricescout_collectors.cache import save
 from pricescout_collectors.policy import valid_groups
 
 from access import password_hash, users
+from paths import DATA
 
-USERS = Path(__file__).resolve().parents[1] / "data/users.toml"
+USERS = DATA / "users.toml"
 
 
 def add_user(path: Path, name: str, groups: list[str], password: str):

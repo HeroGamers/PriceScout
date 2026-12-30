@@ -9,15 +9,15 @@ import re
 import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import httpx
 
+from paths import DATA, SHARED
 from products import measure, valid_gtin
 from sources.cache import retry_after, save
 
-CACHE = Path(__file__).resolve().parents[2] / "data/wolt"
+CACHE = DATA / "wolt"
 ZONE = ZoneInfo("Europe/Copenhagen")
 ORIGIN = "https://wolt.com"
 
@@ -104,7 +104,7 @@ BRANCHES = {
 REGIONAL = {
     key: Branch(**details)
     for key, details in json.loads(
-        (CACHE.parents[1] / "shared/dk-wolt-branches.json").read_bytes()
+        (SHARED / "dk-wolt-branches.json").read_bytes()
     ).items()
 }
 BRANCHES.update(REGIONAL)

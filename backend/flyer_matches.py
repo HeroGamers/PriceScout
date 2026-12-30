@@ -7,6 +7,8 @@ import unicodedata
 from collections import defaultdict
 from pathlib import Path
 
+from paths import DATA
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -74,7 +76,7 @@ def proposals(rows):
 
 if __name__ == "__main__":
     # A local review queue. Never promote unreviewed names from this report.
-    with gzip.open(ROOT / "data/dk.mobile.gz") as stream:
+    with gzip.open(DATA / "dk.mobile.gz") as stream:
         items = json.load(stream)["items"]
     for row, product in proposals(items):
         if not product:

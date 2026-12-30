@@ -4,22 +4,20 @@ import json
 import re
 import time
 from datetime import date, datetime, timedelta
-from pathlib import Path
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 import httpx
 
+from paths import DATA, SHARED
 from products import fold, measure, ore
 from sources.cache import save
 
 ZONE = ZoneInfo("Europe/Copenhagen")
-CACHE = Path(__file__).resolve().parents[2] / "data/webshops"
+CACHE = DATA / "webshops"
 HELSAM = "https://helsam.dk"
 MOTATOS = "https://www.motatos.dk"
-SPECIALISTS: dict[str, str] = json.loads(
-    (CACHE.parents[1] / "shared/dk-webshops.json").read_bytes()
-)
+SPECIALISTS: dict[str, str] = json.loads((SHARED / "dk-webshops.json").read_bytes())
 LOCAL = {
     "smau": ("aarhus", "Aarhus", "SMAU · Frederiksgade 60"),
     "skafte": ("kobenhavn", "København", "Skafte · Park Allé 352A, Brøndby"),

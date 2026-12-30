@@ -13,8 +13,9 @@ from pathlib import Path
 
 import httpx
 
-ROOT = Path(__file__).resolve().parents[2]
-CACHE = ROOT / "data/madpris"
+from paths import DATA
+
+CACHE = DATA / "madpris"
 BASE = "https://madpris.gratis.dk/api/"
 COLLECTION_LIMIT = 135
 DAILY_LIMITS = {"catalog": COLLECTION_LIMIT, "barcode": 60, "history": 25}

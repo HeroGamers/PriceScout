@@ -8,16 +8,16 @@ import json
 import re
 import time
 from datetime import date, timedelta
-from pathlib import Path
 
 import httpx
 from bs4 import BeautifulSoup
 
+from paths import DATA
 from products import global_code
 from sources.cache import save
 from sources.nemlig import ROOT, page, paused, state
 
-CACHE = Path(__file__).resolve().parents[2] / "data/nemlig-gtin.json"
+CACHE = DATA / "nemlig-gtin.json"
 LIMIT = 36
 MAX_AGE = 90
 SKU = re.compile(r"[0-9]{5,10}")

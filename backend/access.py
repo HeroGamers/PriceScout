@@ -95,8 +95,7 @@ def verify(entry, password):
         _hash_lock.release()
 
 
-def register(app, root, origin):
-    path = root / "users.toml"
+def register(app, path: Path, origin):
 
     @app.api_route("/login", methods=["GET", "POST"], include_in_schema=False)
     @app.api_route("/logout", methods=["GET", "POST"], include_in_schema=False)

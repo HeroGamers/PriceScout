@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager, suppress
 from dataclasses import replace
 from datetime import datetime
 from functools import lru_cache
+from pathlib import Path
 from threading import Lock
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
@@ -39,8 +40,9 @@ import shopping
 import source_health
 import timing
 import visibility
-from catalog import DATA, ROOT, today
+from catalog import DATA, today
 from market import Market
+from paths import ROOT
 from planner import Basket, Batch, Filters
 from products import global_code, valid_gtin
 from snapshot import lite
@@ -86,7 +88,7 @@ async def refresh():
 
 @asynccontextmanager
 async def lifespan(app):
-    if public:
+    if public or managed:
         yield
         return
     task = asyncio.create_task(refresh())
@@ -98,6 +100,7 @@ async def lifespan(app):
             await task
 
 
+managed = os.getenv("PRICESCOUT_MANAGED") == "1"
 public = edge.public_origin(os.getenv("PRICESCOUT_PUBLIC_ORIGIN", ""))
 app = FastAPI(
     redirect_slashes=not public,
@@ -113,21 +116,22 @@ app = FastAPI(
     ),
 )
 file = DATA / "dk.gz"
-access.register(app, DATA, public)
+users_file = Path(os.environ.get("PRICESCOUT_USERS_FILE", DATA / "users.toml"))
+access.register(app, users_file, public)
 
 
 @app.middleware("http")
 async def delivery(request: Request, call_next):
     if public and (blocked := edge.guard(request, public)):
         return blocked
-    if public and not file.is_file():
+    if (public or managed) and not file.is_file():
         return Response(
             "PriceScout is preparing its first catalogue.",
             status_code=503,
             headers={"Cache-Control": "no-store", "Retry-After": "300"},
         )
     try:
-        groups = access.groups(request, DATA / "users.toml", public)
+        groups = access.groups(request, users_file, public)
         visible = visibility.allowed(file, groups)
     except HTTPException as error:
         return Response(
@@ -156,7 +160,7 @@ async def delivery(request: Request, call_next):
         if "Cloudflare-CDN-Cache-Control" in response.headers:
             del response.headers["Cloudflare-CDN-Cache-Control"]
         response.headers["Cache-Control"] = "private, no-store"
-    if (DATA / "users.toml").exists():
+    if users_file.exists():
         response.headers.add_vary_header("Authorization, Cookie")
     # Browsers suppress the Origin of form posts with no-referrer.
     response.headers["Referrer-Policy"] = (

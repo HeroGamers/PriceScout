@@ -3,6 +3,7 @@
 import gzip
 import hashlib
 import json
+import os
 from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
@@ -21,6 +22,12 @@ scope: ContextVar[tuple[int, tuple[str, ...]] | None] = ContextVar(
 
 def policy(root: Path):
     path = root / "collectors.toml"
+    if configured := os.getenv("PRICESCOUT_POLICY_FILE"):
+        if path.exists() and path.resolve() != Path(configured).resolve():
+            raise ValueError(
+                "Choose either collectors.toml or declarative collector rules"
+            )
+        return read_policy(Path(configured))
     if path.exists():
         return read_policy(path)
     if (root / "restricted.json").exists():

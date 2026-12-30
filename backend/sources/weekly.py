@@ -5,22 +5,20 @@ import re
 import time
 from datetime import datetime
 from decimal import Decimal
-from pathlib import Path
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import httpx
 
+from paths import DATA, SHARED
 from products import fold, ore
 
-CACHE = Path(__file__).resolve().parents[2] / "data/tilbudsugen"
+CACHE = DATA / "tilbudsugen"
 ORIGIN = "https://www.tilbudsugen.dk"
 STATIC = "https://static.tilbudsugen.dk/"
 REVIEWS = {
     key: review
-    for review in json.loads(
-        (CACHE.parents[1] / "shared/dk-flyer-reviews.json").read_bytes()
-    )
+    for review in json.loads((SHARED / "dk-flyer-reviews.json").read_bytes())
     if review["source"] == "tilbudsugen"
     for key in review["images"]
 }

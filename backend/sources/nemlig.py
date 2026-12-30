@@ -3,13 +3,12 @@
 import json
 import re
 import time
-from pathlib import Path
 
 import httpx
 
+from paths import DATA
 from sources.cache import retry_after, save
 
-DATA = Path(__file__).resolve().parents[2] / "data"
 ROOT = "https://www.nemlig.com"
 PACE = 10.1  # https://www.nemlig.com/robots.txt
 FRESH = 20 * 3600

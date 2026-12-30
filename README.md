@@ -143,7 +143,7 @@ Find the [interactive API](http://127.0.0.1:8765/docs), [OpenAPI document](http:
 
 ## Data and maintenance
 
-For a NixOS VPS with Caddy, see the [service and release guide](docs/nixos.md).
+On NixOS, import the [PriceScout module](docs/nixos.md) and set `services.pricescout.enable = true;` for localhost. Add `services.pricescout.url` for an HTTPS site with Caddy or nginx.
 
 For an optional loopback origin behind Cloudflare Tunnel, see the [deployment and caching guide](docs/cloudflare.md).
 
