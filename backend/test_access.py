@@ -55,6 +55,10 @@ COLLECTORS={"dk.abc":replace(COLLECTORS["dk.abc"],label="Custom")}
 
 @pytest.fixture
 def site(tmp_path, monkeypatch):
+    monkeypatch.setattr("paths.ROOT", tmp_path)
+    page = tmp_path / "frontend/build/index.html"
+    page.parent.mkdir(parents=True)
+    page.write_text("<html><head></head><body></body></html>")
     monkeypatch.setenv("PRICESCOUT_PUBLIC_ORIGIN", ORIGIN)
     monkeypatch.setattr(catalog, "DATA", tmp_path)
     monkeypatch.setattr(edge, "limits", edge.Limits())
@@ -255,3 +259,26 @@ def test_remote_mcp(mcp_enabled, site, monkeypatch):
         if site.get("/mcp").status_code == 429:
             break
     assert rpc("tools/list", {}).status_code == 429
+
+
+def test_social_metadata_uses_only_public_data(site):
+    from types import SimpleNamespace
+
+    import social
+
+    token = site.post(
+        "/login", json={"username": "alice", "password": "correct"}
+    ).json()["access_token"]
+    headers = {"Authorization": "Bearer " + token}
+    public = site.get("/?item=open&q=private-query", headers=headers).text
+    assert 'property="og:title" content="open Milk · Open | PriceScout"' in public
+    assert f'property="og:url" content="{ORIGIN}/?item=open"' in public
+    assert "private-query" not in public
+    assert 'name="twitter:card" content="summary_large_image"' in public
+    private = site.get("/?item=secret", headers=headers).text
+    assert "secret" not in private
+    assert f'property="og:image" content="{ORIGIN}/social.png"' in private
+    market = SimpleNamespace(products={"one": [{"name": 'Milk"><script>'}]})
+    product = social.metadata(ORIGIN, {"product": "one"}, lambda: market)
+    assert "Milk&quot;&gt;&lt;script&gt;" in product
+    assert ORIGIN + "/?product=one" in product

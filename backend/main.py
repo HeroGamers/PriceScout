@@ -37,6 +37,7 @@ import previous
 import product_groups
 import references
 import shopping
+import social
 import source_health
 import timing
 import visibility
@@ -255,10 +256,20 @@ if public:
 
     @app.get("/", include_in_schema=False)
     @app.get("/index.html", include_in_schema=False)
-    def public_index():
+    def public_index(request: Request):
+        def public_market():
+            with read_lock:
+                return snapshot(
+                    file.stat().st_mtime_ns,
+                    today().isoformat(),
+                    checks.generation(),
+                    None,
+                )
+
+        tags = social.metadata(public, request.query_params, public_market)
         html = (ROOT / "frontend/build/index.html").read_text()
         return HTMLResponse(
-            html.replace(
+            html.replace("</head>", tags + "</head>", 1).replace(
                 'href="/api/v1/catalog?compact=true"',
                 'data-manifest href="/api/v1/info"',
             )
