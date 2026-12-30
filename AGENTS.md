@@ -1,39 +1,37 @@
 # Repository Guidelines
 
-## Project Structure
+## Architecture and collectors
 
-PriceScout compares Danish grocery prices using a shared local catalogue.
+`backend/catalog.py` builds Danish grocery snapshots. FastAPI (`backend/main.py`) serves the site and REST API. Keep pricing and matching logic reusable by both MCP transports (`agent.py` and `remote_mcp.py`).
 
-- `backend/main.py` serves FastAPI. `catalog.py` assembles snapshots from retailer adapters in `backend/sources/`. Keep pricing and matching logic reusable by the API and MCP adapter.
-- `frontend/src/routes/` contains the SvelteKit page and layout. Put reusable components and JavaScript helpers in `frontend/src/` and static assets in `frontend/static/`.
-- `shared/` holds reviewed JSON mappings used across languages. Document source evidence in `research/` and behaviour in `docs/`. Keep generated snapshots, SQLite files and caches in ignored `data/`.
+- See the [collector guide](backend/packages/collectors/README.md) for registered collectors and trusted external modules. Specialised adapters live in `backend/sources/`.
+- Reproduce bugs with synthetic fixtures. Reuse caches, honour retry delays and limit live checks to affected sources. Keep generated data in ignored `data/`.
+- Preserve stable listing IDs, observation dates, purchase limits and membership conditions. Store prices in integer øre with deposits separate.
+- Prefer general matching rules. Test equivalent listings and distinct variants. Document evidence for reviewed `shared/` mappings in `research/`.
 
-## Build and Local Development
+## Development and testing
 
-Use Python 3.13 with uv and Node 24 with npm. Run these commands from the repository root.
+Use Python 3.13, uv, Node 24 and npm. Run from the root
 
 ```sh
-(cd frontend && npm ci && npm run build)
 (cd backend && uv sync --locked --extra agents)
+(cd frontend && npm ci && npm run build)
 ```
 
-The build produces the static site and offline template. The optional `agents` extra enables MCP. If `data/dk.gz` is missing, run `uv run --locked --extra agents python catalog.py` in `backend/`. Collection can take over an hour. Use `--cached --preview` for subsequent experiments without contacting retailers or replacing the live snapshot.
+See [local setup](docs/running.md) for first import and startup. Run `uv run --locked --extra agents python catalog.py --cached --preview` in `backend/` to preview cached data offline without publishing.
 
-On WSL with systemd, run `./pricescout start` for localhost on port 8765. Use `./pricescout reload` after backend changes. Run `npm run dev` in `frontend/` for live UI updates.
+- **Backend** — Use four spaces and snake_case. Add regressions in `test_*.py`. In `backend/`, prefix `ruff format --check .`, `ruff check .`, `ty check` and `pytest -q` with `uv run --locked --extra agents`.
+- **Frontend** — Use two spaces, camelCase helpers, PascalCase components and Prettier with the Svelte plugin. Start in `frontend/src/routes/`. Translate labels in `frontend/src/en.json`. Check mobile and desktop, both languages and themes, keyboard navigation and accessible labels.
+- In `frontend/`, run `npm run check`, `npm test` and `npm run build`. Extend `search.test.js` for matching changes. Run `npm run test:browser` with Chromium and the local service. Verify dated expectations against the snapshot.
 
-## Coding Style
+## Privacy and access
 
-Use four spaces and snake_case in Python. Use two spaces, camelCase helpers and PascalCase Svelte components in the frontend. Format with Ruff and Prettier plus `prettier-plugin-svelte`. Keep prices in øre and deposits separate.
+Keep browser requests same-origin. Store only functional shopping state. Avoid analytics and marketing. Run `node privacy.mjs` in `frontend/` after storage changes.
 
-## Testing
+Never log or commit secrets. Test [collector visibility](docs/collector-access.md) anonymously and across groups. Keep private data out of public snapshots, previews and shared caches. Remote MCP uses bearer tokens and ignores cookies.
 
-- In `backend/`, prefix each check with `uv run --locked --extra agents`. Run `ruff format --check .`, `ruff check .`, `ty check` and `pytest -q`. Add regressions in `test_*.py`.
-- In `frontend/`, run `npm run check`, `npm test` and `npm run build`. Extend `search.test.js` for matching changes. Run `npm run test:browser` with Chromium and the local service running. Playwright scenarios in `*.mjs` rely on dated offers. Verify changed expectations against the snapshot.
+## Deployment and contributions
 
-## Privacy
+For [NixOS](docs/nixos.md) changes, check lockfiles and package hashes. Run `nix build --no-link` and `nix flake check`. After deployment, verify HTTPS, search and refresh timers.
 
-Keep browser requests same-origin. Avoid marketing and analytics. Store only functional shopping state. Run `node privacy.mjs` in `frontend/` after storage changes.
-
-## Commits and Pull Requests
-
-Group related work into Conventional Commits at tested feature or milestone boundaries. Keep intermediate edits together. Use `type(scope): imperative summary`, for example `fix(search): separate member prices from regular offers`. Omit the scope when unnecessary. Describe behaviour changes, link relevant issues and report checks run. Include mobile and desktop screenshots for UI changes.
+Update the [README](README.md) and [API and MCP guide](docs/local-api.md) when behaviour changes. Follow [CONTRIBUTING.md](CONTRIBUTING.md). Use Conventional Commits at tested milestones, e.g. `fix(search): preserve pack sizes`. Link relevant issues, report checks and include mobile and desktop screenshots for UI changes.
