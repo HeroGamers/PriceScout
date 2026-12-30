@@ -278,9 +278,10 @@ def test_social_metadata_uses_only_public_data(site):
     private = site.get("/?item=secret", headers=headers).text
     assert "secret" not in private
     assert 'property="og:locale" content="en_GB"' in private
-    assert "PriceScout · Compare prices" in private
+    assert "PriceScout · Compare prices for everyday goods" in private
+    assert "Search and compare prices for everyday goods across stores." in private
     assert "Denmark" not in private and "Danish" not in private
-    assert f'property="og:image" content="{ORIGIN}/social.png?v=3"' in private
+    assert f'property="og:image" content="{ORIGIN}/social.png?v=4"' in private
     market = SimpleNamespace(products={"one": [{"name": 'Milk"><script>'}]})
     product = social.metadata(ORIGIN, {"product": "one"}, lambda: market)
     assert "Milk&quot;&gt;&lt;script&gt;" in product
