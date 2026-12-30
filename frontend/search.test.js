@@ -6,8 +6,10 @@ import {
   feeTotal,
   historicLow,
   pricePlans,
+  storeChoices,
   validFees,
 } from "./src/basket.js";
+import { compareBasket } from "./src/basketComparison.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cost, gauge, lineDetail, lookup, norm } from "./src/search.js";
@@ -143,6 +145,253 @@ test("charge once per seller and drop an expensive stop in a four-shop plan", ()
   assert.equal(one.length, 1);
   assert.equal(one[0].kind, "single");
 });
+function storePrices(matrix, shops) {
+  return matrix.map(
+    (prices, i) =>
+      new Map(
+        prices.flatMap((price, j) =>
+          price == null
+            ? []
+            : [
+                [
+                  shops[j],
+                  {
+                    row: { store: shops[j], id: shops[j] + i, codes: [] },
+                    price,
+                    n: 1,
+                  },
+                ],
+              ],
+        ),
+      ),
+  );
+}
+
+test("weekly basket shows the cost of fewer stops relative to the chosen store", () => {
+  const stores = ["a", "b", "c", "d"];
+  const prices = storePrices(
+    [
+      [1000, 3000, 4000, 4000],
+      [2000, 1000, 4000, 4000],
+      [1500, 2500, 1000, 4000],
+      [1100, 2500, 2500, 1000],
+    ],
+    stores,
+  );
+  const plans = distinctPlans(pricePlans(prices, stores));
+  const options = storeChoices(plans);
+  assert.deepEqual(
+    options.map((p) => [p.count, p.plan.total, p.saving, p.extra, p.best]),
+    [
+      [1, 5600, null, false, false],
+      [2, 4600, 1000, false, false],
+      [3, 4100, 1500, true, false],
+      [4, 4000, 1600, false, true],
+    ],
+  );
+  assert.equal(storeChoices(plans, "b")[1].saving, 4400);
+  assert.equal(storeChoices(plans, "b").at(-1).saving, 5000);
+  const restricted = distinctPlans(pricePlans(prices, ["a", "b"]));
+  assert.equal(restricted[0].total, 4600);
+  assert.deepEqual(restricted[0].sellers, ["a", "b"]);
+  assert.deepEqual(pricePlans(prices, []), []);
+  assert.deepEqual(
+    storeChoices(plans, "unknown").map((p) => p.saving),
+    [null, null, null, null],
+  );
+  const tied = storeChoices(
+    distinctPlans(pricePlans(prices, stores, { b: 1000, c: 500, d: 100 })),
+  );
+  assert.equal(tied.length, 1);
+  assert.equal(tied[0].plan.store, "a");
+  assert.equal(tied[0].best, true);
+});
+
+test("a stale basket item can identify a current equivalent without pricing the stale listing", () => {
+  const old = { ...can, stale: true, price: 1 };
+  const replacement = { ...can, id: "fresh", store: "B", price: 1400 };
+  const second = { ...box, id: "second", store: "B", price: 8000, codes: [] };
+  const table = {
+    byCode: new Map([[can.codes[0], [old, replacement]]]),
+    kinds: new Map(),
+  };
+  const report = compareBasket(
+    [old, second],
+    { a: 2, second: 1 },
+    [],
+    ["A", "B"],
+    table,
+    { channel: "all" },
+    {},
+  );
+  assert.equal(report.plans[0].total, 10800);
+  assert.deepEqual(cartFor(report.plans[0]), { fresh: 2, second: 1 });
+  assert.equal(report.coverage.find((s) => s.store === "A").matches, 0);
+});
+
+test("store allowances agree with exhaustive assignments including fees, ties and gaps", () => {
+  let seed = 193;
+  const random = (n) => (seed = (seed * 16807) % 2147483647) % n;
+  const shops = ["a", "b", "c", "d", "e"];
+  for (let t = 0; t < 100; t++) {
+    const prices = storePrices(
+      shops.map(() =>
+        shops.map(() => (random(3) ? (1 + random(9)) * 100 : null)),
+      ),
+      shops,
+    );
+    const fees = Object.fromEntries(shops.map((s) => [s, random(4) * 100]));
+    const expected = new Map();
+    function visit(i, sellers, total) {
+      if (i === prices.length) {
+        const count = sellers.size;
+        expected.set(
+          count,
+          Math.min(
+            expected.get(count) ?? Infinity,
+            total + feeTotal(fees, sellers),
+          ),
+        );
+        return;
+      }
+      for (const [s, c] of prices[i])
+        visit(i + 1, new Set([...sellers, s]), total + c.price);
+    }
+    visit(0, new Set(), 0);
+    const plans = storeChoices(distinctPlans(pricePlans(prices, shops, fees)));
+    for (let k = 1; k <= shops.length; k++) {
+      const best = Math.min(
+        ...[...expected]
+          .filter(([count]) => count <= k)
+          .map(([, total]) => total),
+      );
+      assert.equal(
+        plans.filter((p) => p.plan && p.count <= k).at(-1)?.plan.total ??
+          Infinity,
+        best,
+      );
+    }
+  }
+});
+
+test("store gaps require a reviewed substitute before comparing totals", () => {
+  const milk = {
+    id: "milk",
+    store: "a",
+    codes: [],
+    kind: "milk",
+    name: "Minimælk",
+    price: 1100,
+    qty: 1000,
+    unit: "ml",
+  };
+  const butter = {
+    id: "butter",
+    store: "b",
+    codes: [],
+    kind: "butter",
+    name: "Saltet smør",
+    price: 800,
+    qty: 200,
+    unit: "g",
+  };
+  const swap = {
+    ...butter,
+    id: "other",
+    store: "a",
+    name: "Andet mærke smør saltet",
+    price: 1000,
+    limit: 2,
+    bundle: { count: 2, price: 1800 },
+  };
+  const table = {
+    byCode: new Map(),
+    kinds: new Map([
+      [
+        "butter",
+        [
+          swap,
+          ...[
+            { name: "Usaltet smør" },
+            { qty: 150 },
+            { stale: true },
+            { upcoming: true },
+            { limit: 1 },
+            { variants: true },
+            { member: true },
+            { online: true },
+            { area: "herning" },
+            { variableWeight: true },
+            { sizeConflict: true },
+            { packCount: 2 },
+            { fromPrice: true },
+            { variantConflict: true },
+          ].map((extra, i) => ({ ...swap, id: "bad" + i, price: 1, ...extra })),
+        ],
+      ],
+    ]),
+  };
+  const cart = { milk: 1, butter: 2 };
+  const quote = (swaps = {}, stores = ["a", "b"], settings = {}) =>
+    compareBasket(
+      [milk, butter],
+      cart,
+      [],
+      stores,
+      table,
+      { channel: "store", ...settings },
+      { a: 100, b: 50 },
+      swaps,
+    );
+  const original = quote();
+  assert.equal(original.coverage[0].matches, 1);
+  assert.equal(original.coverage[0].possible, 1);
+  assert.deepEqual(
+    original.groups[1].suggestions.get("a").map((c) => c.row.id),
+    ["other"],
+  );
+  assert.equal(original.plans[0].total, 2850);
+  assert.equal(original.plans[0].sellers.length, 2);
+  assert.ok(storeChoices(original.plans).every((p) => p.saving === null));
+  const approved = { butter: { a: "other" } };
+  const next = quote(approved);
+  const steps = storeChoices(next.plans);
+  assert.deepEqual(cartFor(steps[0].plan), { milk: 1, other: 2 });
+  assert.equal(steps[0].plan.total, 3000);
+  assert.equal(steps[1].saving, 150);
+  assert.deepEqual(quote({}, ["a"]).plans, []);
+  assert.equal(quote(approved, ["a"]).plans[0].total, 3000);
+  assert.deepEqual(quote(approved, ["a", "b"], { onlyOffers: true }).plans, []);
+  assert.deepEqual(cart, { milk: 1, butter: 2 });
+});
+
+test("checked items stay bought, do not add a stop and never consume a fee twice", () => {
+  const checked = { ...can, id: "paid", store: "c", codes: [] };
+  const also = { ...can, id: "other", store: "c", price: 800, deposit: 100 };
+  const table = {
+    byCode: new Map([[can.codes[0], [can, also]]]),
+    kinds: new Map(),
+  };
+  const report = compareBasket(
+    [checked, can],
+    { paid: 3, a: 2 },
+    ["paid"],
+    ["c", "A"],
+    table,
+    { channel: "all" },
+    { c: 1000 },
+  );
+  assert.deepEqual(report.fixed, { paid: 3 });
+  assert.equal(report.plans[0].total, 1600);
+  assert.equal(report.plans[0].fee, 0);
+  assert.equal(report.plans[0].deposit, 200);
+  assert.equal(report.currentStore, "A");
+  assert.deepEqual(
+    { ...report.fixed, ...cartFor(report.plans[0]) },
+    { paid: 3, other: 2 },
+  );
+});
+
 test("history windows and sparse observations", () => {
   assert.equal(historicLow([can], { a: 2 }, "2026-12-27", 30), 2000);
   assert.equal(historicLow([can], { a: 2 }, "2026-12-27", 60), 1600);

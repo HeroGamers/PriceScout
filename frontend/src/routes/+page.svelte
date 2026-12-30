@@ -39,6 +39,7 @@
   import ListPlanner from "../ListPlanner.svelte";
   import TripPlanner from "../TripPlanner.svelte";
   import BasketPlans from "../BasketPlans.svelte";
+  import BasketComparison from "../BasketComparison.svelte";
   import StoreFees from "../StoreFees.svelte";
   import {
     unavailable,
@@ -887,6 +888,16 @@
   );
   const count = $derived(Object.values(cart).reduce((a, b) => a + b, 0));
   const missing = $derived(data ? Object.keys(cart).filter(basketIssue) : []);
+  // A stale or out-of-area listing can still identify a live equivalent.
+  // An unknown ID or a repeated listing cannot safely be priced or dropped.
+  const comparisonLines = $derived(
+    missing.some(
+      (k) =>
+        !index[k] || done.includes(k) || repeatsListing(index[k], reserved),
+    )
+      ? []
+      : [...lines, ...missing.map((k) => index[k])],
+  );
   const visible = $derived(
     showUpcoming
       ? nextMatches
@@ -932,6 +943,12 @@
     undoCart = undo ? null : { ...cart };
     cart = { ...value };
     remember("cart", cart);
+  }
+  let undoButton = $state();
+  async function applyComparison(value) {
+    applyCart(value);
+    await tick();
+    undoButton?.focus();
   }
   function change(i, n) {
     undoCart = null;
@@ -1428,6 +1445,99 @@
           </button>
         {/if}
       </div>
+      {#if missing.length}<p>
+          {translate("Disse varer er udeladt af summen.")}
+        </p>
+        {#each missing as k}
+          <div class="line">
+            <span>
+              {cart[k]} × {cartLabels[k] || k}
+              <small>{translate(basketIssue(k))}</small>
+            </span>
+            {#if index[k]?.limit && cart[k] > index[k].limit && !index[k].stale && !index[k].upcoming}
+              <button
+                class="pill"
+                onclick={() => change(index[k], index[k].limit - cart[k])}
+              >
+                {translate("Brug")}
+                {index[k].limit}
+              </button>
+            {/if}
+            <button class="pill" onclick={() => change({ id: k }, -cart[k])}>
+              {translate("Fjern")}
+            </button>
+          </div>
+        {/each}{/if}
+      {#if lines.length}
+        {const countStores = $derived(
+          groups.filter(([, group]) => group.length).length,
+        )}
+        <div class="total">
+          <div>
+            <small>
+              {translate("Varer med pris ·")}
+              {lines.reduce((sum, row) => sum + cart[row.id], 0)}
+              {translate("stk.")}
+              · {countStores}
+              {countStores === 1 ? translate("butik") : translate("butikker")}
+            </small>
+            <h2>{money(total)} kr.</h2>
+          </div>
+          <div class="charges">
+            {#if fee}<div>
+                {translate("Mine tillæg")} <span>+{money(fee)} kr.</span>
+              </div>{/if}
+            <div>{translate("Kendt pant")} <span>+{money(pant)} kr.</span></div>
+            <strong>
+              {missing.length ? translate("Delsum") : translate("I alt")}
+              {money(total + fee + pant)} kr.
+            </strong>
+          </div>
+        </div>
+        <p>
+          {Object.keys(fees).length
+            ? translate(
+                "Vejledende. Kun dine egne tillæg er medregnet. Tjek pant og minimumskøb.",
+              )
+            : translate(
+                "Vejledende. Pant kan mangle, og fragt er ikke medregnet.",
+              )}
+        </p>
+        {#if lines.some((i) => i.variants || i.member || i.limited)}<p
+            class="notice"
+          >
+            {translate(
+              "Tjek variant, butik og medlemskrav for de valgte tilbud.",
+            )}
+          </p>{/if}
+        {#if undoCart}
+          <div class="notice cart-updated" role="status">
+            {translate("Kurv opdateret.")}
+            <button
+              bind:this={undoButton}
+              class="pill"
+              onclick={() => applyCart(undoCart, true)}
+            >
+              {translate("Fortryd")}
+            </button>
+          </div>
+        {/if}
+      {/if}
+      {#if comparisonLines.length > 1 && comparisonLines.some((r) => !done.includes(r.id))}
+        <BasketComparison
+          lines={comparisonLines}
+          {cart}
+          {done}
+          stores={available.filter((s) => sellerSet.has(s))}
+          {table}
+          settings={criteria}
+          {fees}
+          retailers={data.stores}
+          onapply={applyComparison}
+          onselect={(i) => show("details", i)}
+          onfilters={() => show("stores")}
+        />
+      {/if}
       <ListPlanner
         {items}
         {table}
@@ -1462,74 +1572,7 @@
           remember("fees", updated);
         }}
       />
-      {#if missing.length}<p>
-          {translate("Disse varer er udeladt af summen.")}
-        </p>
-        {#each missing as k}
-          <div class="line">
-            <span>
-              {cart[k]} × {cartLabels[k] || k}
-              <small>{translate(basketIssue(k))}</small>
-            </span>
-            {#if index[k]?.limit && cart[k] > index[k].limit && !index[k].stale && !index[k].upcoming}
-              <button
-                class="pill"
-                onclick={() => change(index[k], index[k].limit - cart[k])}
-              >
-                {translate("Brug")}
-                {index[k].limit}
-              </button>
-            {/if}
-            <button class="pill" onclick={() => change({ id: k }, -cart[k])}>
-              {translate("Fjern")}
-            </button>
-          </div>
-        {/each}{/if}
       {#if lines.length}
-        <div class="total">
-          <div>
-            <small>
-              {translate("Varer med pris ·")}
-              {lines.reduce((sum, row) => sum + cart[row.id], 0)}
-              {translate("stk.")}
-            </small>
-            <h2>{money(total)} kr.</h2>
-          </div>
-          <div class="charges">
-            {#if fee}<div>
-                {translate("Mine tillæg")} <span>+{money(fee)} kr.</span>
-              </div>{/if}
-            <div>{translate("Kendt pant")} <span>+{money(pant)} kr.</span></div>
-            <strong>
-              {missing.length ? translate("Delsum") : translate("I alt")}
-              {money(total + fee + pant)} kr.
-            </strong>
-          </div>
-        </div>
-        <p>
-          {Object.keys(fees).length
-            ? translate(
-                "Vejledende. Kun dine egne tillæg er medregnet. Tjek pant og minimumskøb.",
-              )
-            : translate(
-                "Vejledende. Pant kan mangle, og fragt er ikke medregnet.",
-              )}
-        </p>
-        {#if lines.some((i) => i.variants || i.member || i.limited)}<p
-            class="notice"
-          >
-            {translate(
-              "Tjek variant, butik og medlemskrav for de valgte tilbud.",
-            )}
-          </p>{/if}
-        {#if undoCart}
-          <div class="notice cart-updated" role="status">
-            {translate("Kurv opdateret.")}
-            <button class="pill" onclick={() => applyCart(undoCart, true)}>
-              {translate("Fortryd")}
-            </button>
-          </div>
-        {/if}
         <BasketPlans
           {lines}
           {cart}

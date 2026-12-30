@@ -6,6 +6,8 @@
   import { amount, lineTitle, money } from "./search.js";
   import { channel } from "./filters.js";
   import { readList, listOptions, listPlans, addList } from "./list.js";
+  import { storeChoices } from "./basket.js";
+  import StoreOptions from "./StoreOptions.svelte";
 
   let {
     items,
@@ -25,6 +27,7 @@
   let submitted = $state("");
   let pins = $state({});
   let number = $state(0);
+  let baseline = $state("");
   let swap = $state(-1);
   const example = "800 g hakket oksekød maks 12 %\n2 l minimælk\n10 æg";
   const active = $derived(open && submitted && submitted === draft);
@@ -43,6 +46,13 @@
   const plans = $derived(options ? listPlans(options, pins, fees) : []);
   const plan = $derived(plans[number] || plans[0]);
   const single = $derived(plans.find((p) => p.sellers.length === 1));
+  const choices = $derived(
+    storeChoices(
+      plans,
+      plans.some((p) => p.store === baseline) ? baseline : "",
+    ),
+  );
+  const selected = $derived(choices.find((c) => c.plan === plan));
   const missing = $derived(
     options?.lines?.filter((l) => !l.choices.length) || [],
   );
@@ -63,11 +73,13 @@
     pins[idx] = id;
     swap = -1;
     number = 0;
+    baseline = "";
   };
   const calculate = () => {
     pins = {};
     swap = -1;
     number = 0;
+    baseline = "";
     submitted = draft;
   };
   const apply = () => {
@@ -212,21 +224,29 @@
                   ? " · + " + money(plan.deposit) + translate(" kr. pant")
                   : ""}
               </small>
-              {#if single && plan.total < single.total}
-                <p class="save">
-                  {translate("Spar")}
-                  {money(single.total - plan.total)}
-                  {translate("kr. i forhold til én butik.")}
-                </p>
-              {:else if !single}<small>
+              {#if !single}<small>
                   {translate("Ingen enkelt butik dækker hele listen.")}
                 </small>{/if}
+              {#if plan.rows.length > 1 && choices.length > 1}
+                <div class="store-options">
+                  <StoreOptions
+                    {choices}
+                    {selected}
+                    {retailers}
+                    onchoose={(choice) => {
+                      number = plans.indexOf(choice.plan);
+                      swap = -1;
+                    }}
+                  />
+                </div>
+              {/if}
               {#if plans.length > 1}
                 <select
                   value={plans.indexOf(plan)}
                   aria-label={translate("Vælg indkøbsplan")}
                   onchange={(e) => {
                     number = Number(e.currentTarget.value);
+                    if (plans[number]?.store) baseline = plans[number].store;
                     swap = -1;
                   }}
                 >
@@ -365,8 +385,7 @@
   }
   .tools,
   label,
-  .link,
-  .save {
+  .link {
     font-size: 13px;
     font-weight: 625;
   }
@@ -445,10 +464,8 @@
   .requested {
     margin-bottom: 5px;
   }
-  .save {
-    color: var(--green);
-    line-height: 1.5;
-    margin: 8px 0;
+  .store-options {
+    margin: 12px 0;
   }
   .result select {
     display: block;

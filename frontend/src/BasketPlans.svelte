@@ -29,7 +29,7 @@
       month: "short",
     });
   const plans = $derived(
-    lines.length && !missing.length
+    lines.length === 1 && !missing.length
       ? distinctPlans(
           baskets(lines, cart, stores, byCode, settings, done, fees),
         )
@@ -109,80 +109,69 @@
 
 <details class="packs compare-cart">
   <summary>
-    {translate("Sammenlign kurven")}{#if save > 0}<span>
+    {lines.length > 1 && !missing.length
+      ? translate("Kurvens prishistorik")
+      : translate("Sammenlign kurven")}{#if save > 0}<span>
         {translate("Spar")}
         {money(save)} kr.
       </span>{/if}
   </summary>
-  <div class="plans">
-    {#each plans as plan}
-      <div class="plan">
-        <div class="line">
-          <span>
-            {plan.kind === "single"
-              ? retailers[plan.store]
-              : plan.kind === "pair"
-                ? translate("To butikker")
-                : Object.keys(fees).length
-                  ? translate("Fordelt indkøb")
-                  : translate("Billigst pr. vare")}
-            {#if !plan.store}<small>
-                {plan.sellers.map((k) => retailers[k]).join(" + ")}
-              </small>{/if}
-          </span>
-          <strong>{money(plan.total)} kr.</strong>
-        </div>
-        {#if plan.fee}
-          <small>
-            {money(plan.subtotal)}
-            {translate("kr. i varer +")}
-            {money(plan.fee)}
-            {translate("kr. i tillæg")}
-          </small>
-        {/if}
-        {#if plan.deposit}
-          <small>
-            {translate("Med kendt pant")}
-            {money(plan.total + plan.deposit)} kr.
-          </small>
-        {/if}
-        {#if !plan.store}
-          {#each plan.rows as r}
+  {#if lines.length === 1 || missing.length}
+    <div class="plans">
+      {#each plans as plan}
+        <div class="plan">
+          <div class="line">
+            <span>
+              {retailers[plan.store]}
+            </span>
+            <strong>{money(plan.total)} kr.</strong>
+          </div>
+          {#if plan.fee}
             <small>
-              {retailers[r.row.store]} · {r.n} × {lineTitle(r.row)}
-              {amount(r.row)} · {money(r.price)} kr.
+              {money(plan.subtotal)}
+              {translate("kr. i varer +")}
+              {money(plan.fee)}
+              {translate("kr. i tillæg")}
             </small>
-          {/each}
-        {/if}
-        {#if differs(plan)}
-          <button
-            class="pill"
-            onclick={() => onapply(cartFor(plan))}
-            aria-label={translate("Brug kurv fra ") +
-              plan.sellers.map((k) => retailers[k]).join(" og ")}
-          >
-            {plan.total < total
-              ? translate("Spar ") + money(total - plan.total) + " kr."
-              : translate("Brug denne kurv")}
-            <ArrowRight size={15} />
-          </button>
-        {/if}
-      </div>
-    {:else}
-      <p>{translate("Ingen sikker sammenligning for hele kurven.")}</p>
-    {/each}
-  </div>
-  <p>
-    {translate(
-      "Kun valgte butikker med hele kurven. Samme vare eller stregkode. Købte varer bliver i den valgte butik.",
-    )}
-    {Object.keys(fees).length
-      ? translate("Besparelsen er med dine tillæg, før pant. Tjek minimumskøb.")
-      : translate("Vi sammenligner før pant og fragt.")}
-  </p>
-  {#if plans[0]?.limited}<p class="notice">
-      {translate("Kun nogle af de mulige fordelinger er sammenlignet.")}
-    </p>{/if}
+          {/if}
+          {#if plan.deposit}
+            <small>
+              {translate("Med kendt pant")}
+              {money(plan.total + plan.deposit)} kr.
+            </small>
+          {/if}
+          {#if differs(plan)}
+            <button
+              class="pill"
+              onclick={() => onapply(cartFor(plan))}
+              aria-label={translate("Brug kurv fra ") +
+                plan.sellers.map((k) => retailers[k]).join(" og ")}
+            >
+              {plan.total < total
+                ? translate("Spar ") + money(total - plan.total) + " kr."
+                : translate("Brug denne kurv")}
+              <ArrowRight size={15} />
+            </button>
+          {/if}
+        </div>
+      {:else}
+        <p>{translate("Ingen sikker sammenligning for hele kurven.")}</p>
+      {/each}
+    </div>
+    <p>
+      {translate(
+        "Kun valgte butikker med hele kurven. Samme vare eller stregkode. Købte varer bliver i den valgte butik.",
+      )}
+      {Object.keys(fees).length
+        ? translate(
+            "Besparelsen er med dine tillæg, før pant. Tjek minimumskøb.",
+          )
+        : translate("Vi sammenligner før pant og fragt.")}
+    </p>
+    {#if plans[0]?.limited}<p class="notice">
+        {translate("Kun nogle af de mulige fordelinger er sammenlignet.")}
+      </p>{/if}
+  {/if}
   {#if lines.length && !missing.length}
     <BasketHistory
       {lines}

@@ -16,7 +16,7 @@ The examples use Danish product names and menu labels. Choose **DA / EN** to swi
 - **DK** controls stores, online or physical shopping, membership and optional local delivery prices. While searching, **Vis kun butikker med fund** shows which shops have matching results, including any you have unchecked. The number beside each seller counts individual listings before grouping. Use a shortcut for Coop, Salling or Dagrofa, search a shop by name or press **Kun** to select just one. Choose a city to include local Wolt, SPARtid, Min Købmand Klik & Hent and pickup listings. Drinks are also available for advance order near Glostrup, Brøndby and Grindsted. No geolocation is needed.
 - Under **Prishistorik**, tap **Prisfald måned for måned** on a long series. Choose a month to inspect recorded drops and their lows in each year. Sparse histories have no calendar. The app keeps estimates separate from dated offers.
 - Save a product with the heart. Go to **Gemte → Sæt prisønske** to set a price per pack before pant and delivery. A badge shows when a selected shop meets your target for that listing or a matching barcode. The check runs on the device while you use the app.
-- **Kurv** compares your chosen listings against one shop, two shops and a split where possible. Checked-off purchases stay put. Totals show known deposits separately and include any delivery or travel costs you set. Historical lows need not have occurred together.
+- Open [**Basket → Compare stores**](#compare-stores) to see how much an extra stop would save.
 
 ## Best offers right now
 
@@ -43,6 +43,23 @@ Search **hakket oksekød**, set a maximum fat percentage and choose **Følg søg
 For quick searches from a desktop address bar, add a custom site search with the shortcut `ps` and URL `https://pricescout.herogamers.dev/?q=%s` in browsers that support keyword shortcuts. Try `ps pepsi max`.
 
 [Mobile example](images/alerts-mobile.png) · [Desktop example](images/alerts-desktop.png)
+
+## Compare stores
+
+Add two or more products and open **Basket → Compare stores**. Under **Stores**, select the places you can visit, your area and any membership prices you can use. Choose physical stores to exclude online orders. Each seller counts as one stop. PriceScout compares prices, without calculating driving routes.
+
+Choose **Buy everything at one store** to set your preferred shop. If your basket is already at one eligible shop, PriceScout starts there. Otherwise it starts with the cheapest complete single-store option when available. Compare the total with **2 stores** and **Cheapest**. The savings on both use your chosen shop as the starting point. When two shops already give the lowest price, they share one row. **More options** shows intermediate store counts that lower the total.
+
+In this example, a 116 kr. shop costs 96 kr. with a second stop. Visiting four stores would bring it down to 86 kr. The last two stops save another 10 kr. These are sample prices.
+
+<p>
+  <img src="images/basket-stores-mobile.png" width="23%" alt="Mobile basket comparing one, two and four stores">
+  <img src="images/basket-stores-desktop.png" width="75%" alt="Desktop comparison showing the savings and a breakdown of the single-store total">
+</p>
+
+If a shop shows **3 / 4 items**, select it to see which price is missing. PriceScout counts the same listing or a matching barcode in a compatible pack. Where possible, it offers similar packs for review. Choose a substitute only after checking the product and ingredients. The comparison uses it only for that shop. There is no whole-basket total or saving against a shop until every line is priced. A missing price can mean a gap in the catalogue. A listed price does not guarantee local stock.
+
+Select a row to check products, quantities and costs by store. Fees count once per shop and known deposits appear separately. Checked purchases stay in your basket and only the remaining items need stops. **Use this basket** applies your choice. **Undo** restores the previous basket. The comparison works on your device, including in an offline copy.
 
 ## From a shopping list to a basket
 

@@ -22,7 +22,6 @@ function accept(row, stores, settings) {
       channel: "all",
       member: false,
       ...settings,
-      onlyOffers: false,
     })
   );
 }
@@ -84,8 +83,7 @@ function sumPlan(prices, selection, kind, fees, blocked = null) {
   for (const offers of prices) {
     let best;
     for (const [key, candidate] of offers) {
-      if (blocked?.has(key) || (selection && !selection.includes(key)))
-        continue;
+      if (blocked?.has(key) || (selection && !selection.has(key))) continue;
       if (!best || candidate.price < best.price) best = candidate;
     }
     if (!best) return null;
@@ -151,14 +149,13 @@ function splitPlan(prices, fees) {
 }
 // Compare only positively linked sizes. Merge duplicate lines before applying
 // limits. Checked purchases are fixed to their chosen listing.
-export function baskets(
+export function basketLines(
   lines,
   cart,
   stores,
   byCode,
   settings = {},
   done = [],
-  fees = {},
 ) {
   if (!lines.length) return [];
   const groups = [];
@@ -171,7 +168,6 @@ export function baskets(
       group.n += cart[line.id];
     } else groups.push({ rows: [line], n: cart[line.id] });
   }
-  const prices = [];
   for (const group of groups) {
     const base = group.rows[0];
     const options = done.includes(base.id) ? [base] : equivalents(base, byCode);
@@ -179,7 +175,7 @@ export function baskets(
     for (const row of options) {
       if (
         !accept(row, stores, settings) ||
-        (row.limit && !row.over && group.n > row.limit)
+        unavailable(row, group.n, settings.area)
       )
         continue;
       if (!group.rows.every((i) => row === i || codeMatch(i, row))) continue;
@@ -187,33 +183,175 @@ export function baskets(
       if (!offers.has(row.store) || price < offers.get(row.store).price)
         offers.set(row.store, { row, price, n: group.n });
     }
-    if (!offers.size) return [];
-    prices.push(offers);
+    // Keep unpriced lines so the shopper can see each store's gaps. Never
+    // pass a partial selection to the price optimiser as a whole basket.
+    group.offers = offers;
   }
-  return pricePlans(prices, stores, fees);
+  return groups;
 }
 
-export function pricePlans(prices, stores, fees = {}) {
+export function baskets(
+  lines,
+  cart,
+  stores,
+  byCode,
+  settings = {},
+  done = [],
+  fees = {},
+) {
+  const groups = basketLines(lines, cart, stores, byCode, settings, done);
+  return pricePlans(
+    groups.map((g) => g.offers),
+    stores,
+    fees,
+  );
+}
+
+// Only enumerate sellers with a price for at least one line. A seller with
+// the sole quote for any line has to be in every complete combination.
+function* combinations(optional, selected, needed, start = 0) {
+  if (!needed) {
+    yield selected;
+    return;
+  }
+  for (let i = start; i <= optional.length - needed; i++) {
+    selected.add(optional[i]);
+    yield* combinations(optional, selected, needed - 1, i + 1);
+    selected.delete(optional[i]);
+  }
+}
+
+// Score combinations using just the price matrix. Only build an allocation
+// (including listing collision checks) for contenders. Fees for all selected
+// shops are correct here because a plan using fewer stops was already tried.
+function combinationTotal(selection, quotes, fees, size, ceiling) {
+  const rows = [];
+  let total = 0;
+  for (const shop of selection) {
+    rows.push(quotes.get(shop));
+    total += fees[shop] || 0;
+  }
+  for (let i = 0; i < size; i++) {
+    let price = Infinity;
+    for (const row of rows) price = Math.min(row[i], price);
+    total += price;
+    if (total >= ceiling) break;
+  }
+  return total;
+}
+
+export function pricePlans(allPrices, stores, fees = {}) {
+  const allowed = new Set(stores);
+  const prices = allPrices.map(
+    (offers) => new Map([...offers].filter(([s]) => allowed.has(s))),
+  );
   if (!prices.length || prices.some((offers) => !offers.size)) return [];
   const { split, limited } = splitPlan(prices, fees);
   const plans = split ? [split] : [];
-  for (const store of stores) {
-    const plan = sumPlan(prices, [store], "single", fees);
-    if (plan) plans.push(plan);
+  const coverage = new Map();
+  const required = new Set();
+  for (const offers of prices) {
+    for (const s of offers.keys()) {
+      coverage.set(s, (coverage.get(s) || 0) + 1);
+      if (offers.size === 1) required.add(s);
+    }
   }
-  if (!split || split.sellers.length > 2) {
+  let ceiling = Infinity;
+  for (const store of allowed) {
+    if (coverage.get(store) !== prices.length) continue;
+    const plan = sumPlan(prices, new Set([store]), "single", fees);
+    if (plan) {
+      plans.push(plan);
+      ceiling = Math.min(ceiling, plan.total);
+    }
+  }
+  // A larger store allowance only matters if it makes the basket cheaper.
+  // Always finish pairs. Bound extra work for long lists on a phone.
+  const quotes = new Map(
+    [...coverage.keys()].map((s) => [
+      s,
+      prices.map((offers) => offers.get(s)?.price ?? Infinity),
+    ]),
+  );
+  const optional = [...coverage.keys()]
+    .filter((s) => !required.has(s))
+    .sort((a, b) => coverage.get(b) - coverage.get(a) || a.localeCompare(b));
+  const max = Math.min(
+    prices.length,
+    coverage.size,
+    split && !limited ? split.sellers.length - 1 : Infinity,
+  );
+  let budget = 20000;
+  for (let count = Math.max(2, required.size); count <= max; count++) {
+    if (split && !limited && ceiling <= split.total) break;
     let best;
-    for (let a = 0; a < stores.length; a++) {
-      for (let b = a + 1; b < stores.length; b++) {
-        const pair = sumPlan(prices, [stores[a], stores[b]], "pair", fees);
-        if (pair?.sellers.length === 2 && (!best || pair.total < best.total))
-          best = pair;
+    for (const selection of combinations(
+      optional,
+      required,
+      count - required.size,
+    )) {
+      if (count > 2 && --budget < 0) break;
+      if (
+        combinationTotal(selection, quotes, fees, prices.length, ceiling) >=
+        ceiling
+      )
+        continue;
+      const plan = sumPlan(
+        prices,
+        selection,
+        count === 2 ? "pair" : "multi",
+        fees,
+      );
+      if (plan?.sellers.length === count) {
+        best = plan;
+        ceiling = plan.total;
       }
     }
     if (best) plans.push(best);
+    if (budget < 0) break;
   }
-  if (limited) for (const plan of plans) plan.limited = true;
-  return plans.sort((a, b) => a.total - b.total);
+  if (limited || budget < 0) for (const plan of plans) plan.limited = true;
+  return plans.sort(
+    (a, b) => a.total - b.total || a.sellers.length - b.sellers.length,
+  );
+}
+
+// For each stop budget keep the cheapest complete plan. On a tie there is
+// no reason to make the extra stop. Keep other single stores selectable.
+export function storeChoices(plans, store = "") {
+  const winners = [];
+  let lowest = Infinity;
+  for (const plan of plans.toSorted(
+    (a, b) => a.sellers.length - b.sellers.length || a.total - b.total,
+  )) {
+    if (plan.total >= lowest) continue;
+    winners.push(plan);
+    lowest = plan.total;
+  }
+  const one = store
+    ? plans.find((p) => p.store === store)
+    : winners.find((p) => p.sellers.length === 1);
+  const best = winners.at(-1);
+  const choices = [{ count: 1, plan: one }];
+  if (best && best.sellers.length > 1) {
+    const pair = winners.find((p) => p.sellers.length === 2);
+    if (pair || winners[0].sellers.length > 2)
+      choices.push({ count: 2, plan: pair });
+    for (const plan of winners) {
+      if (plan.sellers.length > 2)
+        choices.push({ count: plan.sellers.length, plan });
+    }
+  } else if (best && best !== one) {
+    // The chosen shop can cost more than another complete one-stop option.
+    choices.push({ count: 0, plan: best });
+  }
+  return choices.map(({ count, plan }) => ({
+    count,
+    plan,
+    best: !!plan && plan === best,
+    extra: count > 2 && plan !== best,
+    saving: one && plan && count !== 1 ? one.total - plan.total : null,
+  }));
 }
 // If the same allocation is both the split and a single-store quote, prefer
 // the shop's name. Keep the underlying comparison options available to callers.
