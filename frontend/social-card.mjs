@@ -25,7 +25,7 @@ try {
       .chart { position:absolute; bottom:0; left:0; }
     </style>
     <header>${icon}PriceScout</header>
-    <p>Sammenlign <strong>dagligvarepriser</strong><br>på tværs af danske butikker.</p>
+    <p>Compare <strong>grocery prices</strong><br>across Denmark.</p>
     <svg class="chart" width="1200" height="630">
       <defs>
         <linearGradient id="fill" x2="0" y2="1">

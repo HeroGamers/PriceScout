@@ -277,7 +277,9 @@ def test_social_metadata_uses_only_public_data(site):
     assert 'name="twitter:card" content="summary_large_image"' in public
     private = site.get("/?item=secret", headers=headers).text
     assert "secret" not in private
-    assert f'property="og:image" content="{ORIGIN}/social.png"' in private
+    assert 'property="og:locale" content="en_GB"' in private
+    assert "Compare grocery prices in Denmark" in private
+    assert f'property="og:image" content="{ORIGIN}/social.png?v=2"' in private
     market = SimpleNamespace(products={"one": [{"name": 'Milk"><script>'}]})
     product = social.metadata(ORIGIN, {"product": "one"}, lambda: market)
     assert "Milk&quot;&gt;&lt;script&gt;" in product

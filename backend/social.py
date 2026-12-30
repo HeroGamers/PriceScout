@@ -6,10 +6,10 @@ from urllib.parse import urlencode
 
 
 def metadata(origin, params, public_market):
-    title = "PriceScout · Sammenlign dagligvarer"
+    title = "PriceScout · Compare grocery prices in Denmark"
     description = (
-        "Sammenlign priser på dagligvarer i danske butikker. "
-        "Se prishistorik, kommende tilbud og hvor din indkøbskurv er billigst."
+        "Compare prices across Danish supermarkets. "
+        "Check price history, see upcoming deals and find the cheapest store for your shopping list."
     )
     url = origin + "/"
     for kind in ("product", "item"):
@@ -23,27 +23,25 @@ def metadata(origin, params, public_market):
                 continue
             row = next((r for r in rows if r.get("productName")), rows[0])
             name = row.get("productName") or row["name"]
-            description = (
-                "Sammenlign priser på tværs af butikker, og se prishistorik og tilbud."
-            )
+            description = "Compare prices across stores, explore price history and see upcoming deals."
         else:
             row = index.rows.get(key)
             if not row:
                 continue
             name = row["name"] + " · " + index.stores[row["store"]]
             description = (
-                "Se pris, prishistorik og tilbud, og sammenlign med andre butikker."
+                "Check the current price, past prices and offers at other stores."
             )
         title = " ".join(name.split())[:120] + " | PriceScout"
         url += "?" + urlencode({kind: key})
         break
 
-    image = origin + "/social.png"
-    alt = "PriceScout – Sammenlign dagligvarepriser på tværs af danske butikker"
+    image = origin + "/social.png?v=2"
+    alt = "PriceScout – Compare grocery prices across Denmark"
     tags = {
         "description": description,
         "og:type": "website",
-        "og:locale": "da_DK",
+        "og:locale": "en_GB",
         "og:site_name": "PriceScout",
         "og:title": title,
         "og:description": description,
