@@ -2,6 +2,8 @@
 
 A free Danish grocery comparison app for phones, desktop browsers and agents. This beta runs locally by default and supports self-hosting. Public prices require no account. There is no paid placement.
 
+Want to add a store, fix a price or improve the interface? Read the [contributor guide](CONTRIBUTING.md).
+
 - Search **Pepsi Max**, choose **Original** and **1,5 l**, then open a bottle. **Andre priser** distinguishes barcode matches from name and size suggestions. Choose **Samme stregkode** to see verified code matches only. A flyer may cover several variants. **Vis alle** expands the list.
 - Choose **Samlet** in search to group the same pack across stores. Open the cheapest result to compare prices for that barcode. **Alle** brings back individual listings. The browser remembers the choice.
 - Search **sukkerfri cola** or **energidrikke** and sort by **Kg / liter** to compare brands. Be more specific for a pack calculation. Try **24 dåser Coke Zero**, **6 Faxe Kondi 0 kalorier**, **8 Monster Original** or **9 Red Bull**. **Del pakkepriser** shares the individual drink count, size and optional packaging choice.
