@@ -1,6 +1,6 @@
 # Price comparison features worth borrowing
 
-Reviewed 28 December 2026. These proposals informed the [shopping controls](../README.md#watch-a-price-across-stores). The examples below use illustrative prices.
+Reviewed 28 December 2026. These proposals informed the [shopping controls](../docs/shopping.md#watch-a-price-across-stores). The examples below use illustrative prices.
 
 ## 1. Watch a search by unit price
 

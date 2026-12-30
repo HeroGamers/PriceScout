@@ -41,7 +41,7 @@ uv run --locked --extra agents pytest -q
 
 ## Frontend changes
 
-Use Node 24 and npm. Follow [Start the beta](README.md#start-the-beta) for the catalogue and API. With the API running on port 8765, run `npm run dev` in `frontend/`.
+Use Node 24 and npm. Follow [Run locally](README.md#run-locally) for the catalogue and API. With the API running on port 8765, run `npm run dev` in `frontend/`.
 
 - Start in [the SvelteKit routes](frontend/src/routes/). Keep reusable components and helpers in `frontend/src/`. Use two spaces, PascalCase components, camelCase helpers and Prettier with the Svelte plugin.
 - Add English translations in [en.json](frontend/src/en.json). Check Danish and English on a phone-sized screen and desktop, in light and dark mode.

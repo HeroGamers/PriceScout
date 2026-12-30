@@ -2,11 +2,14 @@
 
 **Hvad koster det egentlig?**
 
-PriceScout helps people decide where to shop, which quantity to buy and whether to wait. The beta runs on a private home network in Denmark. PriceScout is the working name.
+PriceScout helps people decide where to shop, which quantity to buy and whether to wait. Use the [public site](https://pricescout.herogamers.dev/) or run your own instance.
 
 | Start here | What it covers |
 | --- | --- |
-| [Running the app](../README.md) | Set up the host, connect a phone, share a link and take a personal offline copy |
+| [Shopping guide](shopping.md) | Search, compare offers, plan trips, share a basket and take an offline copy |
+| [Running the app](running.md) | Build the frontend, collect prices, connect a phone and run checks |
+| [NixOS service](nixos.md) | Configure a local or public instance and scheduled imports |
+| [Contributing](../CONTRIBUTING.md) | Add or fix a collector and work on the frontend |
 | [Local implementation](local-beta.md) | Actual seller coverage, price-drop analysis, data sources and operational limits |
 | [Cloudflare deployment](cloudflare.md) | Test the separate public origin, configure cache rules and publish snapshots |
 | [REST and MCP guide](local-api.md) | Working search, GTIN, history, exact-count price and basket examples |
