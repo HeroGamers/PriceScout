@@ -20,12 +20,12 @@ try {
       body { background:#062e27; color:#f2fff9; margin:0; font-family:Inter; }
       header { display:flex; align-items:center; gap:24px; padding:90px 80px 26px; font-size:86px; letter-spacing:-5px; font-weight:850; }
       header svg { width:106px; height:106px; transform:rotate(-7deg); }
-      p { margin:0 84px; font-size:46px; line-height:1.26; letter-spacing:-1.6px; font-weight:540; }
+      p { margin:0 84px; font-size:62px; line-height:1.26; letter-spacing:-1.6px; font-weight:540; }
       strong { color:#91f5d6; font-weight:700; }
       .chart { position:absolute; bottom:0; left:0; }
     </style>
     <header>${icon}PriceScout</header>
-    <p>Compare <strong>grocery prices</strong><br>across Denmark.</p>
+    <p>Compare <strong>prices</strong>.</p>
     <svg class="chart" width="1200" height="630">
       <defs>
         <linearGradient id="fill" x2="0" y2="1">

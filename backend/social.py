@@ -6,9 +6,9 @@ from urllib.parse import urlencode
 
 
 def metadata(origin, params, public_market):
-    title = "PriceScout · Compare grocery prices in Denmark"
+    title = "PriceScout · Compare prices"
     description = (
-        "Compare prices across Danish supermarkets. "
+        "Compare prices across stores. "
         "Check price history, see upcoming deals and find the cheapest store for your shopping list."
     )
     url = origin + "/"
@@ -36,8 +36,8 @@ def metadata(origin, params, public_market):
         url += "?" + urlencode({kind: key})
         break
 
-    image = origin + "/social.png?v=2"
-    alt = "PriceScout – Compare grocery prices across Denmark"
+    image = origin + "/social.png?v=3"
+    alt = "PriceScout – Compare prices"
     tags = {
         "description": description,
         "og:type": "website",
