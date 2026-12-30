@@ -88,6 +88,10 @@ async def refresh():
 
 @asynccontextmanager
 async def lifespan(app):
+    if mcp_app is not None:
+        async with mcp_app.router.lifespan_context(mcp_app):
+            yield
+        return
     if public or managed:
         yield
         return
@@ -131,7 +135,12 @@ async def delivery(request: Request, call_next):
             headers={"Cache-Control": "no-store", "Retry-After": "300"},
         )
     try:
-        groups = access.groups(request, users_file, public)
+        # MCP clients authenticate explicitly. Browser sessions stay on the website.
+        groups = (
+            set()
+            if request.url.path == "/mcp" and "authorization" not in request.headers
+            else access.groups(request, users_file, public)
+        )
         visible = visibility.allowed(file, groups)
     except HTTPException as error:
         return Response(
@@ -899,6 +908,12 @@ def check_barcode(payload: BarcodeRequest, request: Request, response: Response)
         response.headers["Retry-After"] = "2"
     return {**result, "stores": checks.stores()}
 
+
+mcp_app = None
+if os.getenv("PRICESCOUT_MCP") == "1":
+    import remote_mcp
+
+    mcp_app = remote_mcp.install(app, public)
 
 app.mount(
     "/", StaticFiles(directory=ROOT / "frontend/build", html=True, check_dir=False)

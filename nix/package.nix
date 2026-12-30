@@ -39,12 +39,25 @@ let
     '';
   };
 
-  # Only the base service dependency tree is needed. The MCP client is separate.
+  # Include the MCP extra for the optional HTTP endpoint on Linux.
   lock = builtins.fromTOML (builtins.readFile ../backend/uv.lock);
   packages = lib.listToAttrs (map (p: lib.nameValuePair p.name p) lock.package);
   closure = builtins.genericClosure {
-    startSet = [ { key = "pricescout"; } ];
-    operator = p: map (dep: { key = dep.name; }) (packages.${p.key}.dependencies or [ ]);
+    startSet = [
+      { key = "pricescout"; }
+      { key = "mcp"; }
+    ];
+    operator =
+      p:
+      map (dep: { key = dep.name; }) (
+        builtins.filter (
+          dep:
+          !(builtins.elem dep.name [
+            "pywin32"
+            "httpx2-jsfetch"
+          ])
+        ) (packages.${p.key}.dependencies or [ ])
+      );
   };
   arch = stdenv.hostPlatform.parsed.cpu.name;
   wheelFor =
@@ -110,7 +123,7 @@ runCommand "pricescout-${version}"
     ln -s ${../shared} "$out/shared"
     export PYTHONPATH="$out/backend:$out/backend/packages/collectors/src:${deps}"
     export PYTHONDONTWRITEBYTECODE=1
-    ${python313}/bin/python3.13 -c 'import main, user_cli, uvicorn'
+    ${python313}/bin/python3.13 -c 'import main, remote_mcp, user_cli, uvicorn'
     for name in api collect user; do
       case "$name" in
         api) args="-m uvicorn main:app --no-proxy-headers --no-access-log" ;;

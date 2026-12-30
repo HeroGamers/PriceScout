@@ -78,3 +78,7 @@ The flake targets x86-64 and ARM64 Linux. The package builds the static site fro
 Update the PriceScout input in your host flake and deploy through your normal NixOS workflow. Rolling back a system generation restores the application code. Data remains in the configured directory.
 
 For migration from the earlier archive module, replace `domain` with `url`, move `browserCollectors` to `collectors.browser`, and remove `archive`. The prior data directory is still the default. Set `port = 8766;` if external clients depend on the old port. There is no longer a preparation service or runtime application build.
+
+## Remote MCP
+
+Set `services.pricescout.mcp.enable = true;` alongside the HTTPS `services.pricescout.url` to serve [read-only MCP tools](local-api.md#remote-clients) at `/mcp`. The default is off. Keep the existing proxy and exclude this route from CDN caching. No extra listener or firewall rule is needed.

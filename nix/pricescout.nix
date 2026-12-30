@@ -58,6 +58,7 @@ in
 {
   options.services.pricescout = {
     enable = mkEnableOption "PriceScout grocery price comparison";
+    mcp.enable = mkEnableOption "read-only Streamable HTTP MCP at /mcp on the public URL";
     package = mkOption {
       type = types.package;
       description = "PriceScout package to run.";
@@ -139,6 +140,10 @@ in
   config = mkIf cfg.enable {
     assertions = [
       {
+        assertion = !cfg.mcp.enable || public;
+        message = "Set services.pricescout.url to enable remote MCP.";
+      }
+      {
         assertion =
           !builtins.elem ".." (lib.splitString "/" cfg.dataDir)
           && builtins.length (lib.filter (s: s != "") (lib.splitString "/" cfg.dataDir)) >= 2;
@@ -168,7 +173,10 @@ in
     systemd.services.pricescout = {
       description = "PriceScout API and website";
       wantedBy = [ "multi-user.target" ];
-      environment = environment // lib.optionalAttrs public { PRICESCOUT_PUBLIC_ORIGIN = cfg.url; };
+      environment =
+        environment
+        // lib.optionalAttrs public { PRICESCOUT_PUBLIC_ORIGIN = cfg.url; }
+        // lib.optionalAttrs cfg.mcp.enable { PRICESCOUT_MCP = "1"; };
       serviceConfig =
         common
         // {
@@ -183,6 +191,8 @@ in
     };
     systemd.services.pricescout-refresh = mkIf collectors.enable {
       description = "Refresh PriceScout offers and history";
+      # Let a running import finish during upgrades. The next run uses the new build.
+      restartIfChanged = false;
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
       path = [

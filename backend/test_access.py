@@ -208,3 +208,50 @@ def test_external_policy_fails_closed(tmp_path, monkeypatch):
     (tmp_path / "collectors.toml").write_text('[collectors."dk.other"]\ndisabled=true')
     with pytest.raises(ValueError, match="Choose either"):
         visibility.policy(tmp_path)
+
+
+@pytest.fixture
+def mcp_enabled(monkeypatch):
+    pytest.importorskip("mcp")
+    monkeypatch.setenv("PRICESCOUT_MCP", "1")
+
+
+def test_remote_mcp(mcp_enabled, site, monkeypatch):
+    headers = {"Accept": "application/json, text/event-stream"}
+
+    def rpc(method, params, **extra):
+        response = site.post(
+            "/mcp",
+            headers={**headers, **extra},
+            json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
+        )
+        assert "no-store" in response.headers["cache-control"]
+        return response
+
+    tools = rpc("tools/list", {}).json()["result"]["tools"]
+    assert all(t["annotations"]["readOnlyHint"] for t in tools)
+    assert "search_prices" in {t["name"] for t in tools}
+    search = {"name": "search_prices", "arguments": {"q": "open"}}
+    token = site.post(
+        "/login", json={"username": "alice", "password": "correct"}
+    ).json()["access_token"]
+    monkeypatch.setenv("PRICESCOUT_TOKEN", token)
+    site.cookies.set(access.COOKIE, token)
+    private = rpc(
+        "tools/call",
+        {"name": "list_stores", "arguments": {}},
+        Authorization="Bearer " + token,
+    )
+    assert "secret" in private.text and "friend" not in private.text
+    assert "secret" not in rpc("tools/call", {"name": "list_stores"}).text
+    result = rpc("tools/call", search).json()["result"]["structuredContent"]
+    assert [i["id"] for i in result["items"]] == ["open"]
+    assert result["items"][0]["product_url"].startswith(ORIGIN)
+    assert rpc("tools/call", search, Authorization="Bearer bad").status_code == 401
+    assert rpc("tools/list", {}, Origin="https://other.example").status_code == 403
+    assert rpc("tools/list", {"x": "x" * 65536}).status_code == 413
+    assert site.get("/mcp").status_code == 405
+    for _ in range(60):
+        if site.get("/mcp").status_code == 429:
+            break
+    assert rpc("tools/list", {}).status_code == 429

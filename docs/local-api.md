@@ -241,6 +241,16 @@ The label reader never contacts a retailer or another API. To cache selected pub
 
 ## Optional read-only MCP
 
+### Remote clients
+
+Add `https://pricescout.herogamers.dev/mcp` as a Streamable HTTP server with no authentication for public prices. Try asking “Where can I buy Pepsi Max 1.5 L this week, and how does the cheapest price compare with the last year?” The endpoint accepts MCP POST requests. Opening it in a browser returns 405.
+
+For self-hosting, enable [remote MCP on NixOS](nixos.md) or install the `agents` extra and set `PRICESCOUT_MCP=1` with the HTTPS `PRICESCOUT_PUBLIC_ORIGIN` behind the same trusted proxy as the public API. The endpoint is stateless. Each request must fit in 64 KiB. Each client IP has 60 MCP requests per minute and shares the usual API limits for the underlying operations. Calls use the existing catalogue and return links on that HTTPS origin.
+
+On hosts with private collectors, clients that support custom headers can send `Authorization: Bearer <access_token>` from a JSON login on each request. Tokens expire and are lost on service restart. MCP ignores browser cookies. Keep credentials out of URLs and chat prompts.
+
+### Local stdio clients
+
 Run the HTTP service first. With the optional [official Python SDK](https://github.com/modelcontextprotocol/python-sdk) installed, a local MCP client can start a stdio subprocess. Replace the example absolute directory with the path on the machine running the client.
 
 ```json
