@@ -4,7 +4,7 @@
 
 Build the frontend and generate a catalogue using the [local setup](../README.md). Keep one collector running, either the existing local service on 8765 or a scheduled run of `backend/catalog.py`. The public process never schedules a second import. It reads the same data and has its own in-memory index.
 
-Run `./pricescout origin https://pricescout.treeland.io` in the foreground. This sets `PRICESCOUT_PUBLIC_ORIGIN` for that process only. It binds to 127.0.0.1:8766, disables Uvicorn proxy header processing and access logs, and requires the configured Host and a valid CF-Connecting-IP. Stop with Ctrl+C. Keep the port private. Any local process can supply those headers.
+Run `./pricescout origin https://pricescout.herogamers.dev` in the foreground. This sets `PRICESCOUT_PUBLIC_ORIGIN` for that process only. It binds to 127.0.0.1:8766, disables Uvicorn proxy header processing and access logs, and requires the configured Host and a valid CF-Connecting-IP. Stop with Ctrl+C. Keep the port private. Any local process can supply those headers.
 
 Test without a Cloudflare account with `(cd frontend && node edge.mjs)` while port 8766 is free. Chromium uses a simulated tunnel and loads the real local snapshot. No DNS changes or retailer image requests are needed.
 
@@ -12,12 +12,12 @@ Test without a Cloudflare account with `(cd frontend && node edge.mjs)` while po
 
 Review source redistribution permissions first. This exposes the catalogue, history, API documentation, offline export and bounded live price checks. Keep MCP, the LAN bridge and the data directory private.
 
-1. Configure a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) on the same host. Route only `pricescout.treeland.io` to `http://127.0.0.1:8766`. Preserve the original Host and [CF-Connecting-IP](https://developers.cloudflare.com/fundamentals/reference/http-headers/). Enforce HTTPS at Cloudflare. Do not expose ports 8765 or 8767.
+1. Configure a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) on the same host. Route only `pricescout.herogamers.dev` to `http://127.0.0.1:8766`. Preserve the original Host and [CF-Connecting-IP](https://developers.cloudflare.com/fundamentals/reference/http-headers/). Enforce HTTPS at Cloudflare. Do not expose ports 8765 or 8767.
 2. Keep the full query string in the [cache key](https://developers.cloudflare.com/cache/how-to/cache-keys/). Compact and raw exports, filters, regions and pack quantities can change a response.
 3. Create an **Eligible for cache** [Cache Rule](https://developers.cloudflare.com/cache/how-to/cache-rules/settings/) with the expression below. Respect origin headers for edge and browser TTLs. Disable caching when cache headers are absent. Avoid any overriding cache rules on this hostname. Leave search, photos, checks, shopping calculations and other unmatched routes out of shared caches.
 
 ```text
-(http.host eq "pricescout.treeland.io" and (
+(http.host eq "pricescout.herogamers.dev" and (
   http.request.uri.path in {"/" "/index.html" "/api/v1/info" "/api/v1/catalog" "/api/v1/catalog/manifest" "/api/v1/stores" "/api/v1/categories" "/api/v1/deals" "/api/v1/upcoming"}
   or starts_with(http.request.uri.path, "/_app/immutable/")
   or starts_with(http.request.uri.path, "/catalog/dk/")
@@ -48,7 +48,7 @@ The public page preloads `/api/v1/info`, also available as `/api/v1/catalog/mani
 
 TTL expiry works without credentials. For optional [single-file purging](https://developers.cloudflare.com/api/resources/cache/methods/purge/), set these variables in the collector's environment only.
 
-- `PRICESCOUT_PURGE_ORIGIN=https://pricescout.treeland.io`
+- `PRICESCOUT_PURGE_ORIGIN=https://pricescout.herogamers.dev`
 - `PRICESCOUT_ZONE_ID` holds the 32-character zone ID.
 - `PRICESCOUT_PURGE_TOKEN_FILE` points to a protected file outside the repository containing a zone-scoped Cache Purge token.
 
@@ -56,6 +56,6 @@ Successful live publications then prepare the archive and purge the manifest, st
 
 ## Operational checks
 
-Repeat `curl -sS -D - -o /dev/null https://pricescout.treeland.io/api/v1/info` and the returned catalogue URL. Check CF-Cache-Status and Age, verify the version changes after publication, and confirm search and basket responses never show a cache hit. Check the phone camera, share URLs and a same-origin POST. Except for login and logout forms, POSTs require JSON with Content-Length up to 64 KiB.
+Repeat `curl -sS -D - -o /dev/null https://pricescout.herogamers.dev/api/v1/info` and the returned catalogue URL. Check CF-Cache-Status and Age, verify the version changes after publication, and confirm search and basket responses never show a cache hit. Check the phone camera, share URLs and a same-origin POST. Except for login and logout forms, POSTs require JSON with Content-Length up to 64 KiB.
 
 Origin limits count requests reaching one worker per client IP. Per minute, allow 10 live checks, 15 plans, 30 other batch operations, 120 other API calls, 300 photos and 600 static requests. Exports share a 30-per-hour allowance. Counters reset on restart. Apply additional edge limits if necessary. Disconnect the tunnel to withdraw public access and purge cached URLs when removing published material.

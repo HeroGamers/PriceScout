@@ -30,6 +30,15 @@ def public(tmp_path, monkeypatch):
         yield client, file
 
 
+def test_public_waits_for_first_import(public):
+    client, file = public
+    file.rename(file.with_suffix(".pending"))
+    result = client.get("/api/v1/info")
+    assert result.status_code == 503
+    assert result.headers["cache-control"] == "no-store"
+    assert result.headers["retry-after"] == "300"
+
+
 def test_public_release(public):
     client, file = public
     manifest = client.get("/api/v1/info")

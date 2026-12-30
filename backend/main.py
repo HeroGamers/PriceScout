@@ -120,6 +120,12 @@ access.register(app, DATA, public)
 async def delivery(request: Request, call_next):
     if public and (blocked := edge.guard(request, public)):
         return blocked
+    if public and not file.is_file():
+        return Response(
+            "PriceScout is preparing its first catalogue.",
+            status_code=503,
+            headers={"Cache-Control": "no-store", "Retry-After": "300"},
+        )
     try:
         groups = access.groups(request, DATA / "users.toml", public)
         visible = visibility.allowed(file, groups)

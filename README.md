@@ -1,6 +1,6 @@
 # PriceScout DK
 
-A free Danish grocery comparison app for phones, desktop browsers and agents. This beta runs on your own computer and trusted home network. No accounts, paid placement or public hosting.
+A free Danish grocery comparison app for phones, desktop browsers and agents. This beta runs locally by default and supports self-hosting. Public prices require no account. There is no paid placement.
 
 - Search **Pepsi Max**, choose **Original** and **1,5 l**, then open a bottle. **Andre priser** distinguishes barcode matches from name and size suggestions. Choose **Samme stregkode** to see verified code matches only. A flyer may cover several variants. **Vis alle** expands the list.
 - Choose **Samlet** in search to group the same pack across stores. Open the cheapest result to compare prices for that barcode. **Alle** brings back individual listings. The browser remembers the choice.
@@ -142,6 +142,8 @@ uv run --locked --extra agents uvicorn main:app --host 127.0.0.1 --port 8765 --n
 Find the [interactive API](http://127.0.0.1:8765/docs), [OpenAPI document](http://127.0.0.1:8765/openapi.json) and [REST and MCP guide](docs/local-api.md) on the host. The optional `agents` extra enables the local MCP adapter and its integration check. The HTTP service also runs without that extra.
 
 ## Data and maintenance
+
+For a NixOS VPS with Caddy, see the [service and release guide](docs/nixos.md).
 
 For an optional loopback origin behind Cloudflare Tunnel, see the [deployment and caching guide](docs/cloudflare.md).
 
