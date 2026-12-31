@@ -1,6 +1,7 @@
 <script>
   import { translate } from "./language.svelte.js";
-  import { money, lineTitle, amount } from "./search.js";
+  import { money, lineTitle } from "./search.js";
+  import { amount } from "./display.js";
   import TargetPrice from "./TargetPrice.svelte";
   import Heart from "@lucide/svelte/icons/heart";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -28,13 +29,13 @@
 {#if !rows.length}
   <p>
     {translate(
-      "Tryk på hjertet ved en vare for at gemme den. Du kan også vælge en pris, du gerne vil købe den til.",
+      "Tap the heart to save an item. You can also set a target price.",
     )}
   </p>
 {:else}
   <p class="note">
     {translate(
-      "Priser for én pakke før pant og fragt. Prisønsker følger den gemte vare og samme stregkode i dine valgte butikker. De tjekkes her på enheden, når du bruger PriceScout.",
+      "Single pack prices before deposit and delivery. Targets track saved items and the same barcode at selected stores. Checked on this device when using PriceScout.",
     )}
   </p>
   {#if hitCount}
@@ -44,7 +45,7 @@
         aria-pressed={!onlyHits}
         onclick={() => (onlyHits = false)}
       >
-        {translate("Alle")}
+        {translate("All")}
         {rows.length}
       </button>
       <button
@@ -52,7 +53,7 @@
         aria-pressed={onlyHits}
         onclick={() => (onlyHits = true)}
       >
-        {translate("Prisønske nået ·")}
+        {translate("Target reached ·")}
         {hitCount}
       </button>
     </div>
@@ -71,7 +72,7 @@
               <span>
                 <small>
                   {stores[item.store]}{item.member
-                    ? translate(" · Medlem")
+                    ? translate(" · Member")
                     : item.online
                       ? " · Online"
                       : ""}
@@ -79,14 +80,16 @@
                 <strong>{lineTitle(item)}</strong>
                 <small>
                   {amount(item)}{item.upcoming
-                    ? translate(" · Fra ") + shortDate(item.starts)
+                    ? translate(" · From ") + shortDate(item.starts)
                     : item.stale
-                      ? translate(" · Ældre pris")
+                      ? translate(" · Older price")
                       : ""}
                 </small>
                 {#if !item.stale}
                   <b>
-                    {item.fromPrice ? translate("Fra ") : ""}{money(item.price)} kr.
+                    {item.fromPrice ? translate("From ") : ""}{money(
+                      item.price,
+                    )} kr.
                   </b>
                 {/if}
               </span>
@@ -94,28 +97,28 @@
           {:else}
             <div class="lost">
               <small>
-                {before?.seller || translate("Gemt vare")}
+                {before?.seller || translate("Saved item")}
                 {before?.size || ""}
               </small>
               <strong>{before?.title || id}</strong>
               <small>
                 {changed
-                  ? translate("Pakningen eller varen er ændret.")
-                  : translate("Ikke længere i kataloget.")}
+                  ? translate("Pack or item changed.")
+                  : translate("No longer listed.")}
               </small>
             </div>
           {/if}
           <div class="original-controls">
             <button
               class="pill unlike"
-              aria-label={translate("Fjern fra gemte")}
+              aria-label={translate("Remove from saved")}
               onclick={() => toggle({ id })}
             >
               <Heart size={17} fill="currentColor" />
             </button>
             {#if item}<div
                 role="group"
-                aria-label={translate("Kurv · ") + stores[item.store]}
+                aria-label={translate("Basket · ") + stores[item.store]}
               >
                 {@render step(item)}
               </div>{/if}
@@ -124,16 +127,16 @@
         {#if delta}
           <small class={{ cheaper: delta < 0 }}>
             {money(Math.abs(delta))} kr. {delta < 0
-              ? translate("billigere")
-              : translate("dyrere")}
-            {translate("hos")}
+              ? translate("cheaper")
+              : translate("more expensive")}
+            {translate("at")}
             {stores[item.store]}
-            {translate("siden")}
+            {translate("since")}
             {shortDate(before.day)}.
           </small>
         {/if}
         {#if hit}<span class="reached">
-            <Check size={16} />{translate("Prisønske nået hos")}
+            <Check size={16} />{translate("Target reached at")}
             {stores[best.store]}
           </span>{/if}
         {#if best && best.id !== id}
@@ -144,9 +147,9 @@
               onclick={(e) => openProduct(e, best)}
             >
               <span>
-                <small>{translate("Laveste pris · Samme stregkode")}</small>
+                <small>{translate("Lowest price · Same barcode")}</small>
                 {stores[best.store]}{best.member
-                  ? translate(" · Medlem")
+                  ? translate(" · Member")
                   : best.online
                     ? " · Online"
                     : ""}
@@ -155,14 +158,14 @@
             </a>
             <div
               role="group"
-              aria-label={translate("Kurv · ") + stores[best.store]}
+              aria-label={translate("Basket · ") + stores[best.store]}
             >
               {@render step(best)}
             </div>
           </div>
         {:else if !best && item && !item.upcoming}
           <small>
-            {translate("Ingen sikker sammenligningspris med dine filtre.")}
+            {translate("No reliable comparison with these filters.")}
           </small>
         {/if}
         {#if next}
@@ -172,9 +175,10 @@
             onclick={(e) => openProduct(e, next.row)}
           >
             <span>
-              <small>{translate("Fra")} {shortDate(next.starts)}</small>{stores[
-                next.row.store
-              ]}
+              <small>
+                {translate("From")}
+                {shortDate(next.starts)}
+              </small>{stores[next.row.store]}
             </span>
             <b>{money(next.price)} kr.</b><ChevronRight size={16} />
           </a>
@@ -186,15 +190,15 @@
               search(before.codes[0] || before.title.slice(0, 100))}
           >
             {before.codes.length
-              ? translate("Find samme stregkode")
-              : translate("Søg på navnet")}
+              ? translate("Find same barcode")
+              : translate("Search by name")}
           </button>
         {/if}
         <div class="actions">
           {#if (item || before?.codes.length) && !item?.variants && !item?.fromPrice && !item?.groupOffer && !item?.variableWeight && !item?.sizeConflict}
             <TargetPrice {target} onchange={(value) => setTarget(id, value)} />
           {:else if item?.groupOffer || item?.variants}<small>
-              {translate("Avispris · Tjek variant")}
+              {translate("Flyer price · Check variant")}
             </small>{/if}
         </div>
       </article>
@@ -204,7 +208,7 @@
       class="solid more"
       onclick={() => (max += 40)}
     >
-      {translate("Vis flere")}
+      {translate("Show more")}
     </button>{/if}
 {/if}
 

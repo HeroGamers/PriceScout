@@ -30,36 +30,36 @@
       open = false;
     }}
   >
-    <strong>{t("Følg søgning")} · {rule.q}</strong>
+    <strong>{t("Watch search")} · {rule.q}</strong>
     <p>
       {t(
-        "Bruger dine valgte butikker og dit område. Kun sikre pakkepriser før pant og fragt. Lad prisen stå tom for at følge alle fund.",
+        "Uses your selected stores and area. Only clear pack prices before deposits and delivery. Leave the price blank to watch for any match.",
       )}
     </p>
     <div>
       <input
-        aria-label={t("Makspris i kr.")}
-        placeholder={t("Makspris i kr.")}
+        aria-label={t("Max price in DKK")}
+        placeholder={t("Max price in DKK")}
         inputmode="decimal"
         maxlength="8"
         bind:value={draft}
         aria-invalid={invalid}
         oninput={() => (invalid = false)}
       />
-      <select aria-label={t("Prisenhed")} bind:value={unit}>
-        <option value="pack">{t("Pr. pakke")}</option>
-        <option value="kg">{t("Pr. kg")}</option>
-        <option value="l">{t("Pr. liter")}</option>
-        <option value="piece">{t("Pr. stk.")}</option>
+      <select aria-label={t("Price unit")} bind:value={unit}>
+        <option value="pack">{t("Per pack")}</option>
+        <option value="kg">{t("Per kg")}</option>
+        <option value="l">{t("Per litre")}</option>
+        <option value="piece">{t("Each")}</option>
       </select>
     </div>
     {#if invalid}<p role="alert">
-        {t("Brug en positiv pris med højst to decimaler.")}
+        {t("Use a positive price with up to two decimal places.")}
       </p>{/if}
     <div>
-      <button class="pill primary">{t("Gem søgning")}</button>
+      <button class="pill primary">{t("Save search")}</button>
       <button class="pill" type="button" onclick={() => (open = false)}>
-        {t("Annullér")}
+        {t("Cancel")}
       </button>
       {#if rule.unit}<button
           class="pill"
@@ -69,17 +69,17 @@
             open = false;
           }}
         >
-          {t("Fjern")}
+          {t("Remove")}
         </button>{/if}
     </div>
   </form>
 {:else}
   <button class="watch-link" onclick={edit}>
     <Bell size={15} />{editing
-      ? t("Redigér")
+      ? t("Edit")
       : rule.unit
-        ? t("Følger søgning")
-        : t("Følg søgning")}
+        ? t("Watching search")
+        : t("Watch search")}
   </button>
 {/if}
 

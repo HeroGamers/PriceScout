@@ -90,7 +90,7 @@ export function currentDeals(items, stores) {
 
 export function dealBadge(i, day) {
   if (!i.sale || i.stale || i.upcoming || i.fromPrice) return "";
-  if (i.ends === day) return "Slutter i dag";
+  if (i.ends === day) return "Ends today";
   if (i.flyer || i.groupOffer || i.sizeConflict || i.variableWeight || i.bundle)
     return "";
   const points = recentChanges(i, day, 365);

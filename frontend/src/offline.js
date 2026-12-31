@@ -3,7 +3,7 @@
 export function personalized(html, values, stamp = Date.now().toString(36)) {
   const marker = "<!--pricescout-preferences-->";
   if (!html.includes(marker))
-    throw Error("Offlinekopien er ændret. Genindlæs siden.");
+    throw Error("The offline copy has changed. Reload the page.");
   const data = JSON.stringify({ stamp, values })
     .replaceAll("<", "\\u003c")
     .replaceAll(">", "\\u003e")

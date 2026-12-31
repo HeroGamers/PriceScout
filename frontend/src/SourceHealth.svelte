@@ -11,13 +11,13 @@
       tilbudsugen: "Tilbudsugen",
       minetilbud: "MineTilbud",
       madpris: "Madpris",
-      "print-flyer": translate("Trykte tilbudsaviser"),
+      "print-flyer": translate("Printed flyers"),
       "salling-flyer": "Salling · iPaper",
       "bilkatogo-live": "BilkaToGo",
       "coop-member": "Coop Medlem",
       "netto-plus": "Netto+",
       wolt: "Wolt",
-      direct: translate("Butikkernes hjemmesider"),
+      direct: translate("Retailer websites"),
     })[key] ||
     stores[key] ||
     key;
@@ -42,62 +42,59 @@
 
 <section>
   {#await report}
-    <p>{translate("Henter…")}</p>
+    <p>{translate("Loading…")}</p>
   {:then data}
-    <small>{translate("Priser fra")} {data.snapshot_day}</small>
+    <small>{translate("Prices from")} {data.snapshot_day}</small>
     <div class="figures">
-      {#each [["Aktive priser", data.totals.current], ["Kommende", data.totals.upcoming], ["Ældre priser", data.totals.stale], ["Udløbne tilbud", data.expired_ads]] as [label, count]}
+      {#each [["Current prices", data.totals.current], ["Upcoming", data.totals.upcoming], ["Older prices", data.totals.stale], ["Expired offers", data.expired_ads]] as [label, count]}
         <div><strong>{number(count)}</strong>{translate(label)}</div>
       {/each}
     </div>
     {#if data.collection?.failures.length}
       <p>
-        {translate("Fejl ved seneste indlæsning")} ({data.collection.day}) · {data.collection.failures.join(
-          ", ",
-        )}
+        {translate("Errors during the latest refresh")} ({data.collection.day})
+        · {data.collection.failures.join(", ")}
       </p>
     {/if}
     {#each data.review?.coverage_losses || [] as loss}
       <p>
-        {translate("Færre priser")} · {loss.source} · {number(loss.before)} → {number(
+        {translate("Fewer prices")} · {loss.source} · {number(loss.before)} → {number(
           loss.after,
         )}
       </p>
     {/each}
-    <h3>{translate("Fysiske butikker")}</h3>
+    <h3>{translate("In-store prices")}</h3>
     <p>
       {number(data.totals.in_store_aggregated)} / {number(data.totals.in_store)}
-      {translate(
-        "priser uden medlemskab kommer fra prissammenligningstjenester.",
-      )}
+      {translate("non-member prices come from comparison services.")}
     </p>
     <meter
       min="0"
       max={data.totals.in_store || 1}
       value={data.totals.in_store_aggregated || 0}
-      aria-label={translate("Andel fra prissammenligningstjenester")}
+      aria-label={translate("Share from comparison services")}
     ></meter>
     <p>
       {translate(
-        "Vi tæller priser før gruppering. Ældre priser er over tre dage gamle uden en kendt slutdato.",
+        "Counts are before grouping. Older prices are over three days old with no known end date.",
       )}
     </p>
     <p>
-      {translate("Priser kontrolleret i butikkernes PDF-aviser")} · {number(
+      {translate("Prices checked against retailer PDFs")} · {number(
         data.totals.print_verified,
       )}
     </p>
     {#each [true, false] as sellers}
       <details>
         <summary>
-          {sellers ? translate("Butikker og datoer") : translate("Priskilder")}
+          {sellers ? translate("Stores and dates") : translate("Price sources")}
         </summary>
         <table>
           <thead>
             <tr>
-              <th>{sellers ? translate("Butik") : translate("Kilde")}</th><th>
-                {translate("Nu")}
-              </th><th>{translate("Kommende")}</th><th>{translate("Ældre")}</th>
+              <th>{sellers ? translate("Store") : translate("Source")}</th><th>
+                {translate("Now")}
+              </th><th>{translate("Upcoming")}</th><th>{translate("Older")}</th>
             </tr>
           </thead>
           <tbody>
@@ -125,27 +122,27 @@
         </table>
       </details>
     {/each}
-    <h3>{translate("Tilbudsarkiv")}</h3>
+    <h3>{translate("Flyer archive")}</h3>
     <p>
       {translate(
-        "Udløbne annoncer kan optræde flere gange. Priserne gælder ikke længere.",
+        "Expired ads can appear more than once. These prices no longer apply.",
       )}
     </p>
     <form onsubmit={lookup}>
       <input
         type="search"
-        aria-label={translate("Søg i arkivet")}
-        placeholder={query || translate("Søg i arkivet")}
+        aria-label={translate("Search the archive")}
+        placeholder={query || translate("Search the archive")}
         maxlength="100"
         bind:value={term}
       />
       <button class="solid" disabled={(term.trim() || query.trim()).length < 2}>
-        {translate("Søg")}
+        {translate("Search")}
       </button>
     </form>
     {#if results}
       {#await results}
-        <p>{translate("Henter…")}</p>
+        <p>{translate("Loading…")}</p>
       {:then history}
         {#each history.ads as ad}
           <article>
@@ -153,18 +150,18 @@
             <b>{stores[ad.store] || ad.store}</b>
             <small>{ad.starts} – {ad.ends} · {feed(ad.source)}</small>
             {ad.name}
-            {#if ad.terms.member}<b>{translate("Medlemspris")}</b>{/if}
+            {#if ad.terms.member}<b>{translate("Member price")}</b>{/if}
             {#if ad.terms.limit}<b>
-                {translate("Maks.")}
+                {translate("Max.")}
                 {ad.terms.limit}
               </b>{/if}
           </article>
         {:else}
-          <p>{translate("Ingen udløbne tilbud fundet.")}</p>
+          <p>{translate("No expired offers found.")}</p>
         {/each}
-      {:catch}<p>{translate("Kunne ikke hente data.")}</p>{/await}
+      {:catch}<p>{translate("Could not load data.")}</p>{/await}
     {/if}
-  {:catch}<p>{translate("Kunne ikke hente data.")}</p>{/await}
+  {:catch}<p>{translate("Could not load data.")}</p>{/await}
 </section>
 
 <style>

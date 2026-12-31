@@ -1,7 +1,8 @@
 <script>
   import { translate } from "./language.svelte.js";
   import { onMount } from "svelte";
-  import { amount, money, lineTitle, unit } from "./search.js";
+  import { money, lineTitle } from "./search.js";
+  import { amount, unit } from "./display.js";
   import { marketDay } from "./calendar.js";
   import X from "@lucide/svelte/icons/x";
   let { id, close, date } = $props();
@@ -32,10 +33,10 @@
   });
 </script>
 
-<section class="shared-product" aria-label={translate("Delt vare")}>
+<section class="shared-product" aria-label={translate("Shared item")}>
   <header>
-    <span>{item?.store_name || translate("Delt vare")}</span>
-    <button class="pill" aria-label={translate("Luk vare")} onclick={close}>
+    <span>{item?.store_name || translate("Shared item")}</span>
+    <button class="pill" aria-label={translate("Close item")} onclick={close}>
       <X size={18} />
     </button>
   </header>
@@ -48,48 +49,48 @@
     {#if amount(item) || item.branch}
       <p>{[amount(item), item.branch].filter(Boolean).join(" · ")}</p>
     {/if}
-    {#if item.member}<p>{translate("Medlemspris")}</p>{/if}
-    {#if item.preorder}<p>{translate("Skal forudbestilles")}</p>{/if}
+    {#if item.member}<p>{translate("Member price")}</p>{/if}
+    {#if item.preorder}<p>{translate("Preorder required")}</p>{/if}
     {#if item.minimumUnits}<p>
-        {translate("Mindstekøb på")}
+        {translate("Minimum purchase of")}
         {item.minimumUnits}
-        {translate("stk.")}
+        {translate("pcs.")}
       </p>{/if}
     {#if item.depositSource === "no-dk-pant"}<p>
-        {translate("Uden dansk pant")}
+        {translate("No Danish deposit")}
       </p>{/if}
-    {#if item.expectedDeposit}<p>{translate("Tjek pant ved betaling")}</p>
+    {#if item.expectedDeposit}<p>{translate("Check deposit at checkout")}</p>
     {:else if item.depositSource === "pant-rate"}<p>
-        {translate("Beregnet pant")}
+        {translate("Estimated deposit")}
       </p>{/if}
     {#if item.upcoming}<p>
-        {translate("Gælder først")}
+        {translate("Starts")}
         {date(item.starts)}
       </p>{/if}
-    {#if item.stale}<p>{translate("Ældre pris · Tjek hos butikken")}</p>{/if}
+    {#if item.stale}<p>{translate("Older price · Check with store")}</p>{/if}
     {#if item.variableWeight || item.variants || item.groupOffer || item.machineRead || item.sizeConflict}
-      <p>{translate("Tjek pris, variant og mængde hos butikken.")}</p>
+      <p>{translate("Check price, variant and quantity with store.")}</p>
     {:else}
       <strong>
-        {item.fromPrice ? translate("Fra ") : ""}{money(item.price)} kr.
+        {item.fromPrice ? translate("From ") : ""}{money(item.price)} kr.
       </strong>
       <p>
         {unit(item)}{item.deposit
-          ? " + " + money(item.deposit) + translate(" kr. pant")
+          ? " + " + money(item.deposit) + translate(" kr. deposit")
           : ""}
       </p>
       {#if item.limit}<p>
-          {translate("Maks.")}
+          {translate("Max.")}
           {item.limit}
-          {translate("stk. til prisen.")}
+          {translate("at this price.")}
         </p>{/if}
     {/if}
     <small>
-      {item.channel === "online" ? "Online · " : ""}{translate("Opdateret")}
+      {item.channel === "online" ? "Online · " : ""}{translate("Updated")}
       {date(item.sourceDay)}
     </small>
   {:else}
-    <p>{translate("Åbner varen…")}</p>
+    <p>{translate("Opening item…")}</p>
   {/if}
 </section>
 

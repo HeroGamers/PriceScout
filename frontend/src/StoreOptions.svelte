@@ -7,11 +7,11 @@
   let { choices, selected, retailers, coverage = null, onchoose } = $props();
   let expanded = $state(false);
   const stores = (count) =>
-    count + " " + (count === 1 ? t("butik") : t("butikker"));
+    count + " " + (count === 1 ? t("store") : t("stores"));
   const extra = $derived(choices.some((c) => c.extra));
 </script>
 
-<div class="options" role="group" aria-label={t("Antal butikker")}>
+<div class="options" role="group" aria-label={t("Number of stores")}>
   {#each choices as choice (choice.count)}
     {const { count, plan, best, saving } = $derived(choice)}
     {const active = $derived(choice === selected)}
@@ -32,7 +32,7 @@
             {stores(plan?.sellers.length ?? count)}
             {#if best}
               <span class="badge">
-                {plan.limited ? t("Laveste fundne pris") : t("Billigst")}
+                {plan.limited ? t("Lowest found") : t("Cheapest")}
               </span>
             {/if}
           </span>
@@ -47,16 +47,16 @@
             <strong>{money(plan.total)} kr.</strong>
             {#if saving !== null}
               <small class="saving">
-                {saving ? t("Spar ") + money(saving) + " kr." : t("Samme pris")}
+                {saving ? t("Save ") + money(saving) + " kr." : t("Same price")}
               </small>
             {/if}
           {:else if canReview}
             <span class="incomplete">
               {coverage.matches} / {coverage.total}
-              {t("varer")}
+              {t("items")}
             </span>
           {:else}
-            <small>{t("Ingen samlet pris")}</small>
+            <small>{t("No full price")}</small>
           {/if}
         </span>
       </button>
@@ -69,7 +69,7 @@
       aria-expanded={expanded}
       onclick={() => (expanded = !expanded)}
     >
-      {expanded ? t("Vis færre muligheder") : t("Flere muligheder")}
+      {expanded ? t("Fewer options") : t("More options")}
       <ChevronDown size={16} />
     </button>
   {/if}

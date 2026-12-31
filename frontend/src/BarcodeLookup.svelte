@@ -18,15 +18,13 @@
   const controller = new AbortController();
   onDestroy(() => controller.abort());
   const messages = {
-    loading: "Tjekker stregkoden …",
-    pending: "Et opslag er allerede i gang. Prøv igen om lidt.",
-    busy: "Dagens grænse for opslag er nået, eller kilden er optaget. Prøv senere.",
-    no_match:
-      "Ingen aktuelle priser med den stregkode hos Madpris eller REMA 1000.",
-    unavailable:
-      "Kunne ikke hente priser. Du kan stadig søge i det lokale katalog.",
-    found: "Priser fundet. Vi tjekker varen igen ved kommende opdateringer.",
-    indexed: "Varen findes allerede i kataloget.",
+    loading: "Checking barcode…",
+    pending: "Lookup in progress. Try again shortly.",
+    busy: "Daily limit reached or source busy. Try again later.",
+    no_match: "No current prices for this barcode at Madpris or REMA 1000.",
+    unavailable: "Could not fetch prices. Local search remains available.",
+    found: "Prices found. We’ll check again during future updates.",
+    indexed: "This item is already in the catalogue.",
   };
   async function check() {
     status = "loading";
@@ -42,47 +40,43 @@
 </script>
 
 {#if !found || !visible || status || (!portable && validCode(code) && !localCode(code))}
-  <section class="lookup" aria-label={translate("Pristjek")}>
+  <section class="lookup" aria-label={translate("Price check")}>
     {#if !validCode(code)}
       <p>
-        {translate("Tjek cifrene i stregkoden. Kontrolcifret passer ikke.")}
+        {translate("Check the barcode digits. Incorrect check digit.")}
       </p>
     {:else if found && !visible}
-      <p>{translate("Vi fandt varen uden for dine valgte filtre.")}</p>
+      <p>{translate("Item found outside your filters.")}</p>
       {#if here}<button class="pill" onclick={onreset}>
-          {translate("Vis alle butikker og priser")}
+          {translate("Show all stores and prices")}
         </button>{/if}
       {#each locations as [key, details]}
         <button class="pill" onclick={() => onarea(key)}>
-          {translate("Se priser i")}
+          {translate("See prices in")}
           {details.name}
         </button>
       {/each}
     {:else if localCode(code)}
       <p>
-        {translate(
-          "Det ligner en lokal varekode. Prøv at søge på varens navn.",
-        )}
+        {translate("Looks like a local code. Try searching by name.")}
       </p>
     {:else if portable}
       <p>
-        {translate(
-          "Ingen sikker stregkode i offlinekopien. Prøv at søge på varens navn.",
-        )}
+        {translate("No verified barcode offline. Try searching by name.")}
       </p>
     {:else}
       {#if !found}<p>
-          <strong>{translate("Ingen sikker stregkode i kataloget")}</strong>
+          <strong>{translate("No verified barcode in catalogue")}</strong>
         </p>{/if}
       <p>
         {translate(
-          "Tjek andre priser via Madpris og REMA 1000. Vi sender kun nummeret og følger fundne varer ved senere opdateringer.",
+          "Check other prices via Madpris and REMA 1000. We send only the number and track matches in later updates.",
         )}
       </p>
       {#if !status || ["pending", "unavailable"].includes(status)}
         <button class="solid" onclick={check}>
           <Search size={16} />{translate(
-            found ? "Tjek pris" : "Tjek stregkode",
+            found ? "Check price" : "Check barcode",
           )}
         </button>
       {/if}

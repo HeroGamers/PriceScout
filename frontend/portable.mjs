@@ -22,5 +22,5 @@ const js = output
 const css = output.find((x) => x.fileName.endsWith(".css")).source;
 writeFileSync(
   ".svelte-kit/staged/portable.template",
-  `<!doctype html><html lang="da"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src blob: data:; media-src blob:; worker-src blob:; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style><body><!--pricescout-preferences--><script>window.portableCommunity="__COMMUNITY__";window.portableCatalogue="__SNAPSHOT__"</script><div id="app"></div><script>${js}</script></body></html>`,
+  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src blob: data:; media-src blob:; worker-src blob:; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style><body><!--pricescout-preferences--><script>window.portableCommunity="__COMMUNITY__";window.portableCatalogue="__SNAPSHOT__"</script><div id="app"></div><script>${js}</script></body></html>`,
 );

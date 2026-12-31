@@ -25,14 +25,15 @@ function accept(row, stores, settings) {
     })
   );
 }
-export function unavailable(i, n, area = "") {
-  if (i?.area && i.area !== area) return "Uden for valgt område";
-  if (!i || i.upcoming) return "Ingen aktuel pris";
-  if (i.stale) return "Ældre pris";
-  if (i.variantConflict) return "Tjek variant";
-  if (i.strengthConflict) return "Tjek alkoholindhold";
-  if (i.fromPrice || i.variableWeight) return "Usikker pris";
-  if (i.limit && n > i.limit && !i.over) return "Maks. " + i.limit + " stk.";
+export function unavailable(i, n, area = "", translate = (s) => s) {
+  if (i?.area && i.area !== area) return translate("Outside selected area");
+  if (!i || i.upcoming) return translate("No current price");
+  if (i.stale) return translate("Older price");
+  if (i.variantConflict) return translate("Check variant");
+  if (i.strengthConflict) return translate("Check alcohol content");
+  if (i.fromPrice || i.variableWeight) return translate("Uncertain price");
+  if (i.limit && n > i.limit && !i.over)
+    return translate("Max. ") + i.limit + translate(" pcs.");
   return "";
 }
 export function listingKeys(i) {

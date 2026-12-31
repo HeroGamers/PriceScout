@@ -8,7 +8,7 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({
-    locale: "en-GB",
+    locale: "da-DK",
     viewport: { width: 375, height: 820 },
   });
   const errors = [];
@@ -23,6 +23,7 @@ try {
   const language = page.locator(".locale select");
   const lang = () => page.locator("html").getAttribute("lang");
   assert.equal(await lang(), "en");
+  assert.equal(await language.inputValue(), "en");
   assert.equal(
     await page.evaluate(() => localStorage.getItem("ps-language")),
     null,
@@ -76,6 +77,21 @@ try {
   await page.locator("article").first().waitFor();
   assert.equal(await lang(), "da");
   await language.selectOption("auto");
+  assert.equal(await lang(), "da");
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("ps-language")),
+    "auto",
+  );
+  await page.reload();
+  await page.locator("article").first().waitFor();
+  assert.equal(await language.inputValue(), "auto");
+  assert.equal(await lang(), "da");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "languages", { value: ["de", "en-GB"] });
+    window.dispatchEvent(new Event("languagechange"));
+  });
+  assert.equal(await lang(), "en");
+  await language.selectOption("en");
   assert.equal(await lang(), "en");
   assert.equal(
     await page.evaluate(() => localStorage.getItem("ps-language")),
@@ -101,12 +117,15 @@ try {
   await search.fill("");
   await page.getByText("Find the best price", { exact: false }).waitFor();
   await check("home");
+  await page.getByRole("button", { name: "Minced beef", exact: true }).click();
+  assert.equal(await search.inputValue(), "Hakket oksekød");
+  await search.fill("");
   await page.getByRole("button", { name: /^Stores ·/ }).click();
   await dialog.getByText("Include member prices").waitFor();
   await check("filters");
   assert.deepEqual(errors, []);
   console.log(
-    "Language detection, manual override, layout and Netto grouping passed",
+    "English default, saved Danish, automatic mode, product shortcuts and layout passed",
   );
 } finally {
   await browser.close();

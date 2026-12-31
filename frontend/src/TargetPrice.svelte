@@ -31,26 +31,26 @@
     }}
   >
     <label>
-      {translate("Prisønske i kr. før pant")}
+      {translate("Target price in kr. before deposit")}
       <input
         inputmode="decimal"
         bind:value={draft}
-        placeholder={translate("Fx 12,00")}
+        placeholder={translate("E.g. 12.00")}
         aria-invalid={invalid}
         oninput={() => (invalid = false)}
         maxlength="8"
       />
     </label>
     {#if invalid}<small role="alert">
-        {translate("Brug en positiv pris med højst to decimaler.")}
+        {translate("Use a positive price with up to two decimal places.")}
       </small>{/if}
     <div>
-      <button class="pill primary">{translate("Gem pris")}</button>
+      <button class="pill primary">{translate("Save price")}</button>
       <button class="pill" type="button" onclick={() => (editing = false)}>
-        {translate("Annullér")}
+        {translate("Cancel")}
       </button>
       {#if target}<button class="pill" type="button" onclick={() => save(null)}>
-          {translate("Fjern prisønske")}
+          {translate("Remove target")}
         </button>{/if}
     </div>
   </form>
@@ -58,8 +58,8 @@
   <button class="pill wish" onclick={start}>
     <Target size={16} />
     {target
-      ? translate("Prisønske · ") + money(target) + " kr."
-      : translate("Sæt prisønske")}
+      ? translate("Target · ") + money(target) + " kr."
+      : translate("Set target price")}
   </button>
 {/if}
 

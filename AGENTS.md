@@ -21,7 +21,7 @@ Use Python 3.13, uv, Node 24 and npm. Run from the root
 See [local setup](docs/running.md) for first import and startup. Run `uv run --locked --extra agents python catalog.py --cached --preview` in `backend/` to preview cached data offline without publishing.
 
 - **Backend** — Use four spaces and snake_case. Add regressions in `test_*.py`. In `backend/`, prefix `ruff format --check .`, `ruff check .`, `ty check` and `pytest -q` with `uv run --locked --extra agents`.
-- **Frontend** — Use two spaces, camelCase helpers, PascalCase components and Prettier with the Svelte plugin. Start in `frontend/src/routes/`. Translate labels in `frontend/src/en.json`. Check mobile and desktop, both languages and themes, keyboard navigation and accessible labels.
+- **Frontend** — Use two spaces, camelCase helpers, PascalCase components and Prettier with the Svelte plugin. Start in `frontend/src/routes/`. Write labels in English and add Danish translations in `frontend/src/da.json`. Check mobile and desktop, both languages and themes, keyboard navigation and accessible labels.
 - In `frontend/`, run `npm run check`, `npm test` and `npm run build`. Extend `search.test.js` for matching changes. Run `npm run test:browser` with Chromium and the local service. Verify dated expectations against the snapshot.
 
 ## Privacy and access

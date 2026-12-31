@@ -19,15 +19,15 @@
       </strong>
       <small>
         {date(row.day)} · {row.packs}
-        {row.packs === 1 ? translate("pakke") : translate("pakker")}
+        {row.packs === 1 ? translate("pack") : translate("packs")}
         {row.packs > 1
-          ? " · " + money(row.total / row.packs) + translate(" kr./pk.")
+          ? " · " + money(row.total / row.packs) + translate(" kr./pack")
           : ""}
       </small>
     </div>
     <button
       class="remove"
-      aria-label={translate("Slet hyldepris hos ") +
+      aria-label={translate("Delete shelf price at ") +
         (retailers[row.store] || row.store) +
         " " +
         date(row.day)}
@@ -39,7 +39,7 @@
 {/each}
 {#if rows.length > max}
   <button class="pill" onclick={() => (max += 12)}>
-    {translate("Vis flere hyldepriser")}
+    {translate("More shelf prices")}
   </button>
 {/if}
 

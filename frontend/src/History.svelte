@@ -2,7 +2,8 @@
   import { translate, dateLocale } from "./language.svelte.js";
   import PriceDrops from "./PriceDrops.svelte";
   import Seasonality from "./Seasonality.svelte";
-  import { amount, money, gauge } from "./search.js";
+  import { money, gauge } from "./search.js";
+  import { amount } from "./display.js";
   import {
     recentChanges,
     priceFrequency,
@@ -68,36 +69,39 @@
       : 0,
   );
   const currentLabel = $derived(
-    cross ? "Laveste registrering pr. dato" : stores[item.store],
+    cross ? "Lowest recorded price per date" : stores[item.store],
   );
   const uncertain = $derived(
     !cross && item.legacyHistory?.length ? item.legacyHistory : [],
   );
 </script>
 
-<section class="trend" aria-label={translate("Prishistorik")}>
+<section class="trend" aria-label={translate("Price history")}>
   <div class="top">
-    <h3>{translate("Prishistorik")}</h3>
+    <h3>{translate("Price history")}</h3>
     {#if aggregate && candidates.length > 1}
       <select
-        aria-label={translate("Sammenlign historik")}
+        aria-label={translate("Compare history")}
         bind:value={selectedStore}
         onchange={() => (pos = 1000)}
       >
-        <option value="">{translate("På tværs ·")} {candidates.length}</option>
+        <option value="">
+          {translate("Across stores ·")}
+          {candidates.length}
+        </option>
         {#each candidates as row}<option value={row.id}>
             {stores[row.store]}
           </option>{/each}
       </select>
     {:else if candidates.length > 1}
       <select
-        aria-label={translate("Sammenlign historik")}
+        aria-label={translate("Compare history")}
         bind:value={crossOnly}
         onchange={() => (pos = 1000)}
       >
         <option value={false}>{stores[item.store]}</option>
         <option value={true}>
-          {translate("På tværs ·")}
+          {translate("Across stores ·")}
           {candidates.length}
         </option>
       </select>
@@ -107,17 +111,17 @@
     <p>
       {cross
         ? translate(
-            "Laveste registrerede pris pr. dato. Hver farve er en butik.",
+            "Lowest recorded price by date. Each colour represents a store.",
           )
-        : stores[item.store] + translate(" · Registrerede prisændringer.")}
-      {translate("Avispriser uden stregkode er ikke med på grafen.")}
+        : stores[item.store] + translate(" · Recorded price changes.")}
+      {translate("Flyer prices without barcodes are excluded from the chart.")}
     </p>
   {:else if cross}
     <p>
-      {translate("Samme stregkode")}{amount(item)
+      {translate("Same barcode")}{amount(item)
         ? " · " + amount(item)
         : ""}{translate(
-        ". Kun dage med registrerede priser. Medianen bruger den laveste pris pr. dato. Dækningen varierer mellem butikker.",
+        ". Recorded dates only. Median uses each date’s lowest price. Coverage varies by store.",
       )}
     </p>
   {/if}
@@ -145,20 +149,20 @@
         {delta
           ? Math.abs(delta) +
             " % " +
-            (delta < 0 ? translate("under") : translate("over")) +
-            translate(" medianen")
-          : translate("På niveau med medianen")}
+            (delta < 0 ? translate("below") : translate("above")) +
+            translate(" the median")
+          : translate("Matches the median")}
         · {points.length}
-        {cross ? translate("datoer") : translate("registreringer")}
+        {cross ? translate("dates") : translate("records")}
       </small>
     </div>
   {/if}
   {#if frequency}
     <p class="caption">
-      {translate("Dagens pris eller lavere på")}
-      <strong>{frequency.count} {translate("af")} {frequency.total}</strong>
+      {translate("At or below today’s price on")}
+      <strong>{frequency.count} {translate("out of")} {frequency.total}</strong>
       {translate(
-        "observerede dage i de seneste 90 dage. Dage uden priser tæller ikke.",
+        "observed days in the last 90 days. Missing dates are excluded.",
       )}
     </p>
   {/if}
@@ -172,10 +176,10 @@
         }}
       >
         {d === 0
-          ? translate("Alle")
+          ? translate("All")
           : d === 365
-            ? translate("1 år")
-            : d + translate(" dage")}
+            ? translate("1 year")
+            : d + translate(" days")}
       </button>
     {/each}
   </div>
@@ -183,7 +187,7 @@
     <div class="graph">
       <svg
         viewBox="0 0 352 132"
-        aria-label={translate("Registrerede priser i kroner")}
+        aria-label={translate("Recorded prices in kroner")}
         role="img"
       >
         {#each layout.lo === layout.hi ? [layout.lo] : [layout.hi, (layout.hi + layout.lo) / 2, layout.lo] as p}
@@ -236,7 +240,7 @@
         min="0"
         max="1000"
         bind:value={pos}
-        aria-label={translate("Vælg en dato på prisgrafen")}
+        aria-label={translate("Choose a date on the price chart")}
         aria-valuetext={fmt(focus)}
       />
     </div>
@@ -258,22 +262,23 @@
       </div>
     </div>
     <p>
-      {translate("Træk på grafen for at se dato og pris. Der kan mangle dage.")}
       {translate(
-        "Stiplet linje viser mere end syv dage mellem registreringer.",
+        "Drag on the chart to see dates and prices. Some dates may be missing.",
+      )}
+      {translate(
+        "Dashed lines mark gaps of more than seven days between observations.",
       )}
     </p>
     <div class="range">
-      <span>{translate("Laveste")} <b>{money(layout.lo)} kr.</b></span><span>
-        {translate("Højeste")} <b>{money(layout.hi)} kr.</b>
+      <span>{translate("Lowest")} <b>{money(layout.lo)} kr.</b></span><span>
+        {translate("Highest")} <b>{money(layout.hi)} kr.</b>
       </span>
     </div>
   {:else}
     <p>
-      {translate(
-        "For lidt historik i perioden. Prøv en længere periode",
-      )}{!cross && candidates.length > 1
-        ? translate(" eller sammenlign på tværs af butikker")
+      {translate("Insufficient history. Try a longer period")}{!cross &&
+      candidates.length > 1
+        ? translate(" or compare across stores")
         : ""}.
     </p>
   {/if}
@@ -281,13 +286,13 @@
     {#each series as s}
       <button class="line" onclick={() => onselect(s.item)}>
         <span><i style:background={s.colour}></i>{stores[s.item.store]}</span>
-        <small>{s.points.length} {translate("reg.")}</small>
+        <small>{s.points.length} {translate("obs.")}</small>
         <b>
           {s.points.length
-            ? translate("Fra ") +
+            ? translate("From ") +
               money(Math.min(...s.points.map((p) => p.p))) +
               " kr."
-            : translate("Ingen pris")}
+            : translate("No price")}
         </b>
       </button>
     {/each}
@@ -295,14 +300,14 @@
   {#if points.length}
     <details>
       <summary>
-        {translate("Se")}
+        {translate("See")}
         {points.length}
-        {translate("registreringer")}
+        {translate("records")}
       </summary>
       <p>
         {translate(currentLabel)}
         {translate(
-          "· Hver registrering tæller én gang i medianen. Den grå del af skalaen viser de midterste 50 % af priserne. Der kræves fem registreringer til vurderingen.",
+          "· Each observation counts once. Grey shows the middle 50% of prices. Assessment requires five observations.",
         )}
       </p>
       {#each points as p}
@@ -319,7 +324,7 @@
   {#if !cross && item.historySources}
     {#each item.historySources as source}
       <p>
-        {translate("Arkiv fra")}
+        {translate("Archive from")}
         {source.name === "dagligepriser" ? "Daglige Priser" : "Madpris"}
         · {fmt(isoDay(source.first))} – {fmt(isoDay(source.last))}.
         {#if days}<button
@@ -329,7 +334,7 @@
               pos = 1000;
             }}
           >
-            {translate("Vis alle år")}
+            {translate("Show all years")}
           </button>{/if}
       </p>
     {/each}
@@ -338,19 +343,17 @@
     <details class="uncertain">
       <summary>
         {translate(
-          "Ældre priser med usikker pakkestørrelse (",
+          "Older prices with uncertain pack size (",
         )}{uncertain.length})
       </summary>
       <p>
-        {translate(
-          "Madpris har brugt varens nuværende størrelse for disse datoer hos",
-        )}
+        {translate("Madpris applied the current size to these dates at")}
         {stores[item.store]}{translate(
-          ". Pakken kan have ændret sig. Priserne tæller hverken med på grafen, i vurderingen eller i kurvens laveste pris.",
+          ". Pack size may have changed. Excluded from chart, assessment and basket lows.",
         )}
       </p>
       <p>
-        {translate("Laveste registrering i arkivet ·")}
+        {translate("Archive low ·")}
         <strong>
           {money(Math.min(...uncertain.map(([, p]) => p)))} kr.
         </strong>

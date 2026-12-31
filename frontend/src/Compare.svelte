@@ -3,7 +3,8 @@
   import { untrack } from "svelte";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
-  import { amount, containerName, money, unit } from "./search.js";
+  import { containerName, money } from "./search.js";
+  import { amount, unit } from "./display.js";
   import { channel, sourceName } from "./filters.js";
   import { comparisonPreview, lowerPriceLeads } from "./comparison.js";
   let {
@@ -60,9 +61,9 @@
   <a class="line" href={href(row)} onclick={(e) => onselect(e, row)}>
     <span>
       <span class={"dot " + row.store}></span>{retailers[row.store]}
-      {#if row.member}<span class="tag">{translate("Medlem")}</span>{/if}
+      {#if row.member}<span class="tag">{translate("Member")}</span>{/if}
       {#if row.stale}<span class="tag">
-          {translate("Ældre pris ·")}
+          {translate("Older price ·")}
           {start(row.sourceDay)}
         </span>{/if}
       {#if row.memberOffer}<small class="bundle">
@@ -70,23 +71,23 @@
         </small>{/if}
       <small>
         {row.picturedVariant
-          ? translate("Vist i avisen · tjek variant")
+          ? translate("Pictured in flyer · check variant")
           : row.flyer || row.groupOffer
-            ? translate("Avis · tjek variant")
+            ? translate("Flyer · check variant")
             : translate(reason)}
         {#if row.upcoming}
-          {translate("· Fra")}
+          {translate("· From")}
           {start(row.starts)}{:else if channel(row) === "online"}
           · Online{/if}
         {#if row.limit}
-          {translate("· Maks.")} {row.limit}{/if}
+          {translate("· Max.")} {row.limit}{/if}
         {#if row.preorder}
-          {translate("· Forudbestilling")}{/if}
+          {translate("· Preorder")}{/if}
       </small>
       {#if row.container && (row.container !== item.container || row.pieceSize !== item.pieceSize)}
         <small>
           {row.container !== item.container && item.container
-            ? translate("Anden emballage · ")
+            ? translate("Different packaging · ")
             : ""}{translate(containerName(row))}
         </small>
       {/if}
@@ -95,9 +96,9 @@
         </small>{/if}
       {#each leads.filter((lead) => lead.offer === row && lead.observed !== item) as lead}
         <small class="note">
-          {translate("Pris med stregkode")}
+          {translate("Barcode price")}
           {money(lead.observed.price)}
-          {translate("kr. · Tjek variant")}
+          {translate("kr. · Check variant")}
         </small>
       {/each}
     </span>
@@ -108,29 +109,29 @@
   </a>
 {/snippet}
 {#if comparisons.length || matches.packs.length || upcoming.length || future.packs.length || conflicts.length || scope || category}
-  <section aria-label={translate("Sammenlign priser")}>
+  <section aria-label={translate("Compare prices")}>
     {#if scope}
       <div class="scope">
         <small>{scope}</small>
         <button class="pill" onclick={onexpand}>
-          {translate("Se alle butikker")}
+          {translate("Show all stores")}
         </button>
       </div>
     {/if}
     {#if upcoming.length}
-      <h3><CalendarDays size={17} /> {translate("Kommende tilbud")}</h3>
+      <h3><CalendarDays size={17} /> {translate("Upcoming offers")}</h3>
       {#each upcoming as row (row.id)}
         {@render listing(
           row,
-          future.same.includes(row) ? "Samme stregkode" : "Navn og størrelse",
+          future.same.includes(row) ? "Same barcode" : "Name and size",
         )}
       {/each}
     {/if}
     {#if comparisons.length}
       <h3>
         {item.upcoming
-          ? translate("Priser nu")
-          : translate("Andre priser")}{item.qty
+          ? translate("Prices now")
+          : translate("Other prices")}{item.qty
           ? " · " + amount(item)
           : ""}{#if !canFilter}<small>{comparisons.length}</small>{/if}
       </h3>
@@ -138,7 +139,7 @@
         <div
           class="comparison-switch"
           role="group"
-          aria-label={translate("Match på tværs af butikker")}
+          aria-label={translate("Cross-store matches")}
         >
           <button
             aria-pressed={!exact}
@@ -147,7 +148,7 @@
               more = false;
             }}
           >
-            {translate("Alle")}
+            {translate("All")}
             {all.length}
           </button>
           <button
@@ -157,7 +158,7 @@
               more = false;
             }}
           >
-            {translate("Samme stregkode")}
+            {translate("Same barcode")}
             {matches.same.length}
           </button>
         </div>
@@ -171,7 +172,7 @@
           >
             <span>
               <strong>
-                {translate("Mulig lavere pris hos")}
+                {translate("Possible lower price at")}
                 {retailers[offer.store]}
               </strong>
               <small>
@@ -179,15 +180,15 @@
                   offer.price,
                 )} kr.
                 {#if offer.limit}
-                  {translate("· Maks.")} {offer.limit}{/if}
+                  {translate("· Max.")} {offer.limit}{/if}
               </small>
               <small>
                 {sourceName(observed, retailers)} · {start(observed.sourceDay)} ·
                 {money(observed.price)}
-                {translate("kr. med stregkode")}
+                {translate("kr. with barcode")}
               </small>
               <small class="note">
-                {translate("Tjek variant og vilkår før køb")}
+                {translate("Check variant and terms before buying")}
               </small>
             </span>
             <ChevronRight size={17} />
@@ -197,7 +198,7 @@
       {#each more ? comparisons : preview as row (row.id)}
         {@render listing(
           row,
-          matches.same.includes(row) ? "Samme stregkode" : "Navn og størrelse",
+          matches.same.includes(row) ? "Same barcode" : "Name and size",
         )}
       {/each}
       {#if comparisons.length > preview.length}
@@ -207,15 +208,15 @@
           onclick={() => (more = !more)}
         >
           {more
-            ? translate("Vis færre priser")
-            : translate("Vis alle ") +
+            ? translate("Show fewer prices")
+            : translate("Show all ") +
               comparisons.length +
-              translate(" priser")}
+              translate(" prices")}
         </button>
       {/if}
       {#if matches.related.length && !(canFilter && exact)}<p>
           {translate(
-            "Navn og størrelse er mulige match. Tjek variant og pakning.",
+            "Possible name and size matches. Check variant and packaging.",
           )}
         </p>{/if}
     {/if}
@@ -223,20 +224,20 @@
       <details class="conflicts">
         <summary>
           {conflictingVariant
-            ? translate("Tjek variant")
+            ? translate("Check variant")
             : conflictingStrength
-              ? translate("Tjek alkoholindhold")
-              : translate("Tjek pakkestørrelse")} ·
+              ? translate("Check alcohol content")
+              : translate("Check pack size")} ·
           {conflicts.length}
         </summary>
         <p>
-          {translate("Samme stregkode med modstridende oplysninger om")}
+          {translate("Same barcode with conflicting information about")}
           {conflictingVariant
-            ? translate("varianten")
+            ? translate("the variant")
             : conflictingStrength
-              ? translate("alkoholindholdet")
-              : translate("pakningen")}{translate(
-            ". Disse priser bruges ikke som erstatning i kurven.",
+              ? translate("alcohol content")
+              : translate("the packaging")}{translate(
+            ". These prices cannot replace basket items.",
           )}
         </p>
         {#each conflicts as row (row.id)}
@@ -245,8 +246,8 @@
             conflictingVariant
               ? row.name.split(" · ")[0]
               : conflictingStrength
-                ? "Tjek etiketten"
-                : "Uafklaret pakning",
+                ? "Check the label"
+                : "Uncertain pack",
           )}
         {/each}
       </details>
@@ -254,22 +255,22 @@
     {#if matches.packs.length}
       <details>
         <summary>
-          {translate("Andre størrelser ·")}
+          {translate("Other sizes ·")}
           {matches.packs.length}
         </summary>
         {#each matches.packs as row (row.id)}
-          {@render listing(row, "Anden størrelse")}
+          {@render listing(row, "Other size")}
         {/each}
       </details>
     {/if}
     {#if future.packs.length}
       <details>
         <summary>
-          {translate("Kommende tilbud i andre størrelser ·")}
+          {translate("Upcoming offers in other sizes ·")}
           {future.packs.length}
         </summary>
         {#each future.packs as row (row.id)}
-          {@render listing(row, "Anden størrelse")}
+          {@render listing(row, "Other size")}
         {/each}
       </details>
     {/if}
@@ -277,9 +278,9 @@
       <button class="category" onclick={oncategory}>
         <span>
           <small>
-            {translate("Sammenlign")}
+            {translate("Compare")}
             {translate(category.unit)}
-          </small>{translate("Alle varer ·")}
+          </small>{translate("All items ·")}
           {translate(category.name)}
         </span>
         <ChevronRight size={17} />

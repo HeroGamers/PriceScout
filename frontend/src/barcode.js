@@ -13,7 +13,7 @@ export function localCode(code) {
   return /^.(?:02|04|2)/.test(code.padStart(14, "0"));
 }
 export async function checkCode(code, signal, refresh = false) {
-  if (!validCode(code) || localCode(code)) throw Error("Ugyldig stregkode.");
+  if (!validCode(code) || localCode(code)) throw Error("Invalid barcode.");
   for (let n = 0; n < 6; n++) {
     const r = await fetch("/api/v1/checks", {
       method: "POST",

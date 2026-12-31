@@ -46,10 +46,13 @@ try {
   await dl.saveAs(name);
   const html = await readFile(name, "utf8");
   assert.ok(html.includes("window.portablePrefs="));
+  assert.ok(html.includes('lang="en"'));
+  assert.ok(html.includes('"language":"da"'));
   assert.ok(!html.includes("__SNAPSHOT__"));
   await context.setOffline(true);
   await p.goto(pathToFileURL(name).href);
   await p.waitForSelector("article");
+  assert.equal(await p.locator("html").getAttribute("lang"), "da");
   await p.getByRole("button", { name: "Gemte" }).click();
   await p.locator(".check-log summary").click();
   const entry = await p.locator(".check-log .observation").innerText();
@@ -68,6 +71,11 @@ try {
     await p.locator("dialog .channel .chosen").innerText(),
     "Fysisk butik",
   );
+  await p.getByRole("button", { name: "Luk", exact: true }).click();
+  await p.locator(".locale select").selectOption("en");
+  await p.reload();
+  await p.waitForSelector("article");
+  assert.equal(await p.locator("html").getAttribute("lang"), "en");
   assert.deepEqual(errors, []);
   console.log(
     "Personal offline copy passed including basket, ticked items, favourites and filters",

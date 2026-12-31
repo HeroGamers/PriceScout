@@ -17,7 +17,7 @@ try {
     });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await skipImages(page, null);
+    await skipImages(page, mobile ? "da-DK" : null);
     const check = async (mode) => {
       await page.waitForFunction(
         (value) =>

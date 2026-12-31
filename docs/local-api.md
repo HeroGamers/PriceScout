@@ -125,7 +125,7 @@ Keep `flyers_check_variant` separate. These are ads for exactly the requested pa
 
 ### Sharing a result
 
-PriceScout generates English link parameters in both interface languages. Use `?q=` for search, `?product=` for an aggregated comparison and `?item=` for a single listing. Add `packs` for retail packs or `pieces` and an optional `container` for individual drinks. Open baskets use the `#basket=` fragment.
+The interface defaults to English and can be switched to Danish. Links keep the recipient’s language and use the same English parameters in either language. Use `?q=` for search, `?product=` for an aggregated comparison and `?item=` for a single listing. Add `packs` for retail packs or `pieces` and an optional `container` for individual drinks. Open baskets use the `#basket=` fragment.
 
 Existing links using `vare`, `produkt`, `antal`, `stk`, `emballage` or `#kurv=` still open. Sharing them again generates the English form. Product IDs and stored preferences stay the same.
 
@@ -153,6 +153,10 @@ curl -fsS --json "$order" "$api/baskets/quote"
 - Batch returns up to ten candidates per line, using `matched`, `no_match`, `ambiguous`, `stale` or `limit` to explain coverage. Unknown container counts and uncertain prices do not get a total.
 - Quote returns complete single-store plans, a two-store option when available, an unconstrained split and the best eligible plan. Supply `max_stores` of 1 or 2 to restrict the search. Merge repeat requests for the same product first. A plan that could count the same limited offer twice is rejected. This can hide feasible alternatives for overlapping broad queries.
 - Check `complete` before quoting `best.total`. Unresolved lines and store constraints can prevent a complete plan. Stock, minimum orders and expenses the caller did not specify remain unchecked.
+
+To compare the cost of extra stops, omit `max_stores` and use the same stores, filters and fees for the whole request. Each entry in `single_store` covers the entire basket. Choose the shopper’s preferred store from that array, or the first entry for the cheapest one-stop shop. Subtract `two_stores.total` and `best.total` from that store’s `total` to get the respective savings in øre before deposits. Skip missing options and avoid recommending extra stops for zero or negative savings. If `split_limited` is true, describe the result as the best found.
+
+If a shop lacks a full quote, `store_coverage` counts matched lines. A partial basket cannot be used as the savings baseline. The [browser comparison](shopping.md#compare-stores) runs locally and can also show intermediate store counts. Its substitute selections are local to the preview. Use an approved product’s `item_id` for a new quote when a specific substitute is agreed.
 
 ### Basket history
 

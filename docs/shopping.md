@@ -2,20 +2,20 @@
 
 [Open PriceScout](https://pricescout.herogamers.dev/) · [Project overview](../README.md)
 
-The examples use Danish product names and menu labels. Choose **DA / EN** to switch languages. Prices and availability vary over time.
+PriceScout opens in English. Use the language selector beside **DK** to choose **Dansk** or **Automatic**. Automatic follows the first supported language in your browser. The examples below use English menus and Danish product names. Prices and availability vary over time.
 
 ## Search and compare
 
-- Search **Pepsi Max**, choose **Original** and **1,5 l**, then open a bottle. **Andre priser** distinguishes barcode matches from name and size suggestions. Choose **Samme stregkode** to see verified code matches only. A flyer may cover several variants. **Vis alle** expands the list.
-- Choose **Samlet** in search to group the same pack across stores. Open the cheapest result to compare prices for that barcode. **Alle** brings back individual listings. The browser remembers the choice.
-- Search **sukkerfri cola** or **energidrikke** and sort by **Kg / liter** to compare brands. Be more specific for a pack calculation. Try **24 dåser Coke Zero**, **6 Faxe Kondi 0 kalorier**, **8 Monster Original** or **9 Red Bull**. **Del pakkepriser** shares the individual drink count, size and optional packaging choice.
-- Try **øl**, **IPA**, **øl 6 x 33 cl**, **gin** or **whiskey** with **Kg / liter**. In the beer results, **Alkoholfri** includes products marked 0.5%. **Kun 0,0 %** requires an explicit zero percentage on that seller's listing.
-- On a product, open **Hvad koster flere?** to see how purchase limits and quantity discounts affect the total. In the [eight-bottle example](https://pricescout.herogamers.dev/?item=rema1000-213942&packs=8), try **Kun fysiske butikker**. If splitting the count saves money, **Læg begge i kurven** adds the two quantities in one step. Known pant appears separately. Dated future prices can go up as well as down.
-- Try **9 White Monster** to compare single cans with an eight-pack plus one. **8 flasker Pepsi Max** lets you choose a bottle volume. For **Pepsi Max** at 330 ml choose **Emballage → Dåser** or **Flasker** to see how pant changes the amount at checkout. The calculator compares 1 to 48 drinks of one flavour and volume per seller. You can add the exact combination to the basket. Check the separate flyer section for offers covering multiple flavours.
-- Try **hakket oksekød** with **Kg / liter** and a maximum fat percentage. **Aspargessnitter** also finds descriptions such as “snittet asparges”. Check whether the quoted weight includes liquid. **Jasminris** finds Jasmine Rice, while **risnudler**, **kokosmælk** and **sojasauce** have separate ingredient comparisons.
-- **DK** controls stores, online or physical shopping, membership and optional local delivery prices. While searching, **Vis kun butikker med fund** shows which shops have matching results, including any you have unchecked. The number beside each seller counts individual listings before grouping. Use a shortcut for Coop, Salling or Dagrofa, search a shop by name or press **Kun** to select just one. Choose a city to include local Wolt, SPARtid, Min Købmand Klik & Hent and pickup listings. Drinks are also available for advance order near Glostrup, Brøndby and Grindsted. No geolocation is needed.
-- Under **Prishistorik**, tap **Prisfald måned for måned** on a long series. Choose a month to inspect recorded drops and their lows in each year. Sparse histories have no calendar. The app keeps estimates separate from dated offers.
-- Save a product with the heart. Go to **Gemte → Sæt prisønske** to set a price per pack before pant and delivery. A badge shows when a selected shop meets your target for that listing or a matching barcode. The check runs on the device while you use the app.
+- Search **Pepsi Max**, choose **Original** and **1,5 l**, then open a bottle. **Other prices** distinguishes barcode matches from name and size suggestions. Choose **Same barcode** to see verified code matches only. A flyer may cover several variants. **Show all** expands the list.
+- Choose **Grouped** in search to group the same pack across stores. Open the cheapest result to compare prices for that barcode. **All** brings back individual listings. The browser remembers the choice.
+- Search **sukkerfri cola** or **energidrikke** and sort by **Kg / litre** to compare brands. Be more specific for a pack calculation. Try **24 dåser Coke Zero**, **6 Faxe Kondi 0 kalorier**, **8 Monster Original** or **9 Red Bull**. **Share pack prices** shares the individual drink count, size and optional packaging choice.
+- Try **øl**, **IPA**, **øl 6 x 33 cl**, **gin** or **whiskey** with **Kg / litre**. In the beer results, **Alcohol-free** includes products marked 0.5%. **Only 0.0%** requires an explicit zero percentage on that seller's listing.
+- On a product, open **Buying more?** to see how purchase limits and quantity discounts affect the total. In the [eight-bottle example](https://pricescout.herogamers.dev/?item=rema1000-213942&packs=8), try **Physical stores only**. If splitting the count saves money, **Add both to basket** adds the two quantities in one step. Known pant appears separately. Dated future prices can go up as well as down.
+- Try **9 White Monster** to compare single cans with an eight-pack plus one. **8 flasker Pepsi Max** lets you choose a bottle volume. For **Pepsi Max** at 330 ml choose **Packaging → Cans** or **Bottles** to see how pant changes the amount at checkout. The calculator compares 1 to 48 drinks of one flavour and volume per seller. You can add the exact combination to the basket. Check the separate flyer section for offers covering multiple flavours.
+- Try **hakket oksekød** with **Kg / litre** and a maximum fat percentage. **Aspargessnitter** also finds descriptions such as “snittet asparges”. Check whether the quoted weight includes liquid. **Jasminris** finds Jasmine Rice, while **risnudler**, **kokosmælk** and **sojasauce** have separate ingredient comparisons.
+- **DK** controls stores, online or physical shopping, membership and optional local delivery prices. While searching, **Only show stores with matches** shows which shops have matching results, including any you have unchecked. The number beside each seller counts individual listings before grouping. Use a shortcut for Coop, Salling or Dagrofa, search a shop by name or press **Only** to select just one. Choose a city to include local Wolt, SPARtid, Min Købmand Klik & Hent and pickup listings. Drinks are also available for advance order near Glostrup, Brøndby and Grindsted. No geolocation is needed.
+- Under **Price history**, tap **Monthly price drops** on a long series. Choose a month to inspect recorded drops and their lows in each year. Sparse histories have no calendar. The app keeps estimates separate from dated offers.
+- Save a product with the heart. Go to **Saved → Set target price** to set a price per pack before pant and delivery. A badge shows when a selected shop meets your target for that listing or a matching barcode. The check runs on the device while you use the app.
 - Open [**Basket → Compare stores**](#compare-stores) to see how much an extra stop would save.
 
 ## Best offers right now
@@ -32,13 +32,13 @@ For each observed date we take the lowest recorded price across matching listing
 
 ## Watch a price across stores
 
-Search **hakket oksekød**, set a maximum fat percentage and choose **Følg søgning** (Watch search). Enter **80** and choose **Pr. kg**. Under **Gemte** (Saved), the card shows the cheapest current match, the pack cost and any cheaper announced match within your target. Leave the target empty to watch for a listing at any price. A listing does not guarantee local stock.
+Search **hakket oksekød**, set a maximum fat percentage and choose **Watch search**. Enter **80** and choose **Per kg**. Under **Saved**, the card shows the cheapest current match, the pack cost and any cheaper announced match within your target. Leave the target empty to watch for a listing at any price. A listing does not guarantee local stock.
 
 - Rules follow your current shops, channel and area. A member price must be allowed both when saving and when checking. A unit target requires a known quantity or piece count. Matches use one pack before fees and pant.
-- Each matching search contributes one badge while the app is in use. No background messages are sent. Edit or remove a rule under **Gemte**.
-- Under **Kurv → Prisændringer**, compare the remaining items at the same shops on announced dates. A complete total includes each shop’s fee once. A partial comparison identifies unpriced items and shows only known changes.
+- Each matching search contributes one badge while the app is in use. No background messages are sent. Edit or remove a rule under **Saved**.
+- Under **Basket → Price changes**, compare the remaining items at the same shops on announced dates. A complete total includes each shop’s fee once. A partial comparison identifies unpriced items and shows only known changes.
 - Price history counts days at or below today’s price after five observed dates in the previous 90 days. Missing dates stay out of the count. Older change records still feed the chart.
-- Open **Er der en fejl?** on a product to preview and copy a report. You decide whether to share it.
+- Open **Spot a mistake?** on a product to preview and copy a report. You decide whether to share it.
 
 For quick searches from a desktop address bar, add a custom site search with the shortcut `ps` and URL `https://pricescout.herogamers.dev/?q=%s` in browsers that support keyword shortcuts. Try `ps pepsi max`.
 
@@ -63,7 +63,7 @@ Select a row to check products, quantities and costs by store. Fees count once p
 
 ## From a shopping list to a basket
 
-Try **Kurv → Beregn fra liste**. Enter up to 30 lines or try the sample list. For example, paste the following.
+Try **Basket → Price a list**. Enter up to 30 lines or try the sample list. For example, paste the following.
 
 ```text
 800 g hakket oksekød maks 12 %
@@ -71,11 +71,11 @@ Try **Kurv → Beregn fra liste**. Enter up to 30 lines or try the sample list. 
 10 æg
 ```
 
-A leading quantity like `2 l` requests at least that much in whole packs. A trailing size like `minimælk 1 l` narrows the product search to that pack. Use `2 x` for two packs, `8 dåser` for eight cans or `8 flasker` for eight bottles. Check the names and purchase conditions, change a selection with **Skift vare**, then add a plan. The browser does the calculations locally. Missing lines are marked before you buy.
+A leading quantity like `2 l` requests at least that much in whole packs. A trailing size like `minimælk 1 l` narrows the product search to that pack. Use `2 x` for two packs, `8 dåser` for eight cans or `8 flasker` for eight bottles. Check the names and purchase conditions, change a selection with **Change item**, then add a plan. The browser does the calculations locally. Missing lines are marked before you buy.
 
 ### Plan shopping across dates
 
-With a list or basket, open **Kurv → Planlæg indkøb** (Basket → Plan shopping). Choose a deadline, budget, trip limit and minimum worthwhile saving. Click **Compare trips** to send the selected list, store filters and fee estimates to your local PriceScout API. It does not save the plan. This calculation needs the connected site.
+With a list or basket, open **Basket → Plan shopping**. Choose a deadline, budget, trip limit and minimum worthwhile saving. Click **Compare trips** to send the selected list, store filters and fee estimates to your local PriceScout API. It does not save the plan. This calculation needs the connected site.
 
 Compare buying today with the recommended, cheapest and fewest-trip options. Each shop visit counts separately. The dated calculation excludes unconfirmed flyer variants, so it can differ from the offline estimate. Copy the dated plan or open each trip’s basket link. Prices refresh when the link opens.
 
@@ -83,38 +83,38 @@ Compare buying today with the recommended, cheapest and fewest-trip options. Eac
 
 ### Compare the cost of a trip
 
-Use **Kurv → Fragt og transport** to enter a fixed estimate for a seller. You could include packing, delivery or the cost of driving there. Your basket and **Beregn fra liste** count this once per shop. The comparison ranks baskets before pant and also shows the payment with known pant. Unconfigured stores add zero. Check minimum orders, availability and checkout fees with the shop.
+Use **Basket → Delivery and travel** to enter a fixed estimate for a seller. You could include packing, delivery or the cost of driving there. Your basket and **Price a list** count this once per shop. The comparison ranks baskets before pant and also shows the payment with known pant. Unconfigured stores add zero. Check minimum orders, availability and checkout fees with the shop.
 
 For example, the 27 December snapshot priced eight 1.5 l Pepsi Max bottles at 64 kr. at BilkaToGo and 89.06 kr. at REMA 1000 after its six-bottle limit. Entering a **hypothetical** 29.95 kr. pickup cost for BilkaToGo makes REMA cheaper by 4.89 kr. Each basket has 24 kr. in refundable deposits. Shared links keep the products and counts. They use the recipient's own estimates.
 
-**Kurv → Sammenlign kurven** shows the lowest prices for 30, 60, 120 or 365 days. **Se priser og datoer** shows which stores and dates contributed. Compare the sum of individual lows with the cheapest date when every item had a recorded price. Past limits, discounts for buying several items, fees and pant are excluded from historical amounts.
+**Basket → Basket price history** (or **Compare basket** for a single item) shows the lowest prices for 30, 60, 120 or 365 days. **View prices and dates** shows which stores and dates contributed. Compare the sum of individual lows with the cheapest date when every item had a recorded price. Past limits, discounts for buying several items, fees and pant are excluded from historical amounts.
 
 ## Take it shopping
 
-PriceScout follows your device’s light or dark appearance. Open **DK → Tema** (English **Theme**) to choose light or dark. Returning to the system setting clears the local override. See the [mobile](images/theme-mobile.png) and [desktop](images/theme-desktop.png) previews.
+PriceScout follows your device’s light or dark appearance. Open **DK → Theme** to choose light or dark. Returning to the system setting clears the local override. See the [mobile](images/theme-mobile.png) and [desktop](images/theme-desktop.png) previews.
 
-Open [PriceScout](https://pricescout.herogamers.dev/) on your phone. If you run your own local instance, connect to the same Wi-Fi as the host and use the private address printed by the launcher, or scan the QR code in **DK → Åbn PriceScout på telefonen** on desktop. Keep the host awake when using the local instance.
+Open [PriceScout](https://pricescout.herogamers.dev/) on your phone. If you run your own local instance, connect to the same Wi-Fi as the host and use the private address printed by the launcher, or scan the QR code in **DK → Open PriceScout on your phone** on desktop. Keep the host awake when using the local instance.
 
-A **Vis medlemspriser** button with a count appears when a search has matching member offers. This changes the same saved preference as **Butikker → Vis også medlemspriser**. Tap the button again to hide them. For linked regular and Plus prices, open the item to switch between the two and check the retailer’s flyer page and any store exceptions.
+A **Show member prices** button with a count appears when a search has matching member offers. This changes the same saved preference as **Stores → Include member prices**. Tap the button again to hide them. For linked regular and Plus prices, open the item to switch between the two and check the retailer’s flyer page and any store exceptions.
 
-Open an item and press **Del**. The browser shares or copies a direct link such as [Pepsi Max at REMA 1000](https://pricescout.herogamers.dev/?item=rema1000-213942). The desktop QR button opens that item on a phone. With the Windows bridge running, **Del** and QR codes use the home-network address even on localhost. The link contains the listing ID. If you enter a quantity in **Hvad koster flere?**, sharing with the comparison expanded includes the count. Close the comparison for a plain product link. The recipient keeps their own filters and basket. Recently removed offers retain a label and a route back to search for 180 days.
+Open an item and press **Share**. The browser shares or copies a direct link such as [Pepsi Max at REMA 1000](https://pricescout.herogamers.dev/?item=rema1000-213942). The desktop QR button opens that item on a phone. With the Windows bridge running, **Share** and QR codes use the home-network address even on localhost. The link contains the listing ID. If you enter a quantity in **Buying more?**, sharing with the comparison expanded includes the count. Close the comparison for a plain product link. The recipient keeps their own filters and basket. Recently removed offers retain a label and a route back to search for 180 days.
 
-After following an offer to another shop or a flyer, use **Tilbage** or the browser’s Back button to return to the last comparison. **Luk** closes the product view and returns to your results.
+After following an offer to another shop or a flyer, use **Back** or the browser’s Back button to return to the last comparison. **Close** closes the product view and returns to your results.
 
-For multipacks, **Løse eller pakker?** compares individual drinks. Try [nine White Monsters](https://pricescout.herogamers.dev/?item=nemlig-5071552&pieces=9) or [24 Pepsi Max cans](https://pricescout.herogamers.dev/?item=spar-5741000139769&pieces=24&container=can). **Del pakkepriser** in search shares the selected quantity and packaging. From the product page, use **Del** or its QR code while the calculation is open.
+For multipacks, **Singles or packs?** compares individual drinks. Try [nine White Monsters](https://pricescout.herogamers.dev/?item=nemlig-5071552&pieces=9) or [24 Pepsi Max cans](https://pricescout.herogamers.dev/?item=spar-5741000139769&pieces=24&container=can). **Share pack prices** in search shares the selected quantity and packaging. From the product page, use **Share** or its QR code while the calculation is open.
 
-Use **Kurv → Del** for a shopping list. The link or QR contains only the product IDs and counts still to buy. On the other phone, review the current prices and any unavailable lines before adding them. Scanning twice keeps the larger of the two counts. Checked purchases stay checked. The link is a snapshot, so later edits stay on the device that made them. Anyone with the link can read the items.
+Use **Basket → Share** for a shopping list. The link or QR contains only the product IDs and counts still to buy. On the other phone, review the current prices and any unavailable lines before adding them. Scanning twice keeps the larger of the two counts. Checked purchases stay checked. The link is a snapshot, so later edits stay on the device that made them. Anyone with the link can read the items.
 
 Once the catalogue has loaded, search, history, the basket and indexed barcode matching work in the open tab without the server. Keep that tab open outside Wi-Fi. On plain HTTP, **Scan** accepts a photo or barcode number. Live video needs a secure browser context. Pictures are decoded on the device. Missing codes can be checked explicitly when connected.
 
-**Tjek hyldepris** on a product lets you compare the shelf label against prices for the same barcode and pack count. You can also save a price when a valid global barcode is missing from the catalogue. Review or delete these private observations under **Gemte → Mine hyldepriser**.
+**Check shelf price** on a product lets you compare the shelf label against prices for the same barcode and pack count. You can also save a price when a valid global barcode is missing from the catalogue. Review or delete these private observations under **Saved → My shelf prices**.
 
-For a separate copy use **DK → Hent offlinekopi med min liste**. It embeds prices, filters, saved searches, favourites, price targets, shelf prices and your basket. **Hent kun kataloget** omits personal state. Open the downloaded HTML in a browser before leaving. Support for local HTML files varies on phones. Changes in a downloaded copy stay separate. Browser storage is specific to the address used. Offline copies omit product images.
+For a separate copy use **DK → Download offline copy with my list**. It embeds your language preference, prices, filters, saved searches, favourites, price targets, shelf prices and basket. **Download catalogue only** omits personal state and defaults to English. Open the downloaded HTML in a browser before leaving. Support for local HTML files varies on phones. Changes in a downloaded copy stay separate. Browser storage is specific to the address used. Offline copies omit product images.
 
-Under **Butikker → Find butikker efter by eller postnummer**, enter a town or postcode. Expand a chain for addresses or select all matching chains. The search stays on the device. Only the chain selection and shopping channel are saved. The [Fødevarestyrelsen directory](https://www.findsmiley.dk/om-smiley/statistik-og-data/hent-smileydata) identifies registered addresses. Check opening hours, availability and local prices with the store.
+Under **Stores → Find stores by city or postcode**, enter a town or postcode. Expand a chain for addresses or select all matching chains. The search stays on the device. Only the chain selection and shopping channel are saved. The [Fødevarestyrelsen directory](https://www.findsmiley.dk/om-smiley/statistik-og-data/hent-smileydata) identifies registered addresses. Check opening hours, availability and local prices with the store.
 
 ## Privacy
 
 Anonymous browsing uses no cookies. Optional sign-in sets a functional session cookie. PriceScout uses no advertising or visitor analytics. Local storage keeps shopping features you use, including your basket, filters, saved searches, saved items, shelf checks and fees. Clear site data to remove them. Personal offline copies are separate files. The local launcher disables routine HTTP access logs.
 
-Product pictures load through the PriceScout server from selected public image hosts. The server may request the pictured product from its supplier without sending your browser cookies, search terms or page URL. Disable photos in **Butikker → Privatliv og produktbilleder**. Explicit missing-barcode lookups can send a barcode to Madpris. Following an external link opens the supplier’s site under its own policies.
+Product pictures load through the PriceScout server from selected public image hosts. The server may request the pictured product from its supplier without sending your browser cookies, search terms or page URL. Disable photos in **Stores → Privacy and product images**. Explicit missing-barcode lookups can send a barcode to Madpris. Following an external link opens the supplier’s site under its own policies.

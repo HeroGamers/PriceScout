@@ -1,7 +1,9 @@
-import english from "./en.json";
+import danish from "./da.json";
 
-const key = "ps-language";
-export const language = $state({ preference: "auto", current: "da" });
+let key = "ps-language";
+let initial = "en";
+export const language = $state({ preference: "en", current: "en" });
+const supportedChoice = (value) => ["en", "da", "auto"].includes(value);
 
 function apply() {
   const preferred = navigator.languages?.length
@@ -15,30 +17,44 @@ function apply() {
   document.documentElement.lang = language.current;
 }
 
-export function startLanguage() {
-  try {
-    const saved = localStorage.getItem(key);
-    if (saved === "da" || saved === "en") language.preference = saved;
-  } catch {}
-  apply();
+export function startLanguage(prefix = "ps-", preference = "en") {
+  key = prefix + "language";
+  initial = supportedChoice(preference) ? preference : "en";
+  function restore() {
+    let saved;
+    try {
+      saved = localStorage.getItem(key);
+    } catch {}
+    language.preference = supportedChoice(saved) ? saved : initial;
+    apply();
+  }
+  const sync = (event) => {
+    if (event.key === key || event.key === null) restore();
+  };
+  restore();
   window.addEventListener("languagechange", apply);
-  return () => window.removeEventListener("languagechange", apply);
+  window.addEventListener("storage", sync);
+  return () => {
+    window.removeEventListener("languagechange", apply);
+    window.removeEventListener("storage", sync);
+  };
 }
 
 export function chooseLanguage(value) {
+  if (!supportedChoice(value)) return;
   language.preference = value;
   apply();
   try {
-    if (value === "auto") localStorage.removeItem(key);
+    if (value === initial) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
   } catch {}
 }
 
 export function translate(text) {
-  if (language.current === "da" || !text) return text;
+  if (language.current === "en" || !text) return text;
   const label = text.trim();
-  return Object.hasOwn(english, label)
-    ? text.replace(label, english[label])
+  return Object.hasOwn(danish, label)
+    ? text.replace(label, () => danish[label])
     : text;
 }
 export const dateLocale = () => (language.current === "en" ? "en-GB" : "da-DK");

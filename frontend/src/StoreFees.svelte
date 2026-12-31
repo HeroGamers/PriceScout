@@ -45,13 +45,13 @@
   <summary>
     <span>
       <Truck size={18} />
-      {translate("Fragt og transport")}
+      {translate("Delivery and travel")}
       {#if configured.length}<strong>{configured.length}</strong>{/if}
     </span>
   </summary>
   <p>
     {translate(
-      "Sæt et beløb pr. butik for fx pakning, levering eller kørsel. Det tæller én gang i kurven og på indkøbslisten. Andre butikker får 0 kr. i tillæg.",
+      "Set a per-store fee for packing, delivery or travel. Counted once in the basket and shopping list. Other stores have zero fees.",
     )}
   </p>
   {#each configured as key}
@@ -59,7 +59,7 @@
       <button
         type="button"
         class="edit"
-        aria-label={translate("Ret tillæg for ") + retailers[key]}
+        aria-label={translate("Edit fee for ") + retailers[key]}
         onclick={() => choose(key)}
       >
         <span>{retailers[key]}</span><b>{money(fees[key])} kr.</b>
@@ -67,68 +67,68 @@
       <button
         type="button"
         class="pill"
-        aria-label={translate("Fjern tillæg for ") + retailers[key]}
+        aria-label={translate("Remove fee for ") + retailers[key]}
         onclick={() => remove(key)}
       >
-        {translate("Fjern")}
+        {translate("Remove")}
       </button>
     </div>
   {/each}
   <form onsubmit={save}>
     <select
-      aria-label={translate("Butik med tillæg")}
+      aria-label={translate("Store with fee")}
       value={seller}
       onchange={(e) => choose(e.currentTarget.value)}
     >
-      <option value="">{translate("Vælg en butik")}</option>
+      <option value="">{translate("Choose a store")}</option>
       {#each options as id}
         <option value={id}>
-          {retailers[id]}{inCart.has(id) ? translate(" · I kurven") : ""}
+          {retailers[id]}{inCart.has(id) ? translate(" · In basket") : ""}
         </option>
       {/each}
     </select>
     <input
-      aria-label={translate("Tillæg i kr.")}
+      aria-label={translate("Fee in kr.")}
       inputmode="decimal"
       bind:value={draft}
-      placeholder={translate("Fx 29,95 kr.")}
+      placeholder={translate("E.g. 29.95 kr.")}
       aria-invalid={invalid}
       maxlength="8"
       oninput={() => (invalid = false)}
     />
     <button class="pill primary" disabled={!seller}>
-      {translate("Gem tillæg")}
+      {translate("Save fee")}
     </button>
   </form>
   {#if invalid}<small role="alert">
-      {translate("Brug et positivt beløb med højst to decimaler.")}
+      {translate("Use a positive amount with up to two decimal places.")}
     </small>{/if}
   {#if seller === "bilkatogo"}
     <small>
-      {translate("Husk pakkeservice.")}
+      {translate("Remember packing fees.")}
       <a
         href="https://support.bilkatogo.dk/hc/da/articles/115005596069-Gebyrer"
         target="_blank"
         rel="noreferrer"
       >
-        {translate("Se BilkaToGos gebyrer ↗")}
+        {translate("View BilkaToGo fees ↗")}
       </a>
     </small>
   {:else if seller === "nemlig"}
     <small>
-      {translate("Prisen varierer med adresse og tidspunkt.")}
+      {translate("Price varies by address and time.")}
       <a
         href="https://www.nemlig.com/kundeservice/levering"
         target="_blank"
         rel="noreferrer"
       >
-        {translate("Se levering hos Nemlig ↗")}
+        {translate("See Nemlig delivery ↗")}
       </a>
     </small>
   {/if}
   <small>
     {translate(
-      "Gemmes kun på denne enhed og i din personlige offlinekopi. Tjek minimumskøb hos butikken.",
+      "Saved only on this device and in your personal offline copy. Check minimum orders with the store.",
     )}
   </small>
 </details>

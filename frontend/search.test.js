@@ -12,7 +12,16 @@ import {
 import { compareBasket } from "./src/basketComparison.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cost, gauge, lineDetail, lookup, norm } from "./src/search.js";
+import { readdirSync, readFileSync } from "node:fs";
+import danish from "./src/da.json" with { type: "json" };
+import {
+  comparisonCategory,
+  cost,
+  gauge,
+  lineDetail,
+  lookup,
+  norm,
+} from "./src/search.js";
 
 import { packOptions, packAddition } from "./src/packs.js";
 import { piecePath, pieceRequest, readPieces } from "./src/packs.js";
@@ -43,6 +52,32 @@ const box = {
   name: "8 dåser",
   pieces: 8,
 };
+test("literal English interface labels have Danish translations", () => {
+  const root = new URL("./src/", import.meta.url);
+  const missing = [];
+  for (const file of readdirSync(root, { recursive: true })) {
+    if (!/\.(svelte|js)$/.test(file)) continue;
+    const source = readFileSync(new URL(file, root), "utf8");
+    const calls = /\b(?:translate|t)\(\s*("(?:[^"\\]|\\.)*")\s*[,)]/g;
+    for (const [, literal] of source.matchAll(calls)) {
+      const label = JSON.parse(literal).trim();
+      if (label && !Object.hasOwn(danish, label)) missing.push([file, label]);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test("English categories keep catalogue queries independent of the UI language", () => {
+  const { name, query, unit } = comparisonCategory({ kind: "onion" });
+  assert.deepEqual([name, query, unit], ["Onions", "Løg", "per kg"]);
+  assert.equal(danish[name], "Løg");
+  assert.equal(danish[unit], "pr. kg");
+  assert.equal(querySpec(query).kind, "onion");
+  const t = (text) => text.replace(text.trim(), danish[text.trim()]);
+  const eggs = { kind: "egg", packCount: 6, price: 1800 };
+  assert.equal(amount(eggs, t), "6 stk.");
+  assert.equal(unavailable({ limit: 3 }, 4, "", t), "Maks. 3 stk.");
+});
 test("individual drink links keep the count distinct from whole packs", () => {
   const selected = { ...can, kind: "monster", flavour: "Ultra White" };
   const parse = (raw) => readPieces(new URLSearchParams(raw));
@@ -74,8 +109,8 @@ test("individual drink links keep the count distinct from whole packs", () => {
 });
 test("cordial yield is labelled independently of the bottle volume", () => {
   const bottle = { preparedMl: 5000, qty: 500, unit: "ml" };
-  assert.equal(lineDetail(bottle), "500 ml · Giver 5 l blandet");
-  assert.equal(lineDetail({ ...bottle, qty: 0 }), "Giver 5 l blandet");
+  assert.equal(lineDetail(bottle), "500 ml · Makes 5 l diluted");
+  assert.equal(lineDetail({ ...bottle, qty: 0 }), "Makes 5 l diluted");
 });
 test("eight singles versus a pack, including offer ceilings", () => {
   assert.deepEqual(
@@ -783,7 +818,7 @@ test("pack additions account for an existing basket and never double a seller's 
     { ...index, b: box },
     {},
   );
-  assert.match(conflict.reason, /Samme vare/);
+  assert.match(conflict.reason, /This item from the same store/);
   assert.equal(conflict.next, null);
   const different = { ...index, previous: { ...other, store: "B" } };
   assert.deepEqual(
@@ -902,8 +937,8 @@ test("Egg carton sizes are comparable per egg, unknown counts stay last", () => 
   const rows = [six, unknown, ten];
   assert.deepEqual(lookup(rows, "æg", "unit", ["A"]), [ten, six, unknown]);
   assert.equal(rate(unknown), Infinity);
-  assert.equal(unit(ten), "2,00 kr./stk.");
-  assert.equal(amount(six), "6 stk.");
+  assert.equal(unit(ten), "2,00 kr./pcs.");
+  assert.equal(amount(six), "6 pcs.");
   assert.deepEqual(
     searchFacets(rows, "æg").sizes.map(([key]) => key),
     ["6eggs", "10eggs"],
@@ -1365,11 +1400,11 @@ test("home page spreads offers across shops, respects filters and avoids stale c
       ["20261101", 1300],
     ],
   };
-  assert.equal(dealBadge(low, "2026-12-20"), "Lav pris");
+  assert.equal(dealBadge(low, "2026-12-20"), "Low price");
   assert.equal(dealBadge(low, "2027-10-25"), "");
   assert.equal(
     dealBadge({ ...low, ends: "2026-12-20" }, "2026-12-20"),
-    "Slutter i dag",
+    "Ends today",
   );
   assert.equal(dealBadge({ ...low, flyer: true }, "2026-12-20"), "");
 });
@@ -2263,7 +2298,7 @@ test("Salling unit rates never display one 330 ml bottle as the full multipack",
     unit: "ml",
     container: "bottle",
   };
-  assert.equal(lineDetail(full), "12 × 330 ml · Flaske");
+  assert.equal(lineDetail(full), "12 × 330 ml · Bottle");
   assert.equal(
     lineDetail({
       ...full,
@@ -2271,7 +2306,7 @@ test("Salling unit rates never display one 330 ml bottle as the full multipack",
       sizeConflict: true,
       ratePack: { count: 12 },
     }),
-    "Tjek pakkestørrelse",
+    "Check pack size",
   );
   assert.equal(
     lineDetail({

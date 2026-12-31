@@ -1,6 +1,7 @@
 <script>
   import { translate, dateLocale } from "./language.svelte.js";
-  import { amount, lineTitle, money } from "./search.js";
+  import { lineTitle, money } from "./search.js";
+  import { amount } from "./display.js";
   import { basketHistory } from "./basket.js";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   let { lines, cart, stores, byCode, settings, day, subtotal, retailers } =
@@ -27,50 +28,50 @@
     <strong>{translate(title)}</strong>
     <div class="entry">
       <span>
-        {multi ? translate("Hver vare billigst") : translate("Laveste pris")}
+        {multi ? translate("Lowest per item") : translate("Lowest price")}
       </span>
       <b>
         {report.independent
           ? money(report.independent.total) + " kr."
-          : translate("Ukendt")}
+          : translate("Unknown")}
       </b>
     </div>
     {#if multi}
       <div class="entry">
-        <span>{translate("Lavest samme dag")}</span>
+        <span>{translate("Same-day low")}</span>
         <b>
           {report.common
             ? money(report.common.total) + " kr."
-            : translate("Ukendt")}
+            : translate("Unknown")}
         </b>
       </div>
       {#if report.common}
         <small>
           {fmt(report.common.day)} · {report.sharedDays}
           {report.sharedDays === 1
-            ? translate("fælles dato")
-            : translate("fælles datoer")}
+            ? translate("shared date")
+            : translate("shared dates")}
         </small>
       {:else if report.independent}
         <small>
-          {translate("Ingen fælles dato med priser på alle varer.")}
+          {translate("No common date with prices for every item.")}
         </small>
       {/if}
     {/if}
     {#if report.missing.length}
       <p>
-        {translate("Der mangler registreringer for")}
+        {translate("Missing observations for")}
         {report.missing.map(lineTitle).join(", ")}.
       </p>
     {:else}
       <button
         aria-expanded={detail === key}
-        aria-label={translate("Se prisgrundlag · ") + title}
+        aria-label={translate("View evidence · ") + translate(title)}
         onclick={() => (detail = detail === key ? "" : key)}
       >
         {detail === key
-          ? translate("Skjul priser")
-          : translate("Se priser og datoer")}
+          ? translate("Hide prices")
+          : translate("View prices and dates")}
         <ChevronDown size={16} />
       </button>
       {#if detail === key}
@@ -85,7 +86,7 @@
               </span>
               {#if multi && report.common}
                 <span>
-                  {translate("Fælles dato ·")}
+                  {translate("Shared date ·")}
                   {point.packs} × {money(report.common.lines[j].price)} kr. · {retailers[
                     report.common.lines[j].row.store
                   ]}
@@ -99,33 +100,33 @@
   </div>
 {/snippet}
 
-<section aria-label={translate("Kurvens prishistorik")}>
+<section aria-label={translate("Basket price history")}>
   <div class="period">
-    <strong>{translate("Historisk laveste")}</strong>
-    <select aria-label={translate("Historisk periode")} bind:value={days}>
+    <strong>{translate("Historical low")}</strong>
+    <select aria-label={translate("History period")} bind:value={days}>
       {#each [30, 60, 120, 365] as n}<option value={n}>
           {n}
-          {translate("dage")}
+          {translate("days")}
         </option>{/each}
     </select>
   </div>
   <div class="entry today">
-    <span>{translate("Din kurv nu")}</span><strong>
+    <span>{translate("Basket now")}</span><strong>
       {money(subtotal)} kr.
     </strong>
   </div>
   <div class="columns">
-    {@render result("chosen", "Kurvens butikker", chosen)}
-    {@render result("cross", "På tværs af butikker", cross)}
+    {@render result("chosen", "Basket stores", chosen)}
+    {@render result("cross", "Across stores", cross)}
   </div>
   <p>
     {#if multi}
       {translate(
-        "Den laveste pris for hver vare kan være fra forskellige dage. Samme dag kræver en registrering for alle varer på én dato.",
+        "Individual lows can come from different days. Same-day comparisons require all items recorded on one date.",
       )}
     {/if}
     {translate(
-      "Vi har kun registrerede prisændringer. Der kan mangle dage. På tværs følger vi samme vare eller stregkode i de valgte butikker. Alle beløb er før pant og tillæg. Kun dagens beløb tager højde for kendte købsgrænser og mængderabatter.",
+      "Only recorded price changes are available. Dates may be missing. We track the same item or barcode across selected stores. Amounts exclude deposits and fees. Only today’s total accounts for known limits and volume discounts.",
     )}
   </p>
 </section>

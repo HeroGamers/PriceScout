@@ -13,10 +13,10 @@
 </script>
 
 {#if known.length}
-  <section aria-label={translate("Tidligere prisfald")} class="drops">
+  <section aria-label={translate("Past price drops")} class="drops">
     <h4>
-      {translate("Tidligere prisfald")}
-      <small>{translate("Seneste 365 dage")}</small>
+      {translate("Past price drops")}
+      <small>{translate("Last 365 days")}</small>
     </h4>
     {#if cross}
       {#each known as row}
@@ -24,56 +24,56 @@
           <span>
             {stores[row.store]}<small>
               {row.drops.count}
-              {translate("prisfald")}
+              {translate("price drops")}
             </small>
           </span><strong>
-            {translate("Typisk")}
+            {translate("Typically")}
             {money(row.drops.typical_low)} kr.
           </strong>
         </div>
       {/each}
     {:else if offer}
       <p>
-        {translate("Ved")}
+        {translate("Across")}
         {offer.count}
-        {translate("afsluttede prisfald var den typiske lave pris")}
+        {translate("completed price drops the typical low was")}
         <b>{money(offer.typical_low)} kr.</b>
-        {#if delta}{translate("Prisen nu er")}
+        {#if delta}{translate("Current price is")}
           <b>
             {money(Math.abs(delta))} kr. {delta < 0
-              ? translate("lavere")
-              : translate("højere")}
+              ? translate("lower")
+              : translate("higher")}
           </b>.
-        {:else}{translate("Prisen nu er den samme.")}{/if}
+        {:else}{translate("Current price is the same.")}{/if}
       </p>
       <p>
-        {translate("Seneste fald begyndte")}
-        {fmt(offer.last_start)}{translate(". Der gik typisk")}
+        {translate("Last drop started")}
+        {fmt(offer.last_start)}{translate(". Typical gap was")}
         {String(offer.median_interval_days).replace(".", ",")}
-        {translate("dage mellem prisfaldene.")}
+        {translate("days between price drops.")}
       </p>
       {#if offer.estimate}
         <p class="estimate">
           <strong>
-            {translate("Muligt prisfald ·")}
+            {translate("Possible price drop ·")}
             {fmt(offer.estimate.from)} – {fmt(offer.estimate.through)}
           </strong>
           {translate(
-            "Skøn ud fra gentagne prisfald. Butikken har ikke bekræftet et tilbud.",
+            "Estimate based on recurring drops. No offer confirmed by the store.",
           )}
         </p>
       {/if}
     {/if}
     <details>
-      <summary>{translate("Sådan finder vi prisfaldene")}</summary>
+      <summary>{translate("How we identify price drops")}</summary>
       <p>
         {translate(
-          "Vi måler fald på mindst 15 % efterfulgt af en stigning til mindst 95 % af udgangsprisen inden for 35 dage. Den typiske lave pris er medianen af periodernes laveste priser. Vi kræver fem afsluttede fald hos samme butik i det seneste år. Tallene bygger på registrerede prisændringer. Der kan mangle perioder.",
+          "We count drops of at least 15% that recover to 95% of the starting price within 35 days. Typical low is the median of those lows. We require five completed drops at the same store over the past year. Recorded changes may have gaps.",
         )}
       </p>
       {#if offer?.estimate}<p>
           {translate(
-            "Et skøn kræver mindst syv fald. Af de seneste seks til otte mellemrum må højst ét afvige mere end tre dage fra det typiske mellemrum.",
+            "Estimates require seven drops. At most one of the last six to eight intervals may differ from the typical gap by over three days.",
           )}
         </p>{/if}
     </details>

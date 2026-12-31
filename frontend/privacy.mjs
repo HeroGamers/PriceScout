@@ -49,15 +49,13 @@ try {
   const keys = () => page.evaluate(() => Object.keys(localStorage));
   assert.deepEqual(await keys(), []);
   const dialog = page.locator("dialog[open]");
-  const open = () => page.getByRole("button", { name: /Butikker ·/ }).click();
+  const open = () => page.getByRole("button", { name: /Stores ·/ }).click();
   await open();
-  await dialog
-    .getByText("Privatliv og produktbilleder", { exact: true })
-    .click();
-  await dialog.getByLabel("Vis produktbilleder").uncheck();
+  await dialog.getByText("Privacy and product images", { exact: true }).click();
+  await dialog.getByLabel("Show product images").uncheck();
   assert.deepEqual(await keys(), ["ps-photos"]);
   await dialog.locator(".branches > summary").click();
-  const input = dialog.getByLabel("Postnummer eller by");
+  const input = dialog.getByLabel("Postcode or city");
   const api = async (place) =>
     (
       await page.request.get(
@@ -71,7 +69,7 @@ try {
     assert.equal(await dialog.locator(".chain").count(), d.stores.length);
     assert.match(
       await dialog.locator(".branches [role=status]").innerText(),
-      new RegExp("^" + d.total + " butikker"),
+      new RegExp("^" + d.total + " stores"),
     );
   }
   await dialog.locator(".chain summary").first().click();
@@ -88,7 +86,7 @@ try {
     page.evaluate(() => JSON.parse(localStorage.getItem("ps-stores")).sort());
   await dialog.locator(".branches .solid").click();
   assert.deepEqual(await selected(), data.stores);
-  await dialog.getByRole("button", { name: "Vis varer" }).click();
+  await dialog.getByRole("button", { name: "Show products" }).click();
   assert.ok(
     !requests.some(
       (url) =>

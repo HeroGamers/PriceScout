@@ -6,26 +6,47 @@ import soft from "../../shared/dk-softdrinks.json" with { type: "json" };
 // These are broad comparisons the shopper explicitly opens. They never
 // supply evidence for a barcode match or a basket substitution.
 const terms = vocabulary([...Object.keys(staples), ...Object.keys(beverages)]);
+// The displayed category and the search term can differ. Keep catalogue
+// queries stable when the shopper switches interface languages.
 const groups = {
-  beef: "Hakket oksekød",
-  "asparagus-tips": "Aspargessnitter",
-  asparagus: "Asparges på dåse",
-  monster: "Monster",
-  "pepsi-max": "Pepsi Max",
-  cola: "Cola",
-  pepsi: "Cola",
-  energy: "Energidrikke",
-  coffee: "Kaffe",
-  butter: "Smør",
-  beer: "Øl",
-  "beer-free": "Alkoholfri øl",
-  spirits: "Spiritus",
+  beef: ["Minced beef", "Hakket oksekød"],
+  "asparagus-tips": ["Asparagus cuts", "Aspargessnitter"],
+  asparagus: ["Canned asparagus", "Asparges på dåse"],
+  monster: ["Monster"],
+  "pepsi-max": ["Pepsi Max"],
+  cola: ["Cola"],
+  pepsi: ["Cola"],
+  energy: ["Energy drinks", "Energidrikke"],
+  coffee: ["Coffee", "Kaffe"],
+  butter: ["Butter", "Smør"],
+  beer: ["Beer", "Øl"],
+  "beer-free": ["Alcohol-free beer", "Alkoholfri øl"],
+  spirits: ["Spirits", "Spiritus"],
+  rice: ["Rice", "Ris"],
+  noodles: ["Noodles", "Nudler"],
+  "coconut-milk": ["Coconut milk", "Kokosmælk"],
+  "soy-sauce": ["Soy sauce", "Sojasauce"],
+  egg: ["Eggs", "Æg"],
+  milk: ["Milk", "Mælk"],
+  chicken: ["Chicken", "Kylling"],
+  oats: ["Oats", "Havregryn"],
+  sugar: ["Sugar", "Sukker"],
+  flour: ["Wheat flour", "Hvedemel"],
+  pear: ["Pear", "Pære"],
+  avocado: ["Avocado"],
+  banana: ["Banana", "Banan"],
+  apple: ["Apple", "Æble"],
+  potato: ["Potatoes", "Kartofler"],
+  carrot: ["Carrot", "Gulerod"],
+  cucumber: ["Cucumber", "Agurk"],
+  onion: ["Onions", "Løg"],
+  tomato: ["Tomato", "Tomat"],
+  "canned-tomato": ["Canned tomatoes", "Tomater på dåse"],
+  pasta: ["Pasta"],
+  "rye-bread": ["Rye bread", "Rugbrød"],
 };
 for (const [kind, brand] of Object.entries(soft.brands))
-  groups[kind] = brand.name;
-for (const [label, [kind, subtype]] of Object.entries(staples))
-  if (!subtype && !Object.hasOwn(groups, kind))
-    groups[kind] = label[0].toUpperCase() + label.slice(1);
+  groups[kind] = [brand.name];
 export function comparisonCategory(item) {
   if (!item || !Object.hasOwn(groups, item.kind)) return null;
   const volume = [
@@ -42,9 +63,12 @@ export function comparisonCategory(item) {
     "beer-free",
     "spirits",
   ].includes(item.kind);
+  const [name, query = name] =
+    item.kind === "spirits" && item.form ? [item.form] : groups[item.kind];
   return {
-    name: item.kind === "spirits" && item.form ? item.form : groups[item.kind],
-    unit: item.kind === "egg" ? "pr. æg" : volume ? "pr. liter" : "pr. kg",
+    name,
+    query,
+    unit: item.kind === "egg" ? "per egg" : volume ? "per litre" : "per kg",
   };
 }
 
@@ -69,7 +93,7 @@ const priceFormat = new Intl.NumberFormat("da-DK", {
 export const money = (n) => priceFormat.format(n / 100);
 export const title = (i) => i.name.split(" · ")[0];
 export const containerName = (i) =>
-  i.container === "can" ? "Dåse" : i.container === "bottle" ? "Flaske" : "";
+  i.container === "can" ? "Can" : i.container === "bottle" ? "Bottle" : "";
 export const norm = (s) =>
   s
     .toLowerCase()
@@ -79,9 +103,11 @@ export const norm = (s) =>
     .replace(/[^a-z0-9æøå]+/g, " ")
     .trim();
 const num = new Intl.NumberFormat("da-DK", { maximumFractionDigits: 3 });
-export function amount(i) {
+export function amount(i, translate = (s) => s) {
   if (i.kind === "egg")
-    return i.packCount && !i.sizeConflict ? i.packCount + " stk." : "";
+    return i.packCount && !i.sizeConflict
+      ? i.packCount + translate(" pcs.")
+      : "";
   if (!i.qty || i.sizeConflict) return "";
   if (
     i.packCount > 1 &&
@@ -141,12 +167,13 @@ function secondaryDrinkName(i) {
   return second;
 }
 export function lineDetail(i, translate = (s) => s) {
-  if (i.ratePack && i.sizeConflict) return translate("Tjek pakkestørrelse");
+  if (i.ratePack && i.sizeConflict) return translate("Check pack size");
+  const size = amount(i, translate);
   if (i.kind === "beer" || i.kind === "beer-free" || i.kind === "spirits") {
     return [
-      amount(i),
+      size,
       i.abv != null ? (i.abv === 0 ? "0,0" : num.format(i.abv)) + " %" : "",
-      i.kind === "beer-free" && i.abv !== 0 ? translate("Alkoholfri") : "",
+      i.kind === "beer-free" && i.abv !== 0 ? translate("Alcohol-free") : "",
       secondaryDrinkName(i),
     ]
       .filter(Boolean)
@@ -154,46 +181,48 @@ export function lineDetail(i, translate = (s) => s) {
   }
   if (i.preparedMl)
     return [
-      amount(i),
-      translate("Giver ") +
+      size,
+      translate("Makes ") +
         num.format(i.preparedMl / 1000) +
-        translate(" l blandet"),
+        translate(" l diluted"),
     ]
       .filter(Boolean)
       .join(" · ");
   if (i.weightBasis === "drained")
     return (
-      amount(i) +
-      translate(" drænet · ") +
+      size +
+      translate(" drained · ") +
       num.format(i.totalWeightG) +
-      translate(" g i alt")
+      translate(" g total")
     );
   if (i.weightBasis === "retailer")
     return (
-      amount(i) +
-      translate(" til kg-pris · ") +
+      size +
+      translate(" for kg price · ") +
       num.format(i.totalWeightG) +
-      translate(" g i alt")
+      translate(" g total")
     );
   if (i.weightBasis === "unknown")
-    return num.format(i.totalWeightG) + translate(" g · Drænet vægt ukendt");
-  if ((i.kind === "pepsi-max" || i.drinkName) && !i.groupOffer && amount(i))
-    return [amount(i), translate(containerName(i))].filter(Boolean).join(" · ");
-  if (i.packSource && amount(i))
-    return [amount(i), translate(containerName(i))].filter(Boolean).join(" · ");
+    return (
+      num.format(i.totalWeightG) + translate(" g · Drained weight unknown")
+    );
+  if ((i.kind === "pepsi-max" || i.drinkName) && !i.groupOffer && size)
+    return [size, translate(containerName(i))].filter(Boolean).join(" · ");
+  if (i.packSource && size)
+    return [size, translate(containerName(i))].filter(Boolean).join(" · ");
   const parts = i.name.split(" · ");
   return !i.flyer &&
     !i.source &&
     ["fotex", "netto", "bilkatogo"].includes(i.store)
-    ? [amount(i), title(i) !== lineTitle(i) ? title(i) : ""]
+    ? [size, title(i) !== lineTitle(i) ? title(i) : ""]
         .filter(Boolean)
         .join(" · ")
-    : parts.slice(1).join(" · ") || amount(i);
+    : parts.slice(1).join(" · ") || size;
 }
 
 export const basis = (i) =>
   i.kind === "egg"
-    ? "stk."
+    ? "pcs."
     : i.rate
       ? i.basis === "ltr"
         ? "l"
@@ -215,9 +244,9 @@ export const rate = (i) =>
         : i.qty
           ? (i.price * 1000) / i.qty
           : Infinity;
-export const unit = (i) =>
+export const unit = (i, translate = (s) => s) =>
   basis(i) && Number.isFinite(rate(i))
-    ? money(rate(i)) + " kr./" + basis(i)
+    ? money(rate(i)) + " kr./" + translate(basis(i))
     : "";
 export function cost(i, n) {
   const atPrice = Math.min(n, i.limit || n);
@@ -525,6 +554,8 @@ export function gauge(hist, current) {
     pointer: pos(current),
     mid,
     level,
-    label: { low: "Lav pris", high: "Høj pris", normal: "Normal pris" }[level],
+    label: { low: "Low price", high: "High price", normal: "Typical price" }[
+      level
+    ],
   };
 }

@@ -39,20 +39,18 @@
   });
 </script>
 
-<section class="to-phone" aria-label={translate("Åbn på telefonen")}>
-  <strong>{translate("Åbn på telefonen")}</strong>
+<section class="to-phone" aria-label={translate("Open on phone")}>
+  <strong>{translate("Open on phone")}</strong>
   {#if !failed}
-    <canvas bind:this={canvas} aria-label={translate("QR-kode til PriceScout")}
+    <canvas bind:this={canvas} aria-label={translate("PriceScout QR code")}
     ></canvas>
   {/if}
   <p>
-    {failed
-      ? translate("Åbn linket")
-      : translate("Scan koden med telefonens kamera")}
-    {translate("på samme Wi-Fi, mens computeren er tændt.")}
+    {failed ? translate("Open link") : translate("Scan with your phone camera")}
+    {translate("on the same Wi-Fi while the computer is on.")}
   </p>
   <input
-    aria-label={translate("Link til telefonen")}
+    aria-label={translate("Phone link")}
     readonly
     value={url}
     onfocus={(e) => e.currentTarget.select()}

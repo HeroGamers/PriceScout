@@ -49,8 +49,8 @@
   }
   function source(key) {
     if (area?.branches[key])
-      return area.branches[key] + translate(" · ekskl. fragt");
-    if (onlineStores.includes(key)) return "Online · ekskl. fragt";
+      return area.branches[key] + translate(" · delivery excluded");
+    if (onlineStores.includes(key)) return "Online · delivery excluded";
     if (
       [
         "365discount",
@@ -61,20 +61,20 @@
         "superbrugsen",
       ].includes(key)
     )
-      return "Avis og udvalgte tilbud";
-    if (["lovbjerg", "bigdollar", "bilka"].includes(key)) return "Tilbudsavis";
-    if (key === "lidl") return "Udvalgte varer";
-    return "Katalog";
+      return "Flyer and selected offers";
+    if (["lovbjerg", "bigdollar", "bilka"].includes(key)) return "Flyer";
+    if (key === "lidl") return "Selected items";
+    return "Catalogue";
   }
 </script>
 
 <div class="chooser">
   <div class="row">
     <h3>
-      {translate("Butikker")}
+      {translate("Stores")}
       <small aria-live="polite">
         {count}
-        {translate("af")}
+        {translate("out of")}
         {available.length}
       </small>
     </h3>
@@ -86,13 +86,13 @@
         onall();
       }}
     >
-      {translate("Vælg alle")}
+      {translate("Select all")}
     </button>
   </div>
   {#if groups.length}
     <div
       class="chips presets"
-      aria-label={translate("Vælg en kædegruppe")}
+      aria-label={translate("Choose a chain group")}
       role="group"
     >
       {#each groups as group}
@@ -111,16 +111,16 @@
       <div>
         <b>
           {hits.size}
-          {hits.size === 1 ? translate("butik") : translate("butikker")}
+          {hits.size === 1 ? translate("store") : translate("stores")}
         </b>
-        {translate("med")}
-        {upcoming ? translate("kommende tilbud på") : translate("fund for")} “{term}”
-        {#if hidden}<strong> · {hidden} {translate("fravalgt")}</strong>{/if}
+        {translate("with")}
+        {upcoming ? translate("upcoming offers for") : translate("matches for")} “{term}”
+        {#if hidden}<strong> · {hidden} {translate("excluded")}</strong>{/if}
       </div>
       {#if hits.size || matchesOnly}
         <label>
           <input type="checkbox" bind:checked={matchesOnly} />
-          {translate("Vis kun butikker med fund")}
+          {translate("Only show stores with matches")}
         </label>
       {/if}
     </div>
@@ -129,8 +129,8 @@
     <Search size={16} />
     <input
       type="search"
-      aria-label={translate("Find butik")}
-      placeholder={translate("Find butik")}
+      aria-label={translate("Find store")}
+      placeholder={translate("Find store")}
       bind:value={query}
       maxlength="60"
     />
@@ -150,27 +150,27 @@
           {#if hits}
             <span class={{ hit: hits.has(key) }}>
               {number.format(hits.get(key) || 0)}
-              {translate("fund")}
+              {translate("matches")}
             </span>
           {:else}
-            {number.format(totals[key] || 0)} {translate("varer")}
+            {number.format(totals[key] || 0)} {translate("items")}
           {/if}
           <small>{translate(source(key))} · {date(dates[key])}</small>
         </span>
       </label>
       <button
         class="only"
-        aria-label={translate("Vælg kun ") + names[key]}
+        aria-label={translate("Only select ") + names[key]}
         onclick={() => only([key])}
       >
-        {translate("Kun")}
+        {translate("Only")}
       </button>
     </div>
   {:else}
     <p role="status">
       {matchesOnly && !query
-        ? translate("Ingen fund. Vis alle butikker for at ændre dit valg.")
-        : translate("Ingen butikker fundet.")}
+        ? translate("No matches. Show all stores to change your selection.")
+        : translate("No stores found.")}
     </p>
   {/each}
 </div>

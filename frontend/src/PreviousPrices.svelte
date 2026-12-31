@@ -47,10 +47,10 @@
 {#if shops.length}
   <section class="previous" aria-live="polite">
     {#if state === "ready" && groups.length}
-      <h3>{translate("Tidligere priser")}</h3>
+      <h3>{translate("Previous prices")}</h3>
       <p>
         {translate(
-          "Historiske priser i valgte butikker. Lagerstatus ukendt. Ved pristjek sender vi kun stregkoden til REMA 1000 og Madpris.",
+          "Past prices at selected stores. Stock unknown. A price check sends only the barcode to REMA 1000 and Madpris.",
         )}
       </p>
       {#each groups as [code, prices] (code)}
@@ -66,10 +66,10 @@
           {/each}
           {#if results[code] === "found"}
             <button class="pill" onclick={() => search(code)}>
-              {translate("Vis aktuelle priser")}
+              {translate("Show current prices")}
             </button>
           {:else if results[code] === "missing"}
-            <p>{translate("Ingen ny pris fundet i dine butikker.")}</p>
+            <p>{translate("No new price found at your stores.")}</p>
           {:else}
             <button
               class="pill"
@@ -77,29 +77,29 @@
               onclick={() => refresh(code)}
             >
               {translate(
-                pending === code ? "Tjekker stregkoden …" : "Tjek pris",
+                pending === code ? "Checking barcode…" : "Check price",
               )}
             </button>
             {#if results[code] === "error"}<p>
                 {translate(
-                  "Pristjek er midlertidigt utilgængeligt. Prøv igen senere.",
+                  "Price check temporarily unavailable. Try again later.",
                 )}
               </p>{/if}
           {/if}
         </div>
       {/each}
     {:else if state === "ready"}
-      <p>{translate("Ingen tidligere priser med stregkode fundet.")}</p>
+      <p>{translate("No previous prices with a barcode found.")}</p>
     {:else}
       <button class="pill" disabled={state === "loading"} onclick={history}>
         {translate(
           state === "loading"
-            ? "Henter tidligere priser …"
-            : "Søg i tidligere priser",
+            ? "Loading previous prices…"
+            : "Search previous prices",
         )}
       </button>
       {#if state === "error"}<p>
-          {translate("Kunne ikke hente tidligere priser.")}
+          {translate("Could not load previous prices.")}
         </p>{/if}
     {/if}
   </section>

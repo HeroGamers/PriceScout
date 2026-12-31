@@ -44,7 +44,14 @@ export function basketPath(cart, done) {
 
 // A second scan must never double the order, re-open checked purchases,
 // apply a second discount to the same barcode or discard another item.
-export function previewBasket(incoming, index, cart, done, settings) {
+export function previewBasket(
+  incoming,
+  index,
+  cart,
+  done,
+  settings,
+  translate = (s) => s,
+) {
   const next = { ...cart };
   const owners = listingReservations(cart, index);
   const reserve = (row) => {
@@ -57,12 +64,13 @@ export function previewBasket(incoming, index, cart, done, settings) {
   for (const { id, count } of incoming) {
     const row = Object.hasOwn(index, id) ? index[id] : undefined;
     const present = cart[id] || 0;
-    let reason = unavailable(row, count, settings.area);
-    if (done.includes(id)) reason = "Allerede købt";
-    else if (present >= count) reason = "Allerede i kurven";
-    else if (row?.member && !settings.member) reason = "Kræver medlemspris";
+    let reason = unavailable(row, count, settings.area, translate);
+    if (done.includes(id)) reason = translate("Already bought");
+    else if (present >= count) reason = translate("Already in the basket");
+    else if (row?.member && !settings.member)
+      reason = translate("Requires membership");
     else if (row && repeatsListing(row, owners))
-      reason = "Samme vare fra butikken er allerede med";
+      reason = translate("This item from the same store is already included");
     const add = reason ? 0 : count - present;
     // A previous quantity may qualify for a different bundle or limit.
     // Show the actual change to this basket, including any new discount.

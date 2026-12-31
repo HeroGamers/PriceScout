@@ -23,23 +23,23 @@
   const title = (n) => names[n].charAt(0).toUpperCase() + names[n].slice(1);
   const count = (m) =>
     m.records
-      ? m.starts.length + translate(" fald")
-      : translate("ingen registreringer");
+      ? m.starts.length + translate(" drops")
+      : translate("no observations");
 </script>
 
 {#if result}
   <details class="season">
-    <summary>{translate("Prisfald måned for måned")}</summary>
+    <summary>{translate("Monthly price drops")}</summary>
     <p>
       {result.count}
-      {translate("afsluttede prisfald fra")}
+      {translate("completed drops from")}
       {short(result.from)}
-      {translate("til")}
+      {translate("to")}
       {short(result.through)}{translate(
-        ". Vælg en måned for at se datoer og laveste priser.",
+        ". Choose a month for dates and lowest prices.",
       )}
     </p>
-    <div role="group" class="months" aria-label={translate("Vælg måned")}>
+    <div role="group" class="months" aria-label={translate("Select month")}>
       {#each byMonth as pair, n}
         <button
           aria-pressed={month === n}
@@ -61,26 +61,26 @@
     </div>
     <small>
       {translate(
-        "Antal fald i de to år, ældste først. En streg betyder, at vi mangler registreringer.",
+        "Drops over two years, oldest first. A dash indicates missing records.",
       )}
     </small>
     <div class="chosen" aria-live="polite">
       {#each byMonth[month] as entry}
         <div>
           <strong>{title(month)} {entry.month.slice(0, 4)}</strong>
-          <span>{entry.records ? count(entry) : translate("Ingen data")}</span>
+          <span>{entry.records ? count(entry) : translate("No data")}</span>
         </div>
         {#each entry.starts as event}
           <div class="event">
-            <span>{translate("Fra")} {fmt(event.day, false)}</span>
-            <b>{translate("Lavest")} {money(event.low)} kr.</b>
+            <span>{translate("From")} {fmt(event.day, false)}</span>
+            <b>{translate("Low")} {money(event.low)} kr.</b>
           </div>
         {/each}
       {/each}
     </div>
     <small>
       {translate(
-        "Hvert fald tæller i den måned, det begyndte. Vi ser på 24 hele måneder med mindst 35 dage til at registrere en efterfølgende stigning. Der kan mangle priser. Tidligere fald garanterer ikke et nyt tilbud.",
+        "Drops count in the month they started. We use 24 full months allowing at least 35 days to observe recovery. Prices may be missing. Past drops cannot guarantee future offers.",
       )}
     </small>
   </details>

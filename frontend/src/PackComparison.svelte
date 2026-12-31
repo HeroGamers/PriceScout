@@ -3,7 +3,8 @@
   import { untrack } from "svelte";
   import Plus from "@lucide/svelte/icons/plus";
   import Share from "./Share.svelte";
-  import { amount, money, containerName } from "./search.js";
+  import { money, containerName } from "./search.js";
+  import { amount } from "./display.js";
   import {
     packOptions,
     packAddition,
@@ -86,7 +87,9 @@
   const visible = $derived(
     prices
       .slice(0, more ? prices.length : 1)
-      .map((plan) => packAddition(plan, cart, done, index, settings)),
+      .map((plan) =>
+        packAddition(plan, cart, done, index, settings, translate),
+      ),
   );
   const cheapestSingle = $derived(
     prices.find((p) => p.parts.length === 1 && p.parts[0].i.pieces === 1),
@@ -102,11 +105,13 @@
   const label = (p) =>
     p.parts
       .map(({ i, n }) =>
-        i.pieces === 1 ? singleText(n) : n + " × " + i.pieces + "-pak",
+        i.pieces === 1
+          ? singleText(n)
+          : n + " × " + i.pieces + translate("-pack"),
       )
       .join(" + ");
   const singleText = (n) =>
-    n === 1 ? translate("1 løs") : n + translate(" løse");
+    n === 1 ? translate("1 single") : n + translate(" singles");
 </script>
 
 <details
@@ -121,35 +126,34 @@
 >
   <summary>
     <span>
-      {onpieces ? translate("Løse eller pakker?") : request.label} · {ml ===
-      1500
-        ? translate("1,5 l")
+      {onpieces ? translate("Singles or packs?") : request.label} · {ml === 1500
+        ? translate("1.5 l")
         : ml + " ml"}{request.container === "bottle"
-        ? translate(" · Flaske")
+        ? translate(" · Bottle")
         : request.container === "can"
-          ? translate(" · Dåse")
+          ? translate(" · Can")
           : ""}
     </span>
     <span class="hint">
       {onpieces
-        ? target + translate(" stk.")
-        : translate("Løse eller pakker?")}{#if prices.length}{" "}
+        ? target + translate(" pcs.")
+        : translate("Singles or packs?")}{#if prices.length}{" "}
         {money(prices[0].total / target)}
-        {translate("kr./stk. ved kendt variant")}{/if}
+        {translate("kr. each for known variant")}{/if}
     </span>
   </summary>
   {#if onpieces}
     <p>
       {request.label}
-      {translate("· Vælg antal enkelte drikke, også når de sælges i pakker.")}
+      {translate("· Choose individual drinks, including those sold in packs.")}
     </p>
   {/if}
   {#if request.volumes.length > 1}
     <div class="row">
-      <label for="volume">{translate("Pr. stk.")}</label>
+      <label for="volume">{translate("Each")}</label>
       <select
         id="volume"
-        aria-label={translate("Volumen pr. stk.")}
+        aria-label={translate("Volume per item")}
         value={ml}
         onchange={(e) => {
           volume = Number(e.currentTarget.value);
@@ -159,7 +163,7 @@
       >
         {#each request.volumes as v}
           <option value={v}>
-            {v === 1500 ? translate("1,5 l") : v + " ml"}
+            {v === 1500 ? translate("1.5 l") : v + " ml"}
           </option>
         {/each}
       </select>
@@ -167,7 +171,7 @@
   {/if}
   {#if !request.container && (types.size > 1 || current)}
     <div class="row">
-      <label for={uid + "-pack-type"}>{translate("Emballage")}</label>
+      <label for={uid + "-pack-type"}>{translate("Packaging")}</label>
       <select
         id={uid + "-pack-type"}
         value={current}
@@ -177,19 +181,19 @@
           onpieces?.({ count: target, container: packaging });
         }}
       >
-        <option value="">{translate("Alle")}</option>
-        <option value="can">{translate("Dåser")}</option>
-        <option value="bottle">{translate("Flasker")}</option>
+        <option value="">{translate("All")}</option>
+        <option value="can">{translate("Cans")}</option>
+        <option value="bottle">{translate("Bottles")}</option>
       </select>
     </div>
   {/if}
   <div class="row">
-    <label for={uid + "-piece-count"}>{translate("Hvor mange?")}</label>
+    <label for={uid + "-piece-count"}>{translate("How many?")}</label>
     <select
       id={uid + "-piece-count"}
       aria-label={request.family.startsWith("monster ")
-        ? translate("Antal dåser")
-        : translate("Antal stk.")}
+        ? translate("Number of cans")
+        : translate("Quantity")}
       value={target}
       onchange={(e) => {
         count = Number(e.currentTarget.value);
@@ -202,25 +206,25 @@
           {n}
           {request.family.startsWith("monster ")
             ? n === 1
-              ? translate("dåse")
-              : translate("dåser")
-            : translate("stk.")}
+              ? translate("can")
+              : translate("cans")
+            : translate("pcs.")}
         </option>
       {/each}
     </select>
   </div>
   {#if saving !== null}
     <p>
-      {#if saving === 0}{translate("Løse og pakke koster det samme.")}
+      {#if saving === 0}{translate("Singles and packs cost the same.")}
       {:else}<b>
-          {saving > 0 ? translate("Pakken") : translate("Løse")}
-          {translate("sparer")}
+          {saving > 0 ? translate("Pack") : translate("Singles")}
+          {translate("save")}
           {money(Math.abs(saving))} kr.
         </b>{/if}
       {singleText(target)}
-      {translate("fra")}
+      {translate("from")}
       {money(cheapestSingle.total)}
-      {translate("kr. hos")}
+      {translate("kr. at")}
       {retailers[cheapestSingle.store]}.
     </p>
   {/if}
@@ -232,80 +236,82 @@
           <button
             disabled={part.i.id === anchor?.id}
             onclick={() => onselect(part.i)}
-            aria-label={translate("Se ") +
+            aria-label={translate("See ") +
               amount(part.i) +
-              translate(" hos ") +
+              translate(" at ") +
               retailers[plan.store]}
           >
             {part.i.pieces === 1
               ? singleText(part.n)
               : part.i.minimumUnits
-                ? part.n + " × " + part.i.pieces + translate(" stk. (min.)")
-                : part.n + " × " + part.i.pieces + translate("-pak")}{part.i
+                ? part.n + " × " + part.i.pieces + translate(" units (min.)")
+                : part.n + " × " + part.i.pieces + translate("-pack")}{part.i
               .member
-              ? translate(" · Medlem")
+              ? translate(" · Member")
               : ""}
           </button>
           {#if !request.container && !request.family.startsWith("monster ") && part.i.container}<small>
               {translate(containerName(part.i))}
             </small>{/if}
           {#if part.i.preorder}<small>
-              {translate("Forudbestilling")}
+              {translate("Preorder")}
             </small>{/if}
         {/each}
       </div>
       <div class="values">
         <strong>{money(plan.total)} kr.</strong><span>
           {money(plan.total / target)}
-          {translate("kr./stk.")}
+          {translate("kr./item")}
         </span>
         {#if plan.fee}<span>
-            {translate("Heraf")}
+            {translate("Including")}
             {money(plan.fee)}
-            {translate("kr. i tillæg")}
+            {translate("kr. in fees")}
           </span>{/if}
         <span>
           {plan.pant === null
-            ? translate("Pant ukendt")
+            ? translate("Unknown deposit")
             : plan.pant === 0
-              ? translate("Uden dansk pant")
-              : "+ " + money(plan.pant) + translate(" kr. pant")}
+              ? translate("No Danish deposit")
+              : "+ " + money(plan.pant) + translate(" kr. deposit")}
         </span>
         {#if plan.pant > 0}<span class="checkout">
             {money(plan.checkout)}
-            {translate("kr. inkl. pant")}
+            {translate("kr. incl. deposit")}
           </span>{/if}
         {#if plan.parts.some((part) => part.i.expectedDeposit)}<small>
-            {translate("Tjek pant")}
+            {translate("Check deposit")}
           </small>
         {:else if plan.parts.some((part) => part.i.depositSource === "pant-rate")}<small>
-            {translate("Beregnet pant")}
+            {translate("Estimated deposit")}
           </small>{/if}
       </div>
       <button
         class="add"
         disabled={!next}
-        aria-label={translate("Læg ") +
+        aria-label={translate("Put ") +
           label(plan) +
-          translate(" fra ") +
+          translate(" from ") +
           retailers[plan.store] +
-          translate(" i kurven")}
+          translate(" in the basket")}
         onclick={() => next && onapply(next)}
       >
         <Plus size={17} />
       </button>
     </div>
-    {#if !next}<small>{reason} {translate("· Tjek kurven.")}</small>
+    {#if !next}<small>{reason} {translate("· Check basket.")}</small>
     {:else if change !== plan.total}<small>
-        {translate("Med varerne i din kurv ændres prisen med")}
+        {translate("Including your basket changes the price by")}
         {money(change)}
-        {translate("kr. før pant. Mængderabat og købsgrænser gælder samlet.")}
+        {translate(
+          "kr. before deposit. Discounts and limits apply to the combined quantity.",
+        )}
       </small>{/if}
   {:else}
     <p>
-      {translate("Ingen kendt kombination med præcis")}
+      {translate("No known combination of exactly")}
       {target}
-      {translate("stk. i én butik.")}
+      {translate("units at one store.")}
     </p>
   {/each}
   {#if prices.length > 1}<button
@@ -314,8 +320,8 @@
       onclick={() => (more = !more)}
     >
       {more
-        ? translate("Vis færre")
-        : translate("Vis alle ") + prices.length + translate(" muligheder")}
+        ? translate("Show fewer")
+        : translate("Show all ") + prices.length + translate(" options")}
     </button>{/if}
   {#if url}
     <div class="pack-share">
@@ -335,36 +341,36 @@
   {/if}
   <small>
     {#if includesFees}{translate(
-        "Sorteret før pant. Dine tillæg er medregnet én gang for nye butikker.",
-      )}{:else}{translate("Sorteret før pant og levering.")}{/if}
+        "Sorted before deposits. Fees counted once per new store.",
+      )}{:else}{translate("Sorted before deposits and delivery.")}{/if}
     {translate(
-      "Én butik ad gangen. Kun kendt variant og antal. Tryk på pakningen for at se varen.",
+      "One store at a time. Known variant and quantity only. Tap a pack to view it.",
     )}
   </small>
   {#if ads.length}
-    <section class="adverts" aria-label={translate("Tilbudsaviser")}>
-      <strong>{translate("I avisen · Tjek variant")}</strong>
+    <section class="adverts" aria-label={translate("Flyers")}>
+      <strong>{translate("In flyer · Check variant")}</strong>
       {#each ads as group}
         <div>
           <strong>
             {target}
-            {translate("stk. for")}
+            {translate("for")}
             {money(group[0].price)} kr.
           </strong>
           {#if group[0].member}
-            {translate("· Medlem")}{/if}
+            {translate("· Member")}{/if}
           <small>
             {money(group[0].price / target)}
-            {translate("kr./stk.")}
+            {translate("kr./item")}
             {#if group[0].deposit}
-              · + {money(group[0].deposit)} {translate("kr. pant")}{:else}
-              {translate("· Pant ukendt")}{/if}
+              · + {money(group[0].deposit)} {translate("kr. deposit")}{:else}
+              {translate("· Unknown deposit")}{/if}
           </small>
           <div class="sources">
             {#each group as i}
               <button
                 onclick={() => onselect(i)}
-                aria-label={translate("Se tilbud fra ") + retailers[i.store]}
+                aria-label={translate("See offers from ") + retailers[i.store]}
               >
                 {retailers[i.store]}
               </button>

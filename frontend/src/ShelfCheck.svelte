@@ -1,6 +1,7 @@
 <script>
   import { translate } from "./language.svelte.js";
-  import { amount, codeKey, money } from "./search.js";
+  import { codeKey, money } from "./search.js";
+  import { amount } from "./display.js";
   import { channel } from "./filters.js";
   import {
     knownPant,
@@ -72,16 +73,16 @@
     const next = saveCheck(checks, { item, code, label, store, day, quote });
     if (next === checks) return;
     message = onchange(next)
-      ? "Gemt under Gemte."
-      : "Kun gemt i denne fane. Browseren kan ikke gemme priser.";
+      ? "Saved under Saved."
+      : "Saved in this tab only. Browser storage unavailable.";
   }
 </script>
 
 {#if codes.length}
   <details class="shelf">
     <summary>
-      {translate("Tjek hyldepris")}{recent.length
-        ? " · " + recent.length + translate(" gemt")
+      {translate("Check shelf price")}{recent.length
+        ? " · " + recent.length + translate(" saved")
         : ""}
     </summary>
     <form
@@ -93,9 +94,9 @@
     >
       {#if codes.length > 1}
         <label>
-          {translate("Stregkode på pakken")}
+          {translate("Barcode on pack")}
           <select required bind:value={selectedCode}>
-            <option value="">{translate("Vælg stregkode")}</option>
+            <option value="">{translate("Choose barcode")}</option>
             {#each codes as c}<option value={c}>{c}</option>{/each}
           </select>
         </label>
@@ -104,21 +105,21 @@
       {/if}
       <div class="price">
         <label>
-          {translate("Samlet pris i kr.")}
+          {translate("Total in kr.")}
           <input
             bind:value={price}
             maxlength="8"
-            placeholder={translate("Fx 9,95")}
+            placeholder={translate("E.g. 9.95")}
             inputmode="decimal"
             autocomplete="off"
             required
           />
         </label>
         <label>
-          {translate("Pakker")}
+          {translate("Packs")}
           <input
             bind:value={packs}
-            aria-label={translate("Pakker på hyldeskiltet")}
+            aria-label={translate("Packs on shelf label")}
             type="number"
             step="1"
             min="1"
@@ -131,64 +132,66 @@
       {#if pant}
         <label class="pant">
           <input type="checkbox" bind:checked={includesPant} />
-          {translate("Prisen er inkl.")}
+          {translate("Price includes")}
           {money(pant)}
-          {translate("kr. pant pr. pakke")}
+          {translate("kr. deposit per pack")}
         </label>
       {:else}
-        <p>{translate("Indtast beløbet uden eventuel pant.")}</p>
+        <p>{translate("Enter price excluding deposit.")}</p>
       {/if}
       <div aria-live="polite">
         {#if quote}
           <div class="estimate">
             <strong>
               {money(quote.perPack)}
-              {translate("kr./pk.")}{quote.rate ? " · " + quote.rate : ""}
+              {translate("kr./pack")}{quote.rate ? " · " + quote.rate : ""}
             </strong>
             {#if quote.best}
               <b>
                 {delta
                   ? money(Math.abs(delta)) +
                     " kr. " +
-                    (delta < 0 ? translate("billigere") : translate("dyrere"))
-                  : translate("Samme pris")}
-                {delta ? translate("end") : translate("som")}
-                {translate("billigste match")}
+                    (delta < 0
+                      ? translate("cheaper")
+                      : translate("more expensive"))
+                  : translate("Same price")}
+                {delta ? translate("than") : translate("as")}
+                {translate("cheapest match")}
               </b>
               {#each [quote.best, quote.physical].filter(Boolean) as offer}
                 <p>
                   {retailers[offer.row.store]}{channel(offer.row) === "online"
                     ? " online"
-                    : ""}{offer.row.member ? translate(" · Medlem") : ""} · {money(
+                    : ""}{offer.row.member ? translate(" · Member") : ""} · {money(
                     offer.total,
                   )} kr. for {packs}
-                  {packs === 1 ? translate("pakke") : translate("pakker")}
+                  {packs === 1 ? translate("pack") : translate("packs")}
                 </p>
               {/each}
               <small>
                 {translate(
-                  "Samme stregkode i dine valgte butikker. Før pant og gebyrer.",
+                  "Same barcode at your selected stores. Before deposit and fees.",
                 )}
               </small>
             {:else if item}
               <p>
                 {translate(
-                  "Ingen sikker pris for det antal i dine valgte butikker.",
+                  "No reliable price for this quantity at selected stores.",
                 )}
               </p>
             {/if}
             {#if quote.typical}
               <p>
-                {translate("Typisk lav pris hos")}
+                {translate("Typical low at")}
                 {retailers[item.store]} · {money(quote.typical)}
-                {translate("kr./pk. ved tidligere prisfald.")}
+                {translate("kr./pack during past drops.")}
               </p>
             {/if}
           </div>
         {:else if code && price}
           <small>
             {translate(
-              "Brug 1–999 pakker og et positivt beløb efter pant med højst to decimaler.",
+              "Use 1–999 packs and a positive amount after deposit with up to two decimals.",
             )}
           </small>
         {/if}
@@ -196,41 +199,43 @@
       {#if quote}
         {#if !item}
           <label>
-            {translate("Varenavn (valgfrit)")}
+            {translate("Product name (optional)")}
             <input
               bind:value={label}
               maxlength="72"
               autocomplete="off"
-              placeholder={translate("Fx Havregryn, 1 kg")}
+              placeholder={translate("E.g. Havregryn, 1 kg")}
             />
           </label>
         {/if}
         <label>
-          {translate("Butik på hyldeskiltet")}
+          {translate("Store on shelf label")}
           <select required bind:value={store}>
-            <option value="">{translate("Vælg butik")}</option>
+            <option value="">{translate("Choose store")}</option>
             {#each physical as key}<option value={key}>
                 {retailers[key]}
               </option>{/each}
           </select>
         </label>
         <button class="pill primary" disabled={!store || justSaved}>
-          {justSaved ? translate("Hyldepris gemt") : translate("Gem hyldepris")}
+          {justSaved
+            ? translate("Shelf price saved")
+            : translate("Save shelf price")}
         </button>
         {#if message && justSaved}<span role="status">
             {translate(message)}
           </span>{/if}
         <small>
-          {translate("De seneste")}
+          {translate("Latest")}
           {shelfLimit}
           {translate(
-            "gemmes kun i din browser og din personlige offlinekopi. De ændrer ikke priser eller kurv.",
+            "are saved only in your browser and personal offline copy. Prices and basket stay unchanged.",
           )}
         </small>
       {/if}
     </form>
     {#if recent.length}
-      <h4>{translate("Dine hyldepriser før pant")}</h4>
+      <h4>{translate("Your shelf prices before deposit")}</h4>
       <CheckLog rows={recent} {retailers} {date} {onremove} />
     {/if}
   </details>

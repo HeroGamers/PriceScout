@@ -6,7 +6,8 @@
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Check from "@lucide/svelte/icons/check";
   import { translate as t } from "./language.svelte.js";
-  import { money, lineTitle, amount } from "./search.js";
+  import { money, lineTitle } from "./search.js";
+  import { amount } from "./display.js";
   import { channel } from "./filters.js";
   import { compareBasket } from "./basketComparison.js";
   import { cartFor, storeChoices } from "./basket.js";
@@ -50,11 +51,11 @@
     [lineTitle(item), amount(item)].filter(Boolean).join(" · ");
   const terms = (item) =>
     [
-      item.member && t("Medlemspris"),
-      item.flyer && t("Tjek avis"),
-      item.variants && t("Tjek variant"),
-      item.limited && t("Udvalgte butikker"),
-      item.limit && t("Maks. ") + item.limit + " " + t("til denne pris"),
+      item.member && t("Member price"),
+      item.flyer && t("Check flyer"),
+      item.variants && t("Check variant"),
+      item.limited && t("Selected stores only"),
+      item.limit && t("Max. ") + item.limit + " " + t("at this price"),
     ]
       .filter(Boolean)
       .join(" · ");
@@ -63,8 +64,8 @@
       retailers[s.store],
       s.plan
         ? money(s.plan.total) + " kr."
-        : s.matches + "/" + report.groups.length + " " + t("varer"),
-      s.possible && t("Mulige erstatninger") + " · " + s.possible,
+        : s.matches + "/" + report.groups.length + " " + t("items"),
+      s.possible && t("Possible substitutes") + " · " + s.possible,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -82,7 +83,7 @@
   }
 </script>
 
-<section class="store-comparison" aria-label={t("Sammenlign butikker")}>
+<section class="store-comparison" aria-label={t("Compare stores")}>
   <div class="heading">
     <button
       class="toggle"
@@ -92,23 +93,23 @@
       onclick={() => (open = !open)}
     >
       <Route size={21} />
-      {t("Sammenlign butikker")}
+      {t("Compare stores")}
       <ChevronDown size={17} />
     </button>
     <button
       type="button"
       class="pill"
-      aria-label={t("Butikker")}
+      aria-label={t("Stores")}
       onclick={onfilters}
     >
-      <SlidersHorizontal size={15} /><span>{t("Butikker")}</span>
+      <SlidersHorizontal size={15} /><span>{t("Stores")}</span>
     </button>
   </div>
   <div id="store-plans" hidden={!open}>
     {#if shop}
       <div class="comparison">
         <div class="options">
-          <label for="one-store">{t("Køb alt i én butik")}</label>
+          <label for="one-store">{t("Buy everything at one store")}</label>
           <select
             id="one-store"
             value={shop.store}
@@ -126,15 +127,15 @@
             onchoose={(choice) => (count = choice.count)}
           />
           {#if shop.plan && choices.length > 1}
-            <p>{t("Besparelse i forhold til ")}{retailers[shop.store]}.</p>
+            <p>{t("Savings compared with ")}{retailers[shop.store]}.</p>
           {:else if shop.plan && !limited}
-            <p>{t("Flere stop gør ikke indkøbet billigere.")}</p>
+            <p>{t("Extra stops won’t lower the price.")}</p>
           {:else if !shop.plan && !report.plans.some((p) => p.store)}
-            <p>{t("Ingen af de valgte butikker har priser på hele kurven.")}</p>
+            <p>{t("No selected store has prices for the whole basket.")}</p>
           {/if}
           {#if limited}
             <p class="notice">
-              {t("Kun nogle af de mulige fordelinger er sammenlignet.")}
+              {t("Only some combinations were compared.")}
             </p>
           {/if}
         </div>
@@ -142,15 +143,15 @@
           {#if selected.count === 1 && (!plan || plan.rows.some((r) => r.replaces))}
             <div class="shop">
               <strong>{retailers[shop.store]}</strong>
-              <span>{shop.matches} / {report.groups.length} {t("varer")}</span>
+              <span>{shop.matches} / {report.groups.length} {t("items")}</span>
             </div>
             {#if !plan}
               <p>
                 {shop.matches === report.groups.length
                   ? t(
-                      "To linjer kan bruge samme vare. Slå dem sammen eller præcisér søgningen.",
+                      "Two lines could use the same item. Combine them or refine your search.",
                     )
-                  : t("Mangler en pris i denne butik")}
+                  : t("Missing prices at this store")}
               </p>
             {/if}
             {#each report.groups as group (group.rows[0].id)}
@@ -162,11 +163,11 @@
                   <strong>{group.n} × {label(item)}</strong>
                   {#if substitutes}
                     <select
-                      aria-label={t("Vælg erstatning for ") + label(item)}
+                      aria-label={t("Choose a substitute for ") + label(item)}
                       value={offer?.row.id || ""}
                       onchange={(e) => approve(item, e.currentTarget.value)}
                     >
-                      <option value="">{t("Vælg erstatning")}</option>
+                      <option value="">{t("Choose a substitute")}</option>
                       {#each substitutes as c}
                         <option value={c.row.id}>
                           {c.n} × {c.row.name} · {amount(c.row)} · {money(
@@ -176,7 +177,7 @@
                       {/each}
                     </select>
                   {:else}
-                    <small>{t("Ingen tilsvarende pakke fundet")}</small>
+                    <small>{t("No similar pack found")}</small>
                   {/if}
                 </div>
               {/if}
@@ -184,7 +185,7 @@
             {#if shop.possible || plan?.rows.some((r) => r.replaces)}
               <p>
                 {t(
-                  "Vælg selv, hvilke erstatninger der må tælle med. Tjek variant og indhold.",
+                  "Only substitutes you choose count towards the total. Check the variant and ingredients.",
                 )}
               </p>
             {/if}
@@ -197,8 +198,8 @@
                 aria-expanded={showItems}
                 onclick={() => (showItems = !showItems)}
               >
-                {showItems ? t("Skjul varer") : t("Vis varer")} · {plan.rows
-                  .length}
+                {showItems ? t("Hide products") : t("Show products")} · {plan
+                  .rows.length}
                 <ChevronDown size={16} />
               </button>
             {/if}
@@ -227,7 +228,7 @@
                   <span>
                     {r.n} × {label(r.row)}
                     {#if r.replaces}<small class="swap">
-                        {t("Erstatter ")}{label(r.replaces)}
+                        {t("Replaces ")}{label(r.replaces)}
                       </small>{/if}
                     {#if terms(r.row)}<small>{terms(r.row)}</small>{/if}
                   </span>
@@ -237,45 +238,47 @@
               {/each}
               {#if fee}
                 <div class="charge">
-                  {t("Tillæg")} <span>{money(fee)} kr.</span>
+                  {t("Fees")} <span>{money(fee)} kr.</span>
                 </div>
               {/if}
             {/each}
             <div class="summary">
               <div class="charge">
-                <strong>{t("I alt før pant")}</strong>
+                <strong>{t("Total before deposits")}</strong>
                 <strong>{money(plan.total)} kr.</strong>
               </div>
               {#if plan.deposit}
                 <div class="charge">
-                  {t("Med kendt pant")}
+                  {t("With known deposits")}
                   <span>{money(plan.total + plan.deposit)} kr.</span>
                 </div>
               {/if}
             </div>
             {#if same}
               <div class="current">
-                <Check size={16} />{t("Din nuværende kurv")}
+                <Check size={16} />{t("Your current basket")}
               </div>
             {:else}
               <button type="button" class="solid apply" onclick={apply}>
                 {plan.rows.some((r) => r.replaces)
-                  ? t("Brug kurv med erstatninger")
-                  : t("Brug denne kurv")}<ArrowRight size={16} />
+                  ? t("Use basket with substitutes")
+                  : t("Use this basket")}<ArrowRight size={16} />
               </button>
             {/if}
           {/if}
         </div>
       </div>
     {:else}
-      <p>{t("Ingen sikker sammenligning for hele kurven.")}</p>
+      <p>{t("No reliable comparison for the whole basket.")}</p>
     {/if}
     <p class="footnote">
       {#if Object.keys(report.fixed).length}
-        {t("Kun varer, du mangler at købe. Købte varer bliver i kurven.")}
+        {t(
+          "Only items left to buy are compared. Purchased items stay in your basket.",
+        )}
       {/if}
       {t(
-        "Priser før pant inkl. dine tillæg. Kun samme vare, samme stregkode eller valgte erstatninger. Lager kan variere.",
+        "Prices include your fees and exclude deposits. Only the same item, matching barcodes or substitutes you choose are included. Stock may vary.",
       )}
     </p>
   </div>

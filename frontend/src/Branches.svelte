@@ -27,20 +27,20 @@
     choose(ids);
     applied =
       ids.length === 1
-        ? translate("Kun ") + names[ids[0]] + translate(" valgt")
-        : ids.length + translate(" kæder valgt");
+        ? translate("Only ") + names[ids[0]] + translate(" selected")
+        : ids.length + translate(" chains selected");
   }
 </script>
 
 <details class="branches">
   <summary>
     <MapPin size={17} />
-    {translate("Find butikker efter by eller postnummer")}
+    {translate("Find stores by city or postcode")}
   </summary>
   <input
-    aria-label={translate("Postnummer eller by")}
+    aria-label={translate("Postcode or city")}
     type="search"
-    placeholder={translate("Fx 8000 eller Aarhus")}
+    placeholder={translate("E.g. 8000 or Aarhus")}
     autocomplete="off"
     maxlength="64"
     bind:value={query}
@@ -51,17 +51,17 @@
       {applied ||
         (hits.length
           ? hits.length +
-            translate(" butikker · ") +
+            translate(" stores · ") +
             ids.length +
-            translate(" kæder")
-          : translate("Ingen registrerede butikker i området."))}
+            translate(" chains")
+          : translate("No stores recorded in this area."))}
     </p>
     {#if ids.length}
       <button class="solid" onclick={() => select(ids)}>
-        {translate("Vælg")}
+        {translate("Choose")}
         {ids.length === 1
           ? names[ids[0]]
-          : translate("de ") + ids.length + translate(" kæder")}
+          : translate("the ") + ids.length + translate(" chains")}
       </button>
       {#each groups as { id, rows }}
         <div class="chain">
@@ -73,10 +73,10 @@
               </small>{/each}
           </details>
           <button
-            aria-label={translate("Vælg kæden ") + names[id]}
+            aria-label={translate("Choose chain ") + names[id]}
             onclick={() => select([id])}
           >
-            {translate("Kun")}
+            {translate("Only")}
           </button>
         </div>
       {/each}
@@ -84,11 +84,11 @@
   {/if}
   <small>
     {translate(
-      "Du ser kædepriser. Lager og lokale priser kan variere. Kun dit valg af kæder gemmes.",
+      "Showing chain prices. Local prices and stock may vary. Only chain choices are saved.",
     )}
   </small>
   <small>
-    {translate("Adresser ·")}
+    {translate("Addresses ·")}
     <a href={directory.url} target="_blank" rel="noreferrer">
       {directory.source}
     </a>

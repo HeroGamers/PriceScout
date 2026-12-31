@@ -83,13 +83,16 @@ export function readList(str) {
         .trim(),
     )
     .filter(Boolean);
-  if (!text.length) return { error: "Skriv mindst én vare." };
-  if (text.length > 30) return { error: "Brug højst 30 linjer ad gangen." };
+  if (!text.length) return { error: "Enter at least one item." };
+  if (text.length > 30) return { error: "Use at most 30 lines at a time." };
   const merged = new Map();
   for (const value of text) {
     const line = parseLine(value);
     if (!line)
-      return { error: "Tjek mængde og vare på linjen “" + value + "”." };
+      return {
+        error: "Check the amount and product on this line.",
+        invalidLine: value,
+      };
     const key = line.unit + "|" + line.query.toLowerCase();
     if (merged.has(key)) merged.get(key).amount += line.amount;
     else merged.set(key, line);

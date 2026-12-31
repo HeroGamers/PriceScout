@@ -1,7 +1,7 @@
 <script>
   import { translate } from "./language.svelte.js";
   import { onMount } from "svelte";
-  import { amount } from "./search.js";
+  import { amount } from "./display.js";
   let { id, day, datestamp, search, portable, local, retailers } = $props();
   let listing = $state.raw(null);
   let current = $state(false);
@@ -43,37 +43,35 @@
     <small>
       {listing.seller}{amount(listing) ? " · " + amount(listing) : ""}
     </small>
-    {#if current}<p>{translate("Der er et nyere katalog med varen.")}</p>
+    {#if current}<p>{translate("A newer catalogue includes this item.")}</p>
       <button class="pill" onclick={() => location.reload()}>
-        {translate("Hent nye priser")}
+        {translate("Get latest prices")}
       </button>
     {:else}
       <p>
-        {translate(
-          "Varen er ikke længere i det aktuelle katalog.",
-        )}{listing.ends && listing.ends < "2099" && listing.ends < day
-          ? translate(" Tilbuddet sluttede ") + datestamp(listing.ends) + "."
+        {translate("Item no longer in current catalogue.")}{listing.ends &&
+        listing.ends < "2099" &&
+        listing.ends < day
+          ? translate(" Offer ended ") + datestamp(listing.ends) + "."
           : listing.last_seen
-            ? translate(" Sidst set ") + datestamp(listing.last_seen) + "."
+            ? translate(" Last seen ") + datestamp(listing.last_seen) + "."
             : ""}
       </p>
       {#if listing.codes.length}<button
           class="pill"
           onclick={() => search(listing.codes[0])}
         >
-          {translate("Find samme stregkode")}
+          {translate("Find same barcode")}
         </button>{/if}
       <button
         class="pill"
         onclick={() => search(listing.name.split(" · ")[0].slice(0, 100))}
       >
-        {translate("Søg på navnet")}
+        {translate("Search by name")}
       </button>
     {/if}
   {:else}
-    {translate(
-      "Varen findes ikke længere i kataloget. Tilbuddet kan være udløbet. Søg efter varen igen.",
-    )}
+    {translate("Item no longer listed. Offer may have expired. Search again.")}
   {/if}
 </section>
 

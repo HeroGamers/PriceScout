@@ -1,19 +1,20 @@
 <script>
   import { translate as t } from "./language.svelte.js";
-  import { money, lineTitle, amount } from "./search.js";
+  import { money, lineTitle } from "./search.js";
+  import { amount } from "./display.js";
   import { ruleKey } from "./searchWatches.js";
   import SearchWatch from "./SearchWatch.svelte";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   let { matches, retailers, onchange, onsearch, onopen, shortDate } = $props();
   const suffix = (unit) =>
-    unit === "pack" ? t("pakke") : unit === "piece" ? t("stk.") : unit;
+    unit === "pack" ? t("pack") : unit === "piece" ? t("pcs.") : unit;
 </script>
 
 <section class="watches">
-  <h3>{t("Gemte søgninger")}</h3>
+  <h3>{t("Saved searches")}</h3>
   <p>
     {t(
-      "Tjekkes på denne enhed, når du bruger PriceScout. Følger dine valgte butikker og dit område. En pris er ikke en lagerstatus.",
+      "Checked on this device when you use PriceScout, using your selected stores and area. A listed price does not confirm stock.",
     )}
   </p>
   {#each matches as { rule, best, next, hit } (ruleKey(rule))}
@@ -25,28 +26,28 @@
         {[
           rule.flavour,
           rule.sizeLabel,
-          rule.fat ? t("Maks.") + " " + rule.fat + " %" : "",
-          rule.offers ? t("Kun tilbud") : "",
-          rule.member ? t("Medlemspriser tilladt") : "",
+          rule.fat ? t("Max.") + " " + rule.fat + " %" : "",
+          rule.offers ? t("Offers only") : "",
+          rule.member ? t("Member prices allowed") : "",
         ]
           .filter(Boolean)
           .join(" · ")}
       </small>
       <strong>
         {rule.target
-          ? t("Maks.") + " " + money(rule.target) + " kr./" + suffix(rule.unit)
-          : t("Alle priser") + " · " + suffix(rule.unit)}
+          ? t("Max.") + " " + money(rule.target) + " kr./" + suffix(rule.unit)
+          : t("All prices") + " · " + suffix(rule.unit)}
       </strong>
-      {#if !best}<p>{t("Ingen sikker pris nu")}</p>{/if}
+      {#if !best}<p>{t("No confirmed price now")}</p>{/if}
       {#each [best, next] as match}
         {#if match}
           <button class="match" onclick={() => onopen(match.item)}>
             <span>
               <small>
                 {match.starts
-                  ? t("Fra") + " " + shortDate(match.starts)
-                  : t("Nu")} · {retailers[match.row.store]}{match.row.member
-                  ? t(" · Medlem")
+                  ? t("From") + " " + shortDate(match.starts)
+                  : t("Now")} · {retailers[match.row.store]}{match.row.member
+                  ? t(" · Member")
                   : ""}
               </small>
               {lineTitle(match.row)}
@@ -58,9 +59,9 @@
       {/each}
 
       {#if hit}<small class="reached">
-          ✓ {rule.target ? t("Prisønske nået") : t("Fundet i kataloget")}
+          ✓ {rule.target ? t("Target reached") : t("Listed in the catalogue")}
         </small>{:else if next}<small class="reached">
-          {t("Kommende match")}
+          {t("Upcoming match")}
         </small>{/if}
       <SearchWatch {rule} editing onchange={(value) => onchange(rule, value)} />
     </div>

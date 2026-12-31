@@ -3,7 +3,8 @@
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
-  import { amount, lineTitle, money } from "./search.js";
+  import { lineTitle, money } from "./search.js";
+  import { amount } from "./display.js";
   import { channel } from "./filters.js";
   import { readList, listOptions, listPlans, addList } from "./list.js";
   import { storeChoices } from "./basket.js";
@@ -61,12 +62,12 @@
     if (unit === "g") return n + " g";
     if (unit === "ml")
       return n >= 1000 ? (n / 1000).toLocaleString("da-DK") + " l" : n + " ml";
-    if (unit === "piece") return n + translate(" stk.");
+    if (unit === "piece") return n + translate(" pcs.");
     if (unit === "can")
-      return n + (n === 1 ? translate(" dåse") : translate(" dåser"));
+      return n + (n === 1 ? translate(" can") : translate(" cans"));
     if (unit === "bottle")
-      return n + (n === 1 ? translate(" flaske") : translate(" flasker"));
-    return n + (n === 1 ? translate(" pakke") : translate(" pakker"));
+      return n + (n === 1 ? translate(" bottle") : translate(" bottles"));
+    return n + (n === 1 ? translate(" pack") : translate(" packs"));
   };
   const shops = (p) => p.sellers.map((s) => retailers[s]).join(" + ");
   const choose = (idx, id) => {
@@ -96,7 +97,7 @@
     (amount(c.row) ? " · " + amount(c.row) : "");
 </script>
 
-<section class="planner" aria-label={translate("Beregn fra liste")}>
+<section class="planner" aria-label={translate("Price a list")}>
   <button
     class="toggle"
     aria-expanded={open}
@@ -105,8 +106,8 @@
   >
     <span class="icon"><ListChecks size={21} /></span>
     <span>
-      {translate("Beregn fra liste")}<small>
-        {translate("Sammenlign hele indkøbet, også på tværs af mærker")}
+      {translate("Price a list")}<small>
+        {translate("Compare your entire shop across brands")}
       </small>
     </span>
     <ChevronDown size={18} />
@@ -116,7 +117,7 @@
       <div class="columns">
         <div>
           <div class="tools">
-            <label for="draft">{translate("Én vare pr. linje")}</label>
+            <label for="draft">{translate("One item per line")}</label>
             {#if !draft.trim()}<button
                 type="button"
                 class="link"
@@ -125,7 +126,7 @@
                   calculate();
                 }}
               >
-                {translate("Prøv en liste")}
+                {translate("Try a list")}
               </button>
             {:else}<button
                 type="button"
@@ -135,7 +136,7 @@
                   submitted = "";
                 }}
               >
-                {translate("Ryd liste")}
+                {translate("Clear list")}
               </button>{/if}
           </div>
           <textarea
@@ -149,12 +150,12 @@
             oninput={() => (submitted = "")}></textarea>
           <small>
             {translate(
-              "Mængden først er dit behov. “2 l minimælk” kan fx blive til to kartoner på 1 l. Skriv “minimælk 1 l” for en bestemt størrelse.",
+              "Put the desired amount first. “2 l minimælk” can mean two 1 litre cartons. Type “minimælk 1 l” for a specific size.",
             )}
           </small>
           <div class="actions">
             <button type="button" class="pill" onclick={onfilters}>
-              {translate("Butikker")}
+              {translate("Stores")}
             </button>
             <button
               type="button"
@@ -162,70 +163,71 @@
               disabled={!draft.trim()}
               onclick={calculate}
             >
-              {translate("Beregn priser")}
+              {translate("Calculate prices")}
             </button>
           </div>
           <small>
             {translate(
-              "Bruger dine filtre og gemmer ingen liste på serveren. Højst 30 linjer.",
+              "Uses your filters. No list saved on server. Up to 30 lines.",
             )}
           </small>
         </div>
         {#if options}
           <div class="result" aria-live="polite">
             {#if options.error}
-              <p class="notice">{translate(options.error)}</p>
+              <p class="notice">
+                {translate(options.error)}
+                {options.invalidLine || ""}
+              </p>
             {:else if missing.length}
-              <strong>{translate("Listen mangler priser")}</strong>
+              <strong>{translate("Missing prices")}</strong>
               <p>
                 {translate(
-                  "Ingen sikker pris for den ønskede mængde. Ret varen eller vælg flere butikker.",
+                  "No reliable price for this quantity. Edit the item or select more stores.",
                 )}
               </p>
               {#each missing as line}
                 <small class="miss">{quantity(line)} · {line.query}</small>
               {/each}
             {:else if !plan}
-              <strong>{translate("Varerne overlapper")}</strong>
+              <strong>{translate("Overlapping items")}</strong>
               <p>
                 {translate(
-                  "To linjer kan bruge samme vare. Slå dem sammen eller præcisér søgningen.",
+                  "Two lines could use the same item. Combine them or refine your search.",
                 )}
               </p>
               <button type="button" class="pill" onclick={calculate}>
-                {translate("Nulstil valg")}
+                {translate("Reset choices")}
               </button>
             {:else}
               <div class="headline">
                 <strong>
                   {Object.keys(cart).length
-                    ? translate("Ekstra i kurven")
-                    : translate("Listen i alt")}
+                    ? translate("Extra in basket")
+                    : translate("List total")}
                 </strong>
                 <strong>{money(plan.total)} kr.</strong>
               </div>
               {#if plan.fee}
                 <small>
                   {money(plan.subtotal)}
-                  {translate("kr. i varer +")}
+                  {translate("kr. in goods +")}
                   {money(plan.fee)}
-                  {translate("kr. i nye tillæg")}
+                  {translate("kr. in new fees")}
                 </small>
               {/if}
               {#if plan.limited}<p class="notice">
-                  {translate(
-                    "Kun nogle af de mulige fordelinger er sammenlignet.",
-                  )}
+                  {translate("Only some combinations were compared.")}
                 </p>{/if}
               <small>
                 {plans[0] === plan
-                  ? translate("Billigste forslag · ")
+                  ? translate("Cheapest option · ")
                   : ""}{shops(plan)}{plan.deposit
-                  ? " · + " + money(plan.deposit) + translate(" kr. pant")
+                  ? " · + " + money(plan.deposit) + translate(" kr. deposit")
                   : ""}
               </small>
               {#if !single}<small>
-                  {translate("Ingen enkelt butik dækker hele listen.")}
+                  {translate("No single store covers the list.")}
                 </small>{/if}
               {#if plan.rows.length > 1 && choices.length > 1}
                 <div class="store-options">
@@ -243,7 +245,7 @@
               {#if plans.length > 1}
                 <select
                   value={plans.indexOf(plan)}
-                  aria-label={translate("Vælg indkøbsplan")}
+                  aria-label={translate("Choose shopping plan")}
                   onchange={(e) => {
                     number = Number(e.currentTarget.value);
                     if (plans[number]?.store) baseline = plans[number].store;
@@ -253,7 +255,7 @@
                   {#each plans as p, i}
                     <option value={i}>
                       {p.sellers.length > 1
-                        ? p.sellers.length + translate(" butikker · ")
+                        ? p.sellers.length + translate(" stores · ")
                         : ""}{shops(p)} · {money(p.total)} kr.
                     </option>
                   {/each}
@@ -273,11 +275,11 @@
                       <small>
                         {retailers[c.row.store]}{channel(c.row) === "online"
                           ? " · Online"
-                          : ""}{c.row.member ? translate(" · Medlem") : ""}{c
+                          : ""}{c.row.member ? translate(" · Member") : ""}{c
                           .row.flyer
-                          ? translate(" · Tjek avis")
+                          ? translate(" · Check flyer")
                           : ""}{c.row.limited
-                          ? translate(" · Udvalgte butikker")
+                          ? translate(" · Selected stores")
                           : ""}
                       </small>
                     </span>
@@ -286,23 +288,26 @@
                   {#if options.lines[idx].choices.length > 1}
                     <button
                       class="link"
-                      aria-label={translate("Skift ") + c.line.query}
+                      aria-label={translate("Change ") + c.line.query}
                       aria-expanded={swap === idx}
                       onclick={() => (swap = swap === idx ? -1 : idx)}
                     >
                       {swap === idx
-                        ? translate("Luk valg")
+                        ? translate("Close choices")
                         : pins[idx]
-                          ? translate("Valgt vare · Skift")
-                          : translate("Skift vare")}
+                          ? translate("Selected item · Change")
+                          : translate("Change item")}
                     </button>
                     {#if swap === idx}
                       <select
-                        aria-label={translate("Vælg vare til ") + c.line.query}
+                        aria-label={translate("Choose item for ") +
+                          c.line.query}
                         value={pins[idx] || ""}
                         onchange={(e) => choose(idx, e.currentTarget.value)}
                       >
-                        <option value="">{translate("Vælg automatisk")}</option>
+                        <option value="">
+                          {translate("Choose automatically")}
+                        </option>
                         {#each options.lines[idx].choices as alt}
                           <option value={alt.row.id}>
                             {retailers[alt.row.store]} · {product(alt)} · {money(
@@ -317,11 +322,11 @@
               {/each}
               <small>
                 {translate(
-                  "Tjek varianter, mængder og minimumskøb. Én pakkestørrelse pr. linje. Beløbet er før pant og inkluderer kun dine tillæg for nye butikker.",
+                  "Check variants, quantities and minimum orders. One pack size per line. Total excludes deposits and includes only your fees for new stores.",
                 )}
               </small>
               <button type="button" class="solid apply" onclick={apply}>
-                {translate("Tilføj listen til kurven")}
+                {translate("Add list to basket")}
               </button>
             {/if}
           </div>

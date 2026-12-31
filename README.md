@@ -4,7 +4,7 @@
 
 PriceScout compares grocery prices across stores in Denmark. Find the cheapest pack, check how often it goes on sale, or see whether a second stop would save enough to be worth the trip.
 
-Free to use, with no paid rankings or account required for public prices. The interface supports English and Danish on phones and desktops.
+Free to use, with no paid rankings or account required for public prices. The interface opens in English. Choose **Dansk** beside **DK** to switch to Danish on your phone or desktop.
 
 <p>
   <img src="docs/images/theme-mobile.png" width="22%" alt="Mobile search grouping Pepsi Max listings by pack size">
@@ -19,7 +19,8 @@ Free to use, with no paid rankings or account required for public prices. The in
 | Which brand gives me the most for my money? | Search [hakket oksekød](https://pricescout.herogamers.dev/?q=hakket%20oksek%C3%B8d), set a maximum fat percentage and sort by price per kg. |
 | Are singles cheaper than a multipack? | Try [8 Monster Original](https://pricescout.herogamers.dev/?q=8%20Monster%20Original). Compare whole packs and loose cans, with refundable deposits shown separately. |
 | Should I wait for a sale? | Check [upcoming offers and historical lows](docs/shopping.md#best-offers-right-now), or [watch a search](docs/shopping.md#watch-a-price-across-stores) for your target price. |
-| Where should I buy the whole list? | [Paste a shopping list](docs/shopping.md#from-a-shopping-list-to-a-basket) and compare one store, a split basket or a plan across several days. |
+| Is a second stop worth it? | [Compare stores in your basket](docs/shopping.md#compare-stores) to see how much two stops or the cheapest combination would save against your preferred shop. Review missing items and approve any substitutes. |
+| Where should I buy the whole list? | [Paste a shopping list](docs/shopping.md#from-a-shopping-list-to-a-basket) and compare the cost by store count or plan across several days. |
 
 Prices come from retailer catalogues, flyers and other published sources. Coverage and update times vary by store. Check the [source dates](https://pricescout.herogamers.dev/api/v1/sources), membership requirements and purchase limits before travelling. A listed price does not guarantee local stock.
 

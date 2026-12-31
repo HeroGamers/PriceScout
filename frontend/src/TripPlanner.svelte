@@ -1,6 +1,7 @@
 <script>
   import { translate as t, dateLocale } from "./language.svelte.js";
-  import { money, amount, lineTitle } from "./search.js";
+  import { money, lineTitle } from "./search.js";
+  import { amount } from "./display.js";
   import { readList } from "./list.js";
   import Calendar from "@lucide/svelte/icons/calendar";
   let { cart, done, settings, day, stores, fees, draft, index } = $props();
@@ -54,11 +55,11 @@
   const shareText = $derived(
     plan
       ? [
-          t(report.complete ? "Planlæg indkøb" : "Delsum") +
+          t(report.complete ? "Plan shopping" : "Subtotal") +
             " · " +
             money(plan.total) +
             " kr. " +
-            t("før pant"),
+            t("before deposit"),
           ...plan.trips.flatMap((trip) => [
             "",
             trip.day +
@@ -77,13 +78,13 @@
                 " · " +
                 money(line.total) +
                 " kr." +
-                (line.member ? " · " + t("Medlemspris") : ""),
+                (line.member ? " · " + t("Member price") : ""),
             ),
-            t("Tillæg") +
+            t("Fees") +
               " " +
               money(trip.fee) +
               " kr. · " +
-              t("Kendt pant") +
+              t("Known deposits") +
               " +" +
               money(trip.known_deposit) +
               " kr.",
@@ -106,12 +107,12 @@
     }
   }
   const modes = [
-    ["recommended", "Anbefalet"],
-    ["today", "I dag"],
-    ["cheapest", "Billigst"],
-    ["fewest_trips", "Færrest ture"],
+    ["recommended", "Recommended"],
+    ["today", "Today"],
+    ["cheapest", "Cheapest"],
+    ["fewest_trips", "Fewest trips"],
   ];
-  const decision = { buy_now: "Køb nu", wait: "Vent", flexible: "Fleksibel" };
+  const decision = { buy_now: "Buy now", wait: "Wait", flexible: "Flexible" };
   async function calculate() {
     copied = false;
     busy = true;
@@ -128,7 +129,7 @@
       if (!response.ok) throw Error();
       result = await response.json();
     } catch {
-      error = "Planen kunne ikke beregnes. Tjek datoer og forbindelse.";
+      error = "Could not calculate a plan. Check dates and connection.";
     } finally {
       busy = false;
     }
@@ -137,21 +138,21 @@
 
 {#if pending.length || draft.trim()}
   <details class="packs trip-planner">
-    <summary><Calendar size={17} />{t("Planlæg indkøb")}</summary>
+    <summary><Calendar size={17} />{t("Plan shopping")}</summary>
     {#if pending.length && draft.trim()}
       <label>
         <input type="checkbox" bind:checked={useDraft} />{t(
-          "Brug min skrevne liste i stedet for kurven",
+          "Use my typed list instead of the basket",
         )}
       </label>
     {/if}
     <p>
       {byQuery
         ? t(
-            "Søg efter alternativer til varerne på listen. Tjek de valgte produkter.",
+            "Find alternatives for items on your list. Check the selected products.",
           )
         : t(
-            "Sammenlign resten af kurven i dine valgte butikker. Kun samme vare eller stregkode.",
+            "Compare remaining items across selected stores using the same listing or barcode.",
           )}
     </p>
     <form
@@ -161,7 +162,7 @@
       }}
     >
       <label>
-        {t("Sidste indkøbsdag")}<input
+        {t("Shop by")}<input
           type="date"
           min={day}
           max={shift(day, 13)}
@@ -173,7 +174,7 @@
       <label>
         {t("Budget (kr.)")}<input
           type="number"
-          placeholder={t("Valgfrit")}
+          placeholder={t("Optional")}
           min="0"
           max="99999.99"
           step="0.01"
@@ -181,17 +182,17 @@
         />
       </label>
       <label>
-        {t("Maks. butikker")}<select bind:value={shops}>
+        {t("Max. stores")}<select bind:value={shops}>
           {#each [1, 2, 3] as n}<option value={n}>{n}</option>{/each}
         </select>
       </label>
       <label>
-        {t("Maks. ture")}<select bind:value={trips}>
+        {t("Max. trips")}<select bind:value={trips}>
           {#each [1, 2, 3] as n}<option value={n}>{n}</option>{/each}
         </select>
       </label>
       <label class="wide">
-        {t("Mindste besparelse pr. ekstra tur (kr.)")}<input
+        {t("Minimum saving per extra trip (kr.)")}<input
           type="number"
           required
           min="0"
@@ -202,7 +203,7 @@
       </label>
       <small class="wide">
         {t(
-          "Hvert butiksbesøg tæller som én tur med eget tillæg. Priser og budget er før pant.",
+          "Each store visit counts as a trip with its own fee. Prices and budget exclude deposits.",
         )}
       </small>
       <button
@@ -212,32 +213,33 @@
           (!byQuery && pending.length > 50) ||
           !!parsed?.error}
       >
-        {busy ? t("Beregner…") : t("Sammenlign ture")}
+        {busy ? t("Calculating…") : t("Compare trips")}
       </button>
     </form>
     {#if parsed?.error}<p>
         {t(parsed.error)}
+        {parsed.invalidLine || ""}
       </p>{:else if !byQuery && pending.length > 50}<p>
-        {t("Brug højst 50 varer.")}
+        {t("Use up to 50 items.")}
       </p>{/if}
     {#if error && payload === submitted}<p role="alert">{t(error)}</p>{/if}
     {#if report}
       {#if report.search_limited}<p class="notice">
-          {t("Begrænset søgning. Der kan være billigere muligheder.")}
+          {t("Limited search. Other plans may cost less.")}
         </p>{/if}
       {#if !report.complete}
         <p class="notice">
-          {t("Ingen komplet plan. Tjek varer, butikker og datoer.")}
+          {t("No complete plan. Check items, stores and dates.")}
         </p>
         {#each report.missing as m}
           <small>
-            {t("Uden bekræftet pris")} · {byQuery
+            {t("Without a confirmed price")} · {byQuery
               ? parsed.lines[+m.id - 1].query
               : index[pending[+m.id - 1]]?.name || pending[+m.id - 1]}
           </small>
           {#each m.review_only as lead}
             <small>
-              {t("Tjek emballagen")} ·
+              {t("Check packaging")} ·
               <a
                 href={"/?item=" + encodeURIComponent(lead.item_id)}
                 target="_blank"
@@ -266,11 +268,11 @@
         </div>
         <div class="summary">
           <strong>
-            {t(report.complete ? "I alt" : "Delsum")} · {money(plan.total)} kr.
+            {t(report.complete ? "Total" : "Subtotal")} · {money(plan.total)} kr.
           </strong>
           <small>
-            {t("Tillæg")}
-            {money(plan.fee_total)} kr. · {t("Kendt pant")} +{money(
+            {t("Fees")}
+            {money(plan.fee_total)} kr. · {t("Known deposits")} +{money(
               plan.known_deposit,
             )} kr.
           </small>
@@ -280,21 +282,21 @@
               )} kr.
             </p>{/if}
           {#if choice === "recommended" && report.saving_vs_today > 0}<strong>
-              {t("Spar i forhold til i dag")} · {money(report.saving_vs_today)} kr.
+              {t("Save compared with today")} · {money(report.saving_vs_today)} kr.
             </strong>{:else if report.today == null}<small>
-              {t("Ingen sammenlignelig pris i dag.")}
+              {t("No comparable price today.")}
             </small>{/if}
         </div>
         <details class="copy-plan">
-          <summary>{t("Del indkøbsplan")}</summary>
+          <summary>{t("Share shopping plan")}</summary>
           <textarea
             readonly
             rows="6"
-            aria-label={t("Indkøbsplan")}
+            aria-label={t("Shopping plan")}
             bind:this={copyField}
             value={shareText}></textarea>
           <button class="pill" onclick={copyPlan}>
-            {t(copied ? "Kopieret" : "Kopiér plan")}
+            {t(copied ? "Copied" : "Copy plan")}
           </button>
         </details>
         {#each plan.trips as trip}
@@ -308,20 +310,20 @@
                     {[
                       amount(line),
                       t(decision[line.decision]),
-                      line.member ? t("Medlemspris") : "",
-                      line.frozen ? t("Frost") : "",
+                      line.member ? t("Member price") : "",
+                      line.frozen ? t("Frozen") : "",
                       line.limited
-                        ? t(" · Udvalgte butikker").replace(" · ", "")
+                        ? t(" · Selected stores").replace(" · ", "")
                         : "",
                       line.leftover.amount
-                        ? t("Tilovers") +
+                        ? t("Left over") +
                           " " +
                           line.leftover.amount +
                           " " +
                           line.leftover.unit
                         : "",
                       line.ends && line.ends < "2099"
-                        ? t("Udløber") + " " + pretty(line.ends)
+                        ? t("Expires") + " " + pretty(line.ends)
                         : "",
                     ]
                       .filter(Boolean)
@@ -331,9 +333,9 @@
               </div>
             {/each}
             <small>
-              {t("I alt")}
-              {money(trip.total)} kr. · {t("Tillæg")}
-              {money(trip.fee)} kr. · {t("Kendt pant")} +{money(
+              {t("Total")}
+              {money(trip.total)} kr. · {t("Fees")}
+              {money(trip.fee)} kr. · {t("Known deposits")} +{money(
                 trip.known_deposit,
               )} kr.
             </small>
@@ -342,13 +344,13 @@
                 target="_blank"
                 rel="noreferrer"
               >
-                {t("Åbn turliste")}
+                {t("Open trip list")}
               </a>{/if}
           </section>
         {/each}
         <small>
           {t(
-            "Turlinks indeholder varer og antal. Priser genberegnes ved åbning. Tjek lager og holdbarhed.",
+            "Trip links contain items and quantities. Prices refresh when opened. Check stock and shelf life.",
           )}
         </small>
       {/if}

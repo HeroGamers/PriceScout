@@ -22,9 +22,9 @@
         if (!document.execCommand("copy")) throw Error();
         field.blur();
       }
-      feedback = "Link kopieret";
+      feedback = "Link copied";
     } catch {
-      feedback = "Kopiér linket";
+      feedback = "Copy link";
     }
   }
 </script>
@@ -32,29 +32,29 @@
 <button
   class="pill"
   aria-label={basket
-    ? translate("Del kurvlink")
+    ? translate("Share basket link")
     : comparison
-      ? translate("Del pakkepriser")
-      : translate("Del vare")}
+      ? translate("Share pack prices")
+      : translate("Share item")}
   onclick={share}
 >
   <Share size={16} /><span aria-live="polite">
     {translate(feedback) ||
       (basket
-        ? translate("Del link")
+        ? translate("Share link")
         : comparison
-          ? translate("Del pakkepriser")
-          : translate("Del"))}
+          ? translate("Share pack prices")
+          : translate("Share"))}
   </span>
 </button>
 <input
-  class={{ show: feedback === "Kopiér linket" }}
+  class={{ show: feedback === "Copy link" }}
   readonly
   aria-label={basket
-    ? translate("Kurvlink")
+    ? translate("Basket link")
     : comparison
-      ? translate("Link til pakkepriser")
-      : translate("Varelink")}
+      ? translate("Pack price link")
+      : translate("Product link")}
   value={url}
   tabindex="-1"
   bind:this={field}

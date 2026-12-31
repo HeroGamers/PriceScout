@@ -356,12 +356,19 @@ export function packTotals(options, fees = {}) {
     );
 }
 
-export function packAddition(plan, cart, done, index, settings) {
+export function packAddition(plan, cart, done, index, settings, translate) {
   const amounts = plan.parts.map(({ i, n }) => ({
     id: i.id,
     count: (cart[i.id] || 0) + n,
   }));
-  const preview = previewBasket(amounts, index, cart, done, settings);
+  const preview = previewBasket(
+    amounts,
+    index,
+    cart,
+    done,
+    settings,
+    translate,
+  );
   const reason = preview.lines.find((line) => line.reason)?.reason;
   // A mixed-pack plan must be applied in full. Show the real price change
   // separately when a previous order uses up a discount or unlocks a deal.

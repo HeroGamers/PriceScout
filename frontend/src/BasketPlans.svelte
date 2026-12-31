@@ -1,6 +1,7 @@
 <script>
   import { translate, dateLocale } from "./language.svelte.js";
-  import { money, lineTitle, amount } from "./search.js";
+  import { money, lineTitle } from "./search.js";
+  import { amount } from "./display.js";
   import { baskets, cartFor, distinctPlans } from "./basket.js";
   import BasketHistory from "./BasketHistory.svelte";
   import { datedBaskets } from "./timing.js";
@@ -42,10 +43,10 @@
 {#if changes.length}
   <details class="packs dated-costs">
     <summary>
-      {translate("Prisændringer")}{#if changes.length === 1}
+      {translate("Price changes")}{#if changes.length === 1}
         · {shortDate(changes[0].day)}{/if}
       <span>
-        {changes.length > 1 ? changes.length + " " + translate("datoer") : ""}
+        {changes.length > 1 ? changes.length + " " + translate("dates") : ""}
       </span>
     </summary>
     {#each changes as group}
@@ -53,34 +54,38 @@
         <strong>{shortDate(group.day)}</strong>
         <strong>
           {group.total === null
-            ? translate("Delvis pris")
+            ? translate("Partial pricing")
             : money(group.total) + " kr."}
         </strong>
       </div>
       {#if group.unknown}
-        <small>{translate("Uden bekræftet pris")} · {group.unknown}</small>
+        <small>
+          {translate("Without a confirmed price")} · {group.unknown}
+        </small>
       {:else}
         <small>
-          {translate("Resterende varer inkl. tillæg, før pant")} · {translate(
-            "Nu",
+          {translate("Remaining items including fees, before deposits")} · {translate(
+            "Now",
           )}
           {money(group.total - group.delta)} kr.
         </small>
         {#if group.fee}<small>
-            {translate("Tillæg")} · {money(group.fee)} kr.
+            {translate("Fees")} · {money(group.fee)} kr.
           </small>{/if}
         {#if group.deposit}<small>
-            {translate("Med kendt pant")} · {money(group.total + group.deposit)} kr.
+            {translate("With known deposits")} · {money(
+              group.total + group.deposit,
+            )} kr.
           </small>{/if}
       {/if}
       {#if group.changes.length}<p>
-          {translate("Ændring for kendte priser")} · {group.delta > 0
+          {translate("Change for confirmed prices")} · {group.delta > 0
             ? "+"
             : ""}{money(group.delta)} kr.
         </p>{/if}
       {#each group.expired as row}
         <small>
-          {translate("Udløber")}
+          {translate("Expires")}
           {shortDate(row.ends)} · {lineTitle(row)} · {retailers[row.store]}
         </small>
       {/each}
@@ -93,7 +98,7 @@
             </small>
           </span>
           <strong>
-            <small>{translate("Nu")} {money(current.total)} kr.</small>
+            <small>{translate("Now")} {money(current.total)} kr.</small>
             {money(next.total)} kr.
           </strong>
         </div>
@@ -101,7 +106,7 @@
     {/each}
     <p>
       {translate(
-        "Samme varer og butikker. Vi viser kun en samlet pris, når alle resterende varer har en bekræftet pris på datoen.",
+        "Same items and stores. A total appears only when every remaining item has a confirmed price on that date.",
       )}
     </p>
   </details>
@@ -110,9 +115,9 @@
 <details class="packs compare-cart">
   <summary>
     {lines.length > 1 && !missing.length
-      ? translate("Kurvens prishistorik")
-      : translate("Sammenlign kurven")}{#if save > 0}<span>
-        {translate("Spar")}
+      ? translate("Basket price history")
+      : translate("Compare basket")}{#if save > 0}<span>
+        {translate("Save")}
         {money(save)} kr.
       </span>{/if}
   </summary>
@@ -129,14 +134,14 @@
           {#if plan.fee}
             <small>
               {money(plan.subtotal)}
-              {translate("kr. i varer +")}
+              {translate("kr. in goods +")}
               {money(plan.fee)}
-              {translate("kr. i tillæg")}
+              {translate("kr. in fees")}
             </small>
           {/if}
           {#if plan.deposit}
             <small>
-              {translate("Med kendt pant")}
+              {translate("With known deposits")}
               {money(plan.total + plan.deposit)} kr.
             </small>
           {/if}
@@ -144,32 +149,32 @@
             <button
               class="pill"
               onclick={() => onapply(cartFor(plan))}
-              aria-label={translate("Brug kurv fra ") +
+              aria-label={translate("Use basket from ") +
                 plan.sellers.map((k) => retailers[k]).join(" og ")}
             >
               {plan.total < total
-                ? translate("Spar ") + money(total - plan.total) + " kr."
-                : translate("Brug denne kurv")}
+                ? translate("Save ") + money(total - plan.total) + " kr."
+                : translate("Use this basket")}
               <ArrowRight size={15} />
             </button>
           {/if}
         </div>
       {:else}
-        <p>{translate("Ingen sikker sammenligning for hele kurven.")}</p>
+        <p>{translate("No reliable comparison for the whole basket.")}</p>
       {/each}
     </div>
     <p>
       {translate(
-        "Kun valgte butikker med hele kurven. Samme vare eller stregkode. Købte varer bliver i den valgte butik.",
+        "Only selected stores with all items. Same item or barcode. Purchased items stay at their chosen store.",
       )}
       {Object.keys(fees).length
         ? translate(
-            "Besparelsen er med dine tillæg, før pant. Tjek minimumskøb.",
+            "Savings include your fees before deposits. Check minimum orders.",
           )
-        : translate("Vi sammenligner før pant og fragt.")}
+        : translate("Comparison excludes deposits and shipping.")}
     </p>
     {#if plans[0]?.limited}<p class="notice">
-        {translate("Kun nogle af de mulige fordelinger er sammenlignet.")}
+        {translate("Only some combinations were compared.")}
       </p>{/if}
   {/if}
   {#if lines.length && !missing.length}

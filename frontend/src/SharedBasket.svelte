@@ -2,7 +2,8 @@
   import { translate } from "./language.svelte.js";
   import { previewBasket } from "./shareBasket.js";
   import { feeTotal } from "./basket.js";
-  import { amount, lineTitle, money } from "./search.js";
+  import { lineTitle, money } from "./search.js";
+  import { amount } from "./display.js";
 
   let {
     incoming,
@@ -17,7 +18,7 @@
     onarea,
   } = $props();
   const plan = $derived(
-    incoming && previewBasket(incoming, index, cart, done, settings),
+    incoming && previewBasket(incoming, index, cart, done, settings, translate),
   );
   const fee = $derived(
     plan
@@ -37,38 +38,38 @@
 {#if plan}
   <p>
     {translate(
-      "Du får de aktuelle priser. Vi supplerer kun op til antallet på listen og beholder dine andre varer og afkrydsninger.",
+      "Uses current prices. We only top up to listed quantities and keep your other items and check marks.",
     )}
   </p>
   {#each locations as key}
     <button class="pill" onclick={() => onarea(key)}>
-      {translate("Vælg")}
+      {translate("Choose")}
       {areas[key].name}
-      {translate("for at se lokale priser")}
+      {translate("to see local prices")}
     </button>
   {/each}
   {#each plan.lines as { row: i, ...line }}
     <div class={["entry", { skipped: !line.add }]}>
       <div>
         <strong>
-          {line.count} × {i ? lineTitle(i) : translate("Ukendt vare")}
+          {line.count} × {i ? lineTitle(i) : translate("Unknown item")}
         </strong>
         <small>
           {i
             ? [
                 stores[i.store],
                 amount(i),
-                i.member && "Medlem",
-                i.variants && "Tjek variant",
+                i.member && translate("Member"),
+                i.variants && translate("Check variant"),
               ]
                 .filter(Boolean)
                 .join(" · ")
             : line.id}
         </small>
         {#if line.reason}
-          <small>{line.reason} {translate("· Springes over")}</small>
+          <small>{line.reason} {translate("· Skipped")}</small>
         {:else if line.add < line.count}
-          <small>{translate("Tilføjer")} {line.add} {translate("mere")}</small>
+          <small>{translate("Adding")} {line.add} {translate("more")}</small>
         {/if}
       </div>
       {#if i && line.add}
@@ -76,7 +77,7 @@
           {money(line.price)} kr.
           {#if line.pant}<small>
               + {money(line.pant)}
-              {translate("kr. pant")}
+              {translate("kr. deposit")}
             </small>{/if}
         </div>
       {/if}
@@ -84,36 +85,32 @@
   {/each}
   {#if plan.additions}
     <div class="summary">
-      <strong>{translate("Ændring i kurven")}</strong>
+      <strong>{translate("Basket change")}</strong>
       <strong>{money(plan.total + plan.deposit + fee)} kr.</strong>
       {#if fee}<small>
-          {translate("Heraf dine tillæg")}
+          {translate("Including your fees")}
           {money(fee)} kr.
         </small>{/if}
       {#if plan.deposit}<small>
-          {translate("Heraf kendt pant")}
+          {translate("Including known deposits")}
           {money(plan.deposit)} kr.
         </small>{/if}
     </div>
     <p>
-      {translate(
-        "Kun dine egne tillæg tæller med. Tjek pant og eventuel fragt.",
-      )}
+      {translate("Only your fees included. Check deposits and delivery.")}
     </p>
     <button class="solid" onclick={() => onapply(plan.next)}>
-      {translate("Tilføj")}
+      {translate("Add")}
       {plan.additions}
-      {plan.additions === 1 ? translate("vare") : translate("varer")}
-      {translate("til min kurv")}
+      {plan.additions === 1 ? translate("item") : translate("items")}
+      {translate("to my basket")}
     </button>
   {:else}
-    <p class="notice">{translate("Der er ingen nye varer at tilføje.")}</p>
+    <p class="notice">{translate("No new items to add.")}</p>
   {/if}
 {:else}
   <p role="alert">
-    {translate(
-      "Kurvlinket er ugyldigt eller ufuldstændigt. Din kurv er uændret.",
-    )}
+    {translate("Invalid or incomplete basket link. Your basket is unchanged.")}
   </p>
 {/if}
 
