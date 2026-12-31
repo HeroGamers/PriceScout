@@ -301,6 +301,86 @@ def test_label_cache_matches_gtin_and_preserves_unknowns(tmp_path):
     ]
 
 
+def test_labels_require_one_compatible_visible_pack_and_matching_declaration(tmp_path):
+    source = row("rema1000-123", 1095, store="rema1000", codes=[CODE], sourceDay=DAY)
+    target = row("b-juice", 1020, codes=[CODE], sourceDay=DAY)
+    (tmp_path / "rema-live.json").write_text(
+        json.dumps(
+            [{"id": 123, "barcodes": [CODE], "declaration": "Vand &amp; <b>mælk</b>"}]
+        )
+    )
+    index = market(source, target)
+    result = labels.label(tmp_path, index, target)
+    assert result["declaration"] == "Vand & mælk"
+    assert result["declaration_source"] == "REMA 1000"
+    assert result["sources"][0]["item_id"] == source["id"]
+    for different in (
+        {"qty": 0},
+        {"qty": 600},
+        {"unit": "ml"},
+        {"codes": [CODE, "5060337502290"]},
+        {"possibleCodes": [CODE], "codes": []},
+        {"localCodes": [CODE]},
+        {"variantConflict": True},
+        {"groupOffer": True},
+    ):
+        assert (
+            labels.label(tmp_path, index, {**target, **different})["status"]
+            == "unknown"
+        )
+    assert labels.label(tmp_path, market(target), target)["status"] == "unknown"
+
+
+def test_nutrient_basis_is_reported_by_source_not_inferred_from_pack(tmp_path):
+    item = row("a-juice", 1000, codes=[CODE], unit="ml")
+    cache = tmp_path / "food-labels"
+    cache.mkdir()
+    path = cache / (CODE.zfill(14) + ".json")
+    product = {
+        "code": CODE,
+        "nutrition_data_per": "100g",
+        "ingredients_text_da": "Mælk og <b>vand</b>",
+        "allergens_tags": ["en:milk"],
+        "traces_tags": [],
+        "nutriments": {
+            "energy-kcal_100g": 45,
+            "saturated-fat_100g": 0,
+            "salt_100g": 0.1,
+            "salt_modifier": "<",
+            "proteins_100g": -1,
+            "fiber_100g": True,
+        },
+    }
+    path.write_text(json.dumps({"product": product}))
+    result = labels.label(tmp_path, market(item), item)
+    assert result["nutrition_basis"] == "100g"
+    assert result["nutrition"] == {
+        "energy-kcal_100g": 45,
+        "saturated-fat_100g": 0,
+        "salt_100g": 0.1,
+    }
+    assert result["nutrition_modifiers"] == {"salt_100g": "<"}
+    assert result["declaration_source"] == "Open Food Facts"
+    assert result["allergens"] == ["en:milk"] and result["traces"] is None
+    assert result["declaration"] == "Mælk og vand"
+    path.write_text(json.dumps({"product": {**product, "code": "5060337502290"}}))
+    assert labels.label(tmp_path, market(item), item)["status"] == "unknown"
+
+
+def test_label_cache_preserves_cooldown_after_refusal(tmp_path):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        assert "nutrition_data_per" in request.url.params["fields"]
+        return httpx.Response(429, headers={"Retry-After": "120"})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        for code in (CODE, "5060337502290"):
+            assert fetch(client, code, tmp_path) == "paused"
+    assert len(calls) == 1
+
+
 @pytest.mark.parametrize(
     ("store", "expected"),
     [

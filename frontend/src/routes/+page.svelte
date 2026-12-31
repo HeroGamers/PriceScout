@@ -53,6 +53,7 @@
   import { loadCommunity } from "../community.js";
   import PreviousPrices from "../PreviousPrices.svelte";
   import ShelfFilters from "../ShelfFilters.svelte";
+  import FoodLabel from "../FoodLabel.svelte";
   import {
     shelfRows,
     labelEvidence,
@@ -71,7 +72,12 @@
     registerWorker,
     supported,
   } from "../localApp.js";
-  import { checkSources, numericCode } from "../barcode.js";
+  import {
+    checkSources,
+    numericCode,
+    validCode,
+    localCode,
+  } from "../barcode.js";
   import Share from "../Share.svelte";
   import LiveBasket from "../LiveBasket.svelte";
   import RetailerLinks from "../RetailerLinks.svelte";
@@ -3358,6 +3364,9 @@
           </p>
         {/if}
         {#key i.id}
+          {#if !portable && !i.variantConflict && !i.groupOffer && !i.variants && !i.sizeConflict && i.codes.some((code) => validCode(code) && !localCode(code) && !i.localCodes?.includes(code))}
+            <FoodLabel item={i} {date} />
+          {/if}
           <QuantityPrice
             item={i}
             fees={extraFees}

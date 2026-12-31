@@ -7,10 +7,13 @@ import httpx
 
 from paths import DATA
 from products import global_code
-from sources.cache import save
+from sources.cache import retry_after, save
 
 CACHE = DATA / "food-labels"
-FIELDS = "code,product_name,nutriments,allergens_tags,traces_tags,last_modified_t"
+FIELDS = (
+    "code,product_name,nutriments,nutrition_data_per,ingredients_text_da,"
+    "ingredients_text,allergens_tags,traces_tags,last_modified_t"
+)
 
 
 def fetch(client, code, directory=CACHE):
@@ -20,12 +23,18 @@ def fetch(client, code, directory=CACHE):
     path = directory / (key + ".json")
     if path.exists() and time.time() - path.stat().st_mtime < 7 * 86400:
         return "cached"
+    pause = directory / "pause"
+    if pause.exists() and float(pause.read_text()) > time.time():
+        return "paused"
     response = client.get(
         f"https://world.openfoodfacts.org/api/v2/product/{code}.json",
         params={"fields": FIELDS},
     )
     if response.status_code == 404:
         return "unknown"
+    if response.status_code in {403, 429} or "Retry-After" in response.headers:
+        save(pause, str(retry_after(response)))
+        return "paused"
     response.raise_for_status()
     product = response.json().get("product") or {}
     if global_code(str(product.get("code", ""))) != key:
@@ -44,12 +53,15 @@ def main():
         parser.error("Supply up to 20 public GTINs")
     with httpx.Client(
         timeout=12,
-        headers={"User-Agent": "PriceScout-DK/1.0 (local grocery comparison)"},
+        headers={"User-Agent": "PriceScout-DK/1.0 (https://pricescout.herogamers.dev)"},
     ) as client:
         for i, code in enumerate(codes):
             if i:
-                time.sleep(2)
-            print(code, fetch(client, code))
+                time.sleep(5)
+            status = fetch(client, code)
+            print(code, status)
+            if status == "paused":
+                break
 
 
 if __name__ == "__main__":
