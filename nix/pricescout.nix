@@ -104,6 +104,7 @@ in
         description = "Enable initial and scheduled collection.";
       };
       browser = mkEnableOption "optional Chromium collectors";
+      etilbudsavis = mkEnableOption "anonymous weekly eTilbudsavis collection for all supported grocery chains";
       schedule = mkOption {
         type = types.str;
         default = "*-*-* 10:00:00 Europe/Copenhagen";
@@ -205,6 +206,9 @@ in
       ++ lib.optional (collectors.extraPaths != [ ]) pkgs.uv;
       environment =
         environment
+        // lib.optionalAttrs collectors.etilbudsavis {
+          PRICESCOUT_ETILBUDSAVIS = "all";
+        }
         // lib.optionalAttrs (collectors.extraPaths != [ ]) {
           PRICESCOUT_COLLECTOR_PATHS = lib.concatStringsSep ":" collectors.extraPaths;
           UV_PYTHON = "${pkgs.python313}/bin/python3.13";

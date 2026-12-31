@@ -52,6 +52,7 @@ services.pricescout = {
   usersFile = config.sops.secrets.pricescout-users.path;
   collectors = {
     browser = true;
+    etilbudsavis = true;
     schedule = "*-*-* 10:00:00 Europe/Copenhagen";
     extraPaths = [ "/opt/collectors/shop" ];
     disabled = [ "dk.abc" ];
@@ -63,6 +64,7 @@ services.pricescout = {
 
 - The service owns the dedicated data directory. Back it up, including SQLite history and account configuration. Never serve it through a web server. Set `collectors.enable = false;` for an externally maintained catalogue.
 - Enable `collectors.browser` to install Chromium for browser-based feeds. Only load trusted code from system-readable locations outside home directories. External uv projects use separate environments in `/var/cache/pricescout/environments` and may download their own locked dependencies.
+- Enable `collectors.etilbudsavis` for direct [weekly offers](etilbudsavis.md) from all supported chains on the refresh service. It defaults to off. To select a subset, set `PRICESCOUT_ETILBUDSAVIS=rema1000,lidl` in the collector environment file instead. After a refresh, check `/api/v1/sources` for the `etilbudsavis` feed and any collection failures.
 - For a replacement, add its implementation to `extraPaths` and list the built-in ID in `collectors.replacements`. Choose either Nix collector rules or a local `collectors.toml`. Combining the two fails closed. Refresh after changing rules. To reset the last rule, follow the [explicit reset procedure](collector-access.md). Rules cover registered collectors only. Independent feeds and historical exports require separate review when withdrawing data.
 - Without `usersFile`, run `sudo -u pricescout pricescout-user add alice --group family` or `sudo -u pricescout pricescout-user set-groups alice --group friends`. With `usersFile`, manage the [account file](collector-access.md) externally. Systemd loads a credential at startup, so restart the API after rotating it. Keep secrets out of Nix expressions.
 

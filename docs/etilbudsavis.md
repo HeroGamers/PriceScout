@@ -26,6 +26,8 @@ PRICESCOUT_ETILBUDSAVIS=rema1000,lidl uv run --locked --extra agents python cata
 
 The local `./pricescout start` and `./pricescout reload` commands also forward the setting to a newly started API service. Unsetting it stops direct downloads. Builds continue to read saved offers through their individual expiry dates, including in `--cached` mode.
 
+On [NixOS](nixos.md), set `services.pricescout.collectors.etilbudsavis = true;` to include all supported chains in scheduled refreshes.
+
 After a successful collection, PriceScout skips Hverdag's combined offer download when the direct feed has a current public price for each of its five chains. A failed direct refresh leaves the usual downloads enabled. Weekly editions can omit special campaigns that Hverdag carried.
 
 Tilbudsugen and MineTilbud can supply individual variants and extra campaigns. PriceScout keeps those downloads enabled by default. To reduce requests further, also set `PRICESCOUT_PREFER_ETILBUDSAVIS=1`. This skips their per-chain offer requests where Tjek has current public coverage. Expect fewer current listings as older caches expire. Retailer feeds, uncovered stores and the separate flyer archive remain available.
