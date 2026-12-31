@@ -97,9 +97,11 @@ export function scanPrices(code, indexed, batch, day, local = false) {
       Boolean(row.limited),
     ]);
     const old = rows.get(key);
-    // The single direct shelf observation comes last and takes precedence
-    // over a secondary price even when the latter is lower.
-    if (!old || row.branchId || row.price < old.price) rows.set(key, row);
+    // The direct shelf observation comes last. Keep any different price
+    // used by the catalogue and basket visible beside it.
+    if (row.branchId && old && !old.branchId && row.price !== old.price)
+      rows.set(key, { ...row, cataloguePrice: old.price });
+    else if (!old || row.branchId || row.price < old.price) rows.set(key, row);
   }
   return Array.from(rows.values()).sort(
     (a, b) => a.price - b.price || a.store.localeCompare(b.store),

@@ -274,12 +274,23 @@
                 {translate("Plus deposit")}
                 {row.deposit ? money(row.deposit) + " kr." : ""}
               </small>{/if}
+            {#if row.cataloguePrice}
+              <small>
+                {translate("Catalogue price")}
+                <span class="catalogue-amount">
+                  {money(row.cataloguePrice)} kr.
+                </span>
+              </small>
+            {/if}
           </div>
         </div>
       {/snippet}
       {#each prices as row}
         {@render priceRow(row)}
       {/each}
+      {#if prices.some((row) => rowChannel(row) === "store")}
+        <p>{translate("Prices may differ at your local store.")}</p>
+      {/if}
       {#if localPrices.length}
         <details class="local-prices" open={!prices.length}>
           <summary>
@@ -291,9 +302,6 @@
           {/each}
         </details>
       {/if}
-    {/if}
-    {#if prices.some((row) => rowChannel(row) === "store")}
-      <p>{translate("Prices may differ at your local store.")}</p>
     {/if}
     {#if coverage.length}
       <details>
@@ -377,5 +385,8 @@
   .branch small {
     display: block;
     line-height: 1.55;
+  }
+  .catalogue-amount {
+    white-space: nowrap;
   }
 </style>

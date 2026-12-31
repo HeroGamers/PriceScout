@@ -161,8 +161,20 @@ try {
           deposit: null,
         },
       ],
-      items: [],
-      scheduled: false,
+      stores,
+      items: [
+        {
+          ...data.items[0],
+          id: "fotex-ean-0" + code,
+          store: "fotex",
+          sourceDay: today,
+          price: 795,
+          h: [[today.replaceAll("-", ""), 795]],
+          qty: 330,
+          unit: "ml",
+        },
+      ],
+      scheduled: true,
     };
     await route.fulfill({
       contentType: "application/x-ndjson",
@@ -204,6 +216,14 @@ try {
     { code, refresh: true, stores: supported.filter((k) => k !== "rema1000") },
   ]);
   await branchNames.filter({ hasText: /^Føtex$/ }).waitFor();
+  const fotex = summary
+    .locator(":scope > .branch")
+    .filter({ hasText: "Føtex" });
+  assert.equal(await fotex.count(), 1);
+  assert.match(
+    await fotex.innerText(),
+    /7,25 kr\.[\s\S]*Catalogue price 7,95 kr\./,
+  );
   const prices = await summary.innerText();
   assert.match(prices, /Netto[\s\S]*Føtex[\s\S]*REMA 1000/);
   assert.doesNotMatch(prices, /7339|2230|Branch price/);
@@ -224,6 +244,12 @@ try {
       path: process.env.SHOTS + "/barcode-desktop.png",
     });
   await other.setViewportSize({ width: 375, height: 812 });
+  assert.equal(
+    await fotex
+      .getByText("7,95 kr.", { exact: true })
+      .evaluate((el) => el.getClientRects().length),
+    1,
+  );
   assert.equal(
     await other.evaluate(() => document.body.scrollWidth <= innerWidth),
     true,
@@ -252,6 +278,7 @@ try {
   assert.match(await summary.innerText(), /REMA 1000/);
   assert.equal(await localNote.count(), 1);
   assert.equal(await branchNames.filter({ hasText: /Netto|Føtex/ }).count(), 0);
+  assert.doesNotMatch(await summary.innerText(), /7,25 kr\.|Catalogue price/);
   assert.equal(scans.length, 1);
   await other.reload();
   await other.getByRole("button", { name: "Check missing stores" }).waitFor();

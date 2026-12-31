@@ -3307,10 +3307,13 @@ test("a scan shows the direct shelf price once per chain without merging packs o
       { items: [item], branches: [shelf] },
       day,
     );
+    const expected =
+      price === shelf.price ? shelf : { ...shelf, cataloguePrice: price };
     assert.deepEqual(
       result,
-      [...other, shelf].sort((a, b) => a.price - b.price),
+      [...other, expected].sort((a, b) => a.price - b.price),
     );
+    assert.equal("cataloguePrice" in shelf, false);
     assert.deepEqual(scanPrices(code, [], { items: [item] }, day), [item]);
   }
 });
