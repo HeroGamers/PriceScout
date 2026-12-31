@@ -67,6 +67,12 @@ class QuotaReached(Exception):
     pass
 
 
+def check_pause(db, now):
+    row = db.execute("SELECT until FROM throttle WHERE source='madpris'").fetchone()
+    if row and row[0] > now:
+        raise QuotaReached("backoff")
+
+
 def reserve(cache: Path, purpose: str, now: float, cooldown: float) -> float:
     """Reserve one slot across processes. Leave most of the public allowance unused."""
     cache.mkdir(parents=True, exist_ok=True)
@@ -80,11 +86,7 @@ def reserve(cache: Path, purpose: str, now: float, cooldown: float) -> float:
         )
         db.execute("BEGIN IMMEDIATE")
         db.execute("DELETE FROM calls WHERE day < ?", (day,))
-        pause = db.execute(
-            "SELECT until FROM throttle WHERE source='madpris'"
-        ).fetchone()
-        if pause and pause[0] > now:
-            raise QuotaReached("backoff")
+        check_pause(db, now)
         (used,) = db.execute(
             "SELECT COUNT(*) FROM calls WHERE day=? AND purpose=?", (day, purpose)
         ).fetchone()
@@ -96,6 +98,21 @@ def reserve(cache: Path, purpose: str, now: float, cooldown: float) -> float:
             raise QuotaReached("backlog")
         db.execute("INSERT INTO calls VALUES (?,?,?)", (day, purpose, at))
     return at - now
+
+
+def wait_for_slot(cache, purpose, cooldown):
+    delay = reserve(cache, purpose, time.time(), cooldown)
+    if delay:
+        time.sleep(delay)
+        # Another request may have received Retry-After while this one queued.
+        with closing(sqlite3.connect(cache / "budget.sqlite")) as db:
+            check_pause(db, time.time())
+
+
+def throttled(response):
+    return response.status_code in {403, 429} or (
+        response.is_error and "retry-after" in response.headers
+    )
 
 
 def pause(cache, response):
@@ -126,13 +143,13 @@ def get(client: httpx.Client, resource: str, params: dict, *, cache: Path = CACH
         "products": "history",
         "products/price-history/batch": "history",
     }[resource]
-    time.sleep(reserve(cache, purpose, time.time(), 2.0))
+    wait_for_slot(cache, purpose, 2.0)
     if resource == "products/price-history/batch":
         response = client.post(BASE + resource, json=params)
     else:
         response = client.get(BASE + resource, params=params)
     if (
-        response.status_code == 429
+        throttled(response)
         or int(response.headers.get("X-RateLimit-Remaining", 500)) < 30
     ):
         pause(cache, response)

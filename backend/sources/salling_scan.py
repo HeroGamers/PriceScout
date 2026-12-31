@@ -4,7 +4,6 @@ A reference store's shelf price is neither a chain price nor an online offer.
 These checks never create catalogue rows or schedule background requests.
 """
 
-import time
 from decimal import Decimal
 
 from products import global_code, ore
@@ -97,7 +96,7 @@ def by_barcode(client, code, day, cache, source):
     if not global_code(code):
         return None
     quota = cache / "salling"
-    time.sleep(madpris.reserve(quota, "barcode", time.time(), 1.0))
+    madpris.wait_for_slot(quota, "barcode", 1.0)
     response = client.get(
         PRODUCT,
         params={"articleId": code, "storeId": branch["branchId"]},
@@ -105,9 +104,7 @@ def by_barcode(client, code, day, cache, source):
     )
     if response.status_code in {404, 204}:
         return None
-    if response.status_code in {403, 429} or (
-        response.is_error and "retry-after" in response.headers
-    ):
+    if madpris.throttled(response):
         madpris.pause(quota, response)
         raise madpris.QuotaReached("salling")
     return parse(response.raise_for_status().json(), code, source, day)

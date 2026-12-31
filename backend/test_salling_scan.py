@@ -120,6 +120,23 @@ def test_scanner_keeps_salling_cached_separately_and_out_of_national_catalogue(
         assert "internalArticleId" not in json.dumps(result)
 
 
+def test_queued_branch_respects_a_new_pause(tmp_path, monkeypatch):
+    clock = [NOW]
+    quota = tmp_path / "salling"
+    monkeypatch.setattr(madpris.time, "time", lambda: clock[0])
+    assert madpris.reserve(quota, "barcode", NOW, 1) == 0
+
+    def during_wait(delay):
+        assert delay == 1
+        madpris.pause(quota, httpx.Response(503, headers={"Retry-After": "75"}))
+        clock[0] += delay
+
+    monkeypatch.setattr(madpris.time, "sleep", during_wait)
+    with pytest.raises(madpris.QuotaReached, match="backoff"):
+        salling_scan.by_barcode(None, GTIN, DAY, tmp_path, "salling-7339")
+    assert madpris.reserve(quota, "barcode", NOW + 76, 1) == 0
+
+
 def test_branch_quota_and_retry(tmp_path):
     def handle(req):
         return httpx.Response(429, headers={"Retry-After": "1200"})

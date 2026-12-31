@@ -1,7 +1,5 @@
 """REMA 1000 public catalogue and exact barcode search."""
 
-import time
-
 from products import global_code, measure, ore
 from shelves import retailer_labels
 from sources import madpris
@@ -90,11 +88,11 @@ def by_barcode(client, code, day, cache):
         return None
     # Separate database and cooldown, same cross-process budget as the other adapter.
     quota = cache / "rema"
-    time.sleep(madpris.reserve(quota, "barcode", time.time(), 2.0))
+    madpris.wait_for_slot(quota, "barcode", 2.0)
     response = client.get(
         SEARCH, params={"query": code, "page": 1, "per_page": 5}, follow_redirects=False
     )
-    if response.status_code == 429:
+    if madpris.throttled(response):
         madpris.pause(quota, response)
         raise madpris.QuotaReached("rema")
     matches = [
