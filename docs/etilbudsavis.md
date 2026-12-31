@@ -1,6 +1,6 @@
 # eTilbudsavis weekly offers
 
-PriceScout can read current and upcoming grocery offers directly from [eTilbudsavis](https://etilbudsavis.dk/). The importer uses the site's default Danish market, observed as København. Prices and availability can vary by branch.
+PriceScout can read current and upcoming grocery offers directly from [eTilbudsavis](https://etilbudsavis.dk/). The importer selects København even when the server runs outside Denmark. Prices and availability can vary by branch.
 
 ## Try one or more chains
 
@@ -34,7 +34,9 @@ Tilbudsugen and MineTilbud can supply individual variants and extra campaigns. P
 
 ## Data quality and caching
 
-The importer sends anonymous requests for the weekly index and the offers in each selected publication. It sends no API key, account details, cookies, device identifiers, coordinates or user searches. It stores a reduced index and parsed offers in `data/etilbudsavis/direct/`, reuses files for 12 hours and waits at least 1.5 seconds between requests. It honours server retry delays and replaces an edition only after its pages pass validation.
+Each anonymous request for the index or a page of offers specifies the same fixed point in central København (55.68, 12.57). Without this selection the service can return another country's catalogue based on the server's IP address. The importer sends no shopper location, account details, cookies, device identifiers, API key or user searches.
+
+The importer stores a reduced index and parsed offers in `data/etilbudsavis/direct/`, reuses files for 12 hours and waits at least 1.5 seconds between requests. It honours server retry delays and replaces an edition only after its pages pass validation. An empty or foreign index leaves the previous Danish index intact.
 
 The importer checks prices in DKK and saves integer øre. Individual start and end dates use Danish local time. Where available, public and app or member prices have separate linked listings. Check the original offer for limits, participating shops and refundable deposits. A choice of pack sizes can have one price with no comparable metric quantity. Offers with only a starting price, unsupported multi-buy terms or a minimum spend are excluded. Flyer coverage does not establish a barcode, a particular flavour or stock at a branch.
 

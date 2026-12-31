@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import time
+from urllib.parse import unquote
 
 import httpx
 import pytest
@@ -419,8 +420,17 @@ def decode(request):
         "content-length",
         "user-agent",
         "accept",
+        "x-location",
     }
     assert "PriceScout" in request.headers["user-agent"]
+    assert json.loads(unquote(request.headers["x-location"])) == {
+        "country": "DK",
+        "city": "København",
+        "latitude": 55.68,
+        "longitude": 12.57,
+        "geohash": "u3buy01",
+        "mode": "fallback",
+    }
     body = json.loads(request.content)
     assert list(body) == ["data"]
     (key,) = body["data"]
@@ -465,7 +475,7 @@ def test_anonymous_paging_cache_and_rollover(tmp_path):
     cache = tmp_path / "direct"
     with httpx.Client(
         transport=httpx.MockTransport(handle),
-        headers={"X-Test": "unused"},
+        headers={"X-Test": "unused", "X-Location": "unused"},
         cookies={"test": "unused"},
         auth=("sample", "unused"),
     ) as client:
@@ -500,6 +510,24 @@ def test_anonymous_paging_cache_and_rollover(tmp_path):
     jan7 = Market(snapshot, "2027-01-07")
     assert len(jan7.current) == 102 and not jan7.upcoming
     assert not Market(snapshot, "2027-01-10").rows
+
+
+def test_foreign_market_does_not_replace_danish_index(tmp_path):
+    def handle(request):
+        key, operation, _ = decode(request)
+        assert operation == "groupedFronts"
+        shop = dict(BUSINESS, name="Netto", countryCode="DE")
+        return success(key, fronts(PUBLICATION, business=shop))
+
+    index = tmp_path / "index.json"
+    index.write_text(json.dumps([BOOK]))
+    os.utime(index, (0, 0))
+    with (
+        httpx.Client(transport=httpx.MockTransport(handle)) as client,
+        pytest.raises(ValueError, match="weekly index for Denmark"),
+    ):
+        tjek.collect(client, {"netto"}, DAY, tmp_path)
+    assert json.loads(index.read_bytes()) == [BOOK]
 
 
 @pytest.mark.parametrize(

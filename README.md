@@ -62,7 +62,7 @@ uv run --locked --extra agents uvicorn main:app --host 127.0.0.1 --port 8765 --n
 
 Open [localhost:8765](http://127.0.0.1:8765/). See [local setup and maintenance](docs/running.md) for optional browser dependencies, phone access, cached builds and verification. For self-hosting, see the [NixOS module](docs/nixos.md), [Cloudflare guide](docs/cloudflare.md) and [collector access controls](docs/collector-access.md).
 
-The [optional eTilbudsavis importer](docs/etilbudsavis.md) reads current and upcoming weekly offers directly from Tjek. You can try it for one chain and inspect an offline preview before changing the served catalogue.
+The [optional eTilbudsavis importer](docs/etilbudsavis.md) reads current and upcoming weekly offers directly from Tjek for a fixed sample market in København. You can try it for one chain and inspect an offline preview before changing the served catalogue.
 
 ## Contribute
 

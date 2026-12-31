@@ -1,4 +1,4 @@
-"""Anonymous weekly grocery editions from eTilbudsavis in its default Danish market."""
+"""Anonymous weekly grocery editions from eTilbudsavis for København."""
 
 import argparse
 import base64
@@ -7,6 +7,7 @@ import re
 import time
 from collections import defaultdict
 from datetime import datetime
+from urllib.parse import quote
 
 import httpx
 from pricescout_collectors.dk import coop
@@ -15,12 +16,37 @@ from extra import FLYERS
 from products import PACK, RANGE, measure, ore
 from sources.cache import retry_after, save
 from sources.etilbudsavis import CACHE as ROOT
-from sources.etilbudsavis import CHAINS, fresh, identity, local_day, same_window, weekly
+from sources.etilbudsavis import (
+    CHAINS,
+    CITY,
+    fresh,
+    identity,
+    local_day,
+    same_window,
+    weekly,
+)
 from sources.incito import ZONE, clean
 from sources.leaflets import window
 
 CACHE = ROOT / "direct"
 URL = "https://etilbudsavis.tjek.com/"
+# Without a market, both operations use the country of the collector's IP.
+# Use a fixed point in central København and its matching geographic cell.
+MARKET = quote(
+    json.dumps(
+        {
+            "country": "DK",
+            "city": CITY,
+            "latitude": 55.68,
+            "longitude": 12.57,
+            "geohash": "u3buy01",
+            "mode": "fallback",
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ),
+    safe="",
+)
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 DEPARTMENTS = {
     "beverages",
@@ -329,7 +355,11 @@ def request(client, cache, operation, params=None):
     req = httpx.Request(
         "POST",
         URL,
-        headers={"User-Agent": "PriceScout (public catalogue check)", "Accept": "*/*"},
+        headers={
+            "User-Agent": "PriceScout (public catalogue check)",
+            "Accept": "*/*",
+            "X-Location": MARKET,
+        },
         json={"data": [key]},
     )
     time.sleep(1.5)
@@ -397,7 +427,7 @@ def collect(client, stores, day, cache=CACHE):
     else:
         books = editions(request(client, cache, "groupedFronts"), day)
         if not books:
-            raise ValueError("Empty eTilbudsavis weekly index")
+            raise ValueError("Empty eTilbudsavis weekly index for Denmark")
         save(index, books)
     covered = set()
     for book in books:
