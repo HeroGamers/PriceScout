@@ -214,6 +214,12 @@ The response separates nationwide `items` from reference-store `branches`, with 
 
 A pending lookup may return 202 with `Retry-After`. The result reports `indexed`, `found`, `no_match`, `pending`, `busy`, `unsupported` or `unavailable`. There is no client-supplied source URL or forced refresh. See [the collection notes](local-beta.md) for the budgets. A verified miss says nothing about unindexed sellers.
 
+## Online shopping links
+
+`POST /api/v1/baskets/quote` and the MCP tool `quote_basket` can include a `store_link` for a complete online plan from one supported retailer. `POST /api/v1/baskets/plan` and `plan_shopping` can include it on individual trips for today. This is separate from the `basket_path` preview in PriceScout. Treat the URL as private. Offer it to the shopper for review without fetching, preloading or unfurling it.
+
+Nemlig accepts SKU and quantity pairs. BilkaToGo lists product numbers together and requires the shopper to choose quantities. The app builds these links locally and also previews partial matches with exclusions. Links are limited to 50 distinct products. No account data, prices or search text are included. PriceScout has no checkout integration.
+
 ## Live baskets
 
 `POST /api/v1/baskets/live` accepts a JSON request and the `X-PriceScout-Token` header. Create the invitation token locally with 32 random bytes encoded as lowercase hex. Share the token only via a private invitation fragment `/#live=…`. All participants can edit. Keep the separate creator key off the link. Responses use private, no-store caching.

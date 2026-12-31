@@ -299,3 +299,45 @@ def test_label_cache_matches_gtin_and_preserves_unknowns(tmp_path):
     assert result["declaration"] == "MÆLK og vand" and result["emphasised_terms"] == [
         "MÆLK"
     ]
+
+
+@pytest.mark.parametrize(
+    ("store", "expected"),
+    [
+        ("nemlig", "https://www.nemlig.com/kurv?topup=1&skus=123-2,456-3"),
+        ("bilkatogo", "https://www.bilkatogo.dk/s?pl=id%20123,456"),
+    ],
+)
+def test_current_online_quotes_and_trips_only_offer_review_links(store, expected):
+    from planner import Basket, quote_basket
+
+    items = [row(f"{store}-{sku}", 500, store=store, online=True) for sku in (123, 456)]
+    index = Market(
+        {"day": DAY, "stores": {store: store}, "dates": {store: DAY}, "items": items}
+    )
+    need = [
+        {"id": "line" + str(i), "item_id": item["id"], "amount": i + 2}
+        for i, item in enumerate(items)
+    ]
+    quote = quote_basket(index, Basket.model_validate({"lines": need}))
+    assert quote["best"]["store_link"] == expected
+    trip = chosen(schedule(index, need, deadline=DAY))["trips"][0]
+    assert trip["store_link"] == expected
+
+
+def test_retailer_review_links_omit_uncertain_stale_and_mixed_carts():
+    from references import store_link
+
+    item = row("nemlig-55", 600, store="nemlig")
+    for bad in (
+        {"variants": True},
+        {"store": "bilkatogo"},
+        {"limit": 1},
+        {"stale": True},
+        {"id": "nemlig-55&redirect=other"},
+    ):
+        assert store_link([({**item, **bad}, 2)]) is None
+    assert store_link([(item, 1), (item, 2)]) is None
+    assert (
+        store_link([(item, 1), (row("bilkatogo-4", 300, store="bilkatogo"), 1)]) is None
+    )

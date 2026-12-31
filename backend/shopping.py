@@ -13,7 +13,7 @@ from planner import Fee, Filters, Line, StoreID, price_line
 from pricing import MEASURES, active_on, calendar_status, same_code, unrestricted
 from query import key as query_key
 from query import parse
-from references import basket_path
+from references import basket_path, store_link
 from timing import specific
 
 CHOICE = re.compile(
@@ -375,6 +375,10 @@ def render(index, request, plan, slots):
                 "basket_path": basket_path((r["item_id"], r["packs"]) for r in lines),
             }
         )
+        if day == index.day and (
+            link := store_link((index.rows[r["item_id"]], r["packs"]) for r in lines)
+        ):
+            trips[-1]["store_link"] = link
     return {
         "total": rank[0],
         "known_deposit": sum(t["known_deposit"] for t in trips),

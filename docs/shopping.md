@@ -66,6 +66,12 @@ If a shop shows **3 / 4 items**, select it to see which price is missing. PriceS
 
 Select a row to check products, quantities and costs by store. Fees count once per shop and known deposits appear separately. Checked purchases stay in your basket and only the remaining items need stops. **Use this basket** applies your choice. **Undo** restores the previous basket. The comparison works on your device, including in an offline copy.
 
+## Shop online
+
+In **Basket → Shop online**, select Nemlig or BilkaToGo to preview unchecked items that have a current match. Enable online prices and the relevant shops in your filters. PriceScout uses the shop's own listing or a matching barcode and compatible pack. It excludes ambiguous offers, checked purchases and quantities without a valid price. The preview lists unmatched lines separately and shows the subtotal before deposits and delivery.
+
+Choose **Review at Nemlig** to open its basket with product numbers and quantities, or **View at BilkaToGo** to open a product list and set quantities there. Only the shop you open receives those details. Review your existing basket, quantities, prices and availability at the store before you pay. PriceScout does not log in, order or check out.
+
 ## Shop together
 
 Choose **Basket → Shop together → Start live basket** on the public catalogue. Use **Share link** in the live section to invite someone. The person opening the link must choose **Join live basket** before loading the list. Keep the link private. Anyone with the link can see and edit quantities and check marks. **Share** in the basket heading still sends a one-time copy.

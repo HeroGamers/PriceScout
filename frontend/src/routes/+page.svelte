@@ -68,6 +68,7 @@
   import { numericCode } from "../barcode.js";
   import Share from "../Share.svelte";
   import LiveBasket from "../LiveBasket.svelte";
+  import RetailerLinks from "../RetailerLinks.svelte";
   import { inviteToken } from "../liveBasket.js";
   import Branches from "../Branches.svelte";
   import { thumbnail } from "../photo.js";
@@ -1631,6 +1632,18 @@
             </button>
           </div>
         {/if}
+      {/if}
+      {#if !portable && lines.length}
+        <RetailerLinks
+          {lines}
+          {cart}
+          {done}
+          {index}
+          {stores}
+          {byCode}
+          settings={criteria}
+          retailers={data.stores}
+        />
       {/if}
       {#if comparisonLines.length > 1 && comparisonLines.some((r) => !done.includes(r.id))}
         <BasketComparison

@@ -10,7 +10,7 @@ import basket_history
 from market import Market, Scope
 from pricing import cost, units, unrestricted
 from query import parse
-from references import basket_path
+from references import basket_path, store_link
 from sources import spar, webshops, wolt
 
 AREA_IDS = sorted(
@@ -369,6 +369,8 @@ def quote_basket(index: Market, request: Basket):
             {"line": line_id, **render_choice(index, c)}
             for line_id, c in plan.pop("picked")
         ]
+        if link := store_link((r, r["packs"]) for r in plan["assignments"]):
+            plan["store_link"] = link
         plan["basket_path"] = basket_path(
             (r["id"], r["packs"]) for r in plan["assignments"]
         )

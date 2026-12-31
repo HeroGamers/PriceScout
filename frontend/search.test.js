@@ -3304,3 +3304,92 @@ test("independent live edits merge and competing removal or quantity changes req
   );
   assert.ok(!unchanged(result.items, mine));
 });
+
+import { storeLink, storeOptions } from "./src/retailers.js";
+test("online review links carry only store numbers and approved counts", () => {
+  const a = { store: "nemlig", id: "nemlig-100", price: 1200, codes: [] };
+  const b = { ...a, id: "nemlig-200" };
+  const c = { store: "bilkatogo", id: "bilkatogo-55", price: 1000, codes: [] };
+  assert.equal(
+    storeLink([
+      { row: a, n: 2 },
+      { row: b, n: 6 },
+    ]),
+    "https://www.nemlig.com/kurv?topup=1&skus=100-2,200-6",
+  );
+  assert.equal(
+    storeLink([{ row: c, n: 12 }]),
+    "https://www.bilkatogo.dk/s?pl=id%2055",
+  );
+  for (const bad of [
+    { stale: true },
+    { upcoming: true },
+    { member: true, limit: 1 },
+    { id: "nemlig-5&skus=99" },
+    { variants: true },
+    { store: "netto" },
+    { machineRead: true },
+  ])
+    assert.equal(storeLink([{ row: { ...a, ...bad }, n: 2 }]), "");
+  assert.equal(
+    storeLink([
+      { row: a, n: 2 },
+      { row: c, n: 1 },
+    ]),
+    "",
+  );
+  assert.equal(
+    storeLink([
+      { row: a, n: 2 },
+      { row: a, n: 2 },
+    ]),
+    "",
+  );
+});
+test("store preview merges identical packs before applying limits, skipping bought and unverified substitutions", () => {
+  const code = "5741000119020";
+  const first = {
+    id: "a",
+    store: "netto",
+    codes: [code],
+    qty: 330,
+    unit: "ml",
+    price: 700,
+  };
+  const second = { ...first, id: "b", store: "fotex" };
+  const option = {
+    ...first,
+    id: "bilkatogo-44560",
+    store: "bilkatogo",
+    limit: 3,
+  };
+  const opts = {
+    lines: [first, second, { ...first, id: "c", codes: [] }],
+    cart: { a: 2, b: 1, c: 1, d: 1 },
+    done: ["c"],
+    stores: ["bilkatogo"],
+    byCode: new Map([[code, [option]]]),
+    settings: { channel: "all" },
+  };
+  const [result] = storeOptions(opts);
+  assert.equal(result.matched, 2);
+  assert.equal(result.entries[0].n, 3);
+  assert.deepEqual(result.excluded, ["d"]);
+  assert.equal(result.subtotal, 2100);
+  assert.deepEqual(storeOptions({ ...opts, cart: { a: 2, b: 2 } }), []);
+  for (const change of [
+    { qty: 500 },
+    { container: "can", localCodes: [code] },
+    { member: true },
+    { sizeConflict: true },
+    { variants: true },
+  ]) {
+    assert.deepEqual(
+      storeOptions({
+        ...opts,
+        byCode: new Map([[code, [{ ...option, ...change }]]]),
+      }),
+      [],
+    );
+  }
+});

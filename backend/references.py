@@ -21,6 +21,52 @@ PRIVATE_RANGES = tuple(
 LINE = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._:-]{0,87}")
 
 
+def store_link(lines):
+    """Build a review link only for a complete set of same-store online packs."""
+    seller = None
+    parts = []
+    used = set()
+    for row, count in lines:
+        match = re.fullmatch(r"(nemlig|bilkatogo)-([0-9]{1,13})", row["id"])
+        if (
+            not match
+            or match[1] != row["store"]
+            or seller not in (None, row["store"])
+            or row["id"] in used
+            or type(count) is not int
+            or not 1 <= count <= 999
+            or len(parts) >= 50
+            or (row.get("limit") and not row.get("over") and count > row["limit"])
+            or any(
+                row.get(flag)
+                for flag in (
+                    "stale",
+                    "upcoming",
+                    "sizeConflict",
+                    "strengthConflict",
+                    "variantConflict",
+                    "fromPrice",
+                    "variableWeight",
+                    "variants",
+                    "groupOffer",
+                    "machineRead",
+                )
+            )
+        ):
+            return None
+        seller = row["store"]
+        used.add(row["id"])
+        parts.append(f"{match[2]}-{count}" if seller == "nemlig" else match[2])
+    if not parts:
+        return None
+    prefix = (
+        "https://www.nemlig.com/kurv?topup=1&skus="
+        if seller == "nemlig"
+        else "https://www.bilkatogo.dk/s?pl=id%20"
+    )
+    return prefix + ",".join(parts)
+
+
 def basket_path(lines):
     """Same fragment as frontend/src/shareBasket.js. Never truncate a plan.
 
