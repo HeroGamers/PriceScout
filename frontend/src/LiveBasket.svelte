@@ -87,7 +87,10 @@
   });
 
   function request(token, body) {
-    return exchange("baskets/live", token, body, AbortSignal.timeout(12000));
+    // Creating or editing a basket can require a cold catalogue load.
+    const timeout =
+      body.action === "create" || body.action === "change" ? 30000 : 12000;
+    return exchange("baskets/live", token, body, AbortSignal.timeout(timeout));
   }
   function problem(error) {
     expired = error.status === 404 && !!live;
