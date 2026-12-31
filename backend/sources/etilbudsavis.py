@@ -27,7 +27,14 @@ CHAINS = {
     "meny": "MENY",
     "spar": "SPAR",
     "minkobmand": "Min Købmand",
+    "letkob": "LET-KØB",
 }
+
+
+def weekly(label):
+    return re.search(
+        r"\b(?:uge\s*|au)\d{1,2}\b", label, re.IGNORECASE
+    ) and not re.search(r"nonfood|trend|magasin|menu", label, re.IGNORECASE)
 
 
 def editions(data, stores):
@@ -42,18 +49,19 @@ def editions(data, stores):
             if not store:
                 continue
             for book in business["publications"]:
-                label = book["label"].casefold()
-                if re.search(r"\b(?:uge\s*|au)\d{1,2}\b", label) and not re.search(
-                    r"nonfood|trend|magasin|menu", label
-                ):
+                if weekly(book["label"]):
                     yield store, business["id"], book["id"]
 
 
-def local_day(value):
+def local_day(value, *, end=False):
     stamp = datetime.fromisoformat(value)
     if stamp.tzinfo is None:
         raise ValueError("Missing timezone")
-    return stamp.astimezone(ZONE).date().isoformat()
+    local = stamp.astimezone(ZONE)
+    # Covers end at exclusive midnight, individual offers at 23:59:59.
+    if end and local.time() == datetime.min.time():
+        local -= timedelta(seconds=1)
+    return local.date().isoformat()
 
 
 def parse(ad, store, stamp):
@@ -223,7 +231,7 @@ def check_terms(ad):
         ad.setdefault("limit", int(limit[1]))
 
 
-def attach(items, upcoming, chains, dates, day, cache=CACHE):
+def attach(items, upcoming, chains, dates, day, cache=CACHE, *, skip_editions=()):
     existing = defaultdict(list)
     for row in items + upcoming:
         if row.get("flyer") and not row.get("fromPrice"):
@@ -231,6 +239,8 @@ def attach(items, upcoming, chains, dates, day, cache=CACHE):
     seen = set()
     for path in sorted(cache.glob("offers-*.json")):
         for ad in json.loads(path.read_bytes()):
+            if (ad["store"], ad["edition"]) in skip_editions or ad["sourceDay"] > day:
+                continue
             if ad["ends"] < day or ad["id"] in seen:
                 continue
             seen.add(ad["id"])

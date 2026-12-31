@@ -8,6 +8,7 @@ PriceScout helps people decide where to shop, which quantity to buy and whether 
 | --- | --- |
 | [Shopping guide](shopping.md) | Search, compare offers, plan trips, share a basket and take an offline copy |
 | [Running the app](running.md) | Build the frontend, collect prices, connect a phone and run checks |
+| [eTilbudsavis weekly offers](etilbudsavis.md) | Try the direct importer, preview upcoming prices and configure fallback feeds |
 | [NixOS service](nixos.md) | Configure a local or public instance and scheduled imports |
 | [Contributing](../CONTRIBUTING.md) | Add or fix a collector and work on the frontend |
 | [Local implementation](local-beta.md) | Actual seller coverage, price-drop analysis, data sources and operational limits |

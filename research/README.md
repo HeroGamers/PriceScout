@@ -286,6 +286,16 @@ The [browser collector](../backend/sources/bilkatogo.mjs) already receives these
 
 I replayed 323 cards from eleven shelves against the same cached retailer histories and Madpris observations. The separate cola check retained only a sample of the barcode evidence, so it is excluded from these counts. Both runs accepted the same 194 BilkaToGo prices. The direct fields increased listings with a barcode from 159 to 193 and those with a photo URL from 159 to 194. All 159 previous codes agreed. Prices, quantities, units, purchase limits and deposits stayed the same. These are sample counts for the online channel. A photo URL does not establish permission to redistribute the picture.
 
+### Weekly eTilbudsavis offers, 31 December 2026
+
+The [eTilbudsavis site](https://etilbudsavis.dk/) returned a category index and separate, paginated offers by publication from [Tjek](https://etilbudsavis.tjek.com/). Anonymous requests without device data used the default København market. The initial check covered 25 weekly editions at 12 grocery chains. A separate check using LET-KØB's saved public publication ID returned 34 usable offers for a thirteenth chain. The index also included seasonal and nonfood publications. A listing in the index alone gives no product prices or guarantee of complete national coverage.
+
+The next REMA 1000 weekly edition returned 145 records. The [direct importer](../backend/sources/tjek.py) retained 113 grocery offers. Of these, 89 began on 2 January and 24 on 7 January 2027. The remaining 32 records were in other departments. Parallel print and interactive editions sometimes used different IDs for the same offer. Compare dates, sizes and price conditions before counting these as distinct offers.
+
+An offline replay combined the 26 normalized weekly editions with earlier retailer caches. It produced 1,223 upcoming listings across 11 chains, including 50 app or member prices. Removing the overlapping Hverdag, Tilbudsugen, MineTilbud and shopping MCP caches left all 1,223 upcoming listings unchanged. Current listings fell from 80,382 to 73,897. The difference includes overlapping ads, specific variants and special campaigns. These counts describe the saved sample and cannot establish how many distinct products a fresh collection would lose.
+
+The [local trial](../docs/etilbudsavis.md) reuses the index and completed editions for 12 hours. The interface can change, and the sample does not establish access to every campaign, a particular branch's stock or permission to redistribute the data.
+
 ### Matching retailer dates without an interactive feed
 
 On 28 December 2026 both [365avis](https://365discount.coop.dk/365avis/) and [SuperBrugsen](https://superbrugsen.coop.dk/avis/) showed the validity period in HTML even when the interactive viewer returned no listings. The [365discount print landing page](https://365discount.coop.dk/365avisen-pdf/) carried the same edition ID as the 147 [Hverdag](https://github.com/mmelkersen/hverdag) offers. Its printed start was 27 December. The secondary feed used 26 December. The same discrepancy affected 199 Netto records before existing PDF checks.

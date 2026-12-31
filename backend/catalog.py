@@ -50,6 +50,7 @@ from sources import (
     salling_flyers,
     spar,
     supplement,
+    tjek,
     webshops,
     weekly,
     wolt,
@@ -96,6 +97,7 @@ def download(sources=None):
     if sources is None:
         sources = registry(offline=False, rules=visibility.policy(DATA))
     selection = collector_selection(sources)
+    direct_stores = tjek.selection(os.getenv("PRICESCOUT_ETILBUDSAVIS", ""))
     DATA.mkdir(exist_ok=True)
     report = {}
     stamp = today().isoformat()
@@ -117,12 +119,13 @@ def download(sources=None):
 
     progress()
 
-    def attempt(tag, fn, *args):
+    def attempt(tag, fn, *args, **kwargs):
         with lock:
             running.add(tag)
             progress()
+        result = None
         try:
-            fn(*args)
+            result = fn(*args, **kwargs)
             status = "ok"
         except (
             httpx.HTTPError,
@@ -144,6 +147,7 @@ def download(sources=None):
             report[tag] = status
             running.remove(tag)
             progress()
+        return result
 
     def json_get(url):
         return client.get(url).raise_for_status().json()
@@ -222,7 +226,15 @@ def download(sources=None):
                 ("nemlig-codes", product_codes),
             ),
         ]
-        attempt("hverdag", flyers)
+        covered = set()
+        if direct_stores:
+            covered = (
+                attempt("etilbudsavis", tjek.collect, client, direct_stores, stamp)
+                or set()
+            )
+        # Hverdag exports a single file across all five chains.
+        if not covered.issuperset(extra.FLYERS.values()):
+            attempt("hverdag", flyers)
         attempt("flyer-history", flyer_history.collect, client, stamp, DATA)
         attempt("bilkatogo-live", bilkatogo.collect, client, stamp)
         for key in print_flyers.SITES:
@@ -250,10 +262,18 @@ def download(sources=None):
         attempt("branch-addresses", branches.collect, client, stamp)
         for chain in salling_flyers.SITES:
             attempt("weekly-" + chain, salling_flyers.collect, client, chain, stamp)
+        attempt("extra.collect_lidl", extra.collect_lidl, client)
+        # These feeds also identify individual variants and special editions.
+        # Replacing their weekly downloads trades coverage for fewer requests.
+        prefer_direct = os.getenv("PRICESCOUT_PREFER_ETILBUDSAVIS") == "1"
+        for fn in (weekly.collect, leaflets.collect):
+            attempt(
+                fn.__module__ + ".collect",
+                fn,
+                client,
+                skip_stores=covered if prefer_direct else set(),
+            )
         for fn in (
-            extra.collect_lidl,
-            weekly.collect,
-            leaflets.collect,
             checks.refresh,
             madpris.collect,
             webshops.collect_helsam,
@@ -469,6 +489,7 @@ def build(sources=None, rules=None):
         ):
             row["qty"], row["unit"] = measure(row["name"])
     upcoming = []
+    direct = tjek.cached(day)
     flyers = DATA / "hverdag.json"
     if flyers.exists():
         for offer in extra.flyers(
@@ -476,6 +497,7 @@ def build(sources=None, rules=None):
             day,
             include_future=True,
             windows=print_flyers.windows(),
+            skip_editions=direct,
         ):
             if offer["store"] == "bilka":
                 chains["bilka"] = "Bilka"
@@ -497,9 +519,10 @@ def build(sources=None, rules=None):
     webshops.attach(items, chains, dates, day, areas=areas)
     retail.attach(items, day)
     leaflets.attach(items, upcoming, chains, dates, day)
+    tjek.attach(items, upcoming, chains, dates, day, direct)
     salling_flyers.attach(items, upcoming, day)
     print_flyers.attach(items, upcoming, chains, dates, day)
-    etilbudsavis.attach(items, upcoming, chains, dates, day)
+    etilbudsavis.attach(items, upcoming, chains, dates, day, skip_editions=direct)
     incito.attach(items, upcoming, day)
     for ad in items + upcoming:
         if ad.get("source") == "salling-flyer":

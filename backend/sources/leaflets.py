@@ -68,9 +68,11 @@ def viewer_allows(client, url, cache):
     return rules.can_fetch("PriceScout", url)
 
 
-def collect(client, cache=CACHE):
+def collect(client, cache=CACHE, *, skip_stores=()):
     cache.mkdir(parents=True, exist_ok=True)
     for slug, (store, _) in CHAINS.items():
+        if store in skip_stores:
+            continue
         dest = cache / (store + ".json")
         if dest.exists() and dest.stat().st_mtime > time.time() - 16 * 3600:
             continue

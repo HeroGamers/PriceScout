@@ -250,7 +250,7 @@ FLYERS = {
 HVERDAG = "https://mmelkersen.github.io/hverdag/data/offers.json"
 
 
-def flyers(docs, day, *, include_future=False, windows=None):
+def flyers(docs, day, *, include_future=False, windows=None, skip_editions=()):
     seen = set()
     for doc in docs:
         store = FLYERS.get(doc["chain"])
@@ -258,6 +258,8 @@ def flyers(docs, day, *, include_future=False, windows=None):
             continue
         for record in doc["items"]:
             fields = dict(zip(doc["fields"], record, strict=True))
+            if (store, fields.get("avisId")) in skip_editions:
+                continue
             start = fields["fra"]
             window = (windows or {}).get((store, fields.get("avisId")))
             if (

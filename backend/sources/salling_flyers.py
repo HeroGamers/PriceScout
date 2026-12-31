@@ -520,6 +520,55 @@ def same_label(name, label):
     return fold(title).replace(" ", "") == fold(label).replace(" ", "")
 
 
+def compatible_offer(row, regular, ad):
+    if row.get("memberOffer") and row["memberOffer"]["price"] != ad.get("plus"):
+        return False
+    if row.get("source") == "etilbudsavis":
+        # Direct dates are already local. Equal total volumes can also be
+        # different cases, with different deposits and purchase limits.
+        return (
+            all(row[k] == regular[k] for k in ("starts", "qty", "unit"))
+            and row.get("packCount", 1) == ad["count"]
+            and not (
+                row.get("limit") and ad.get("limit") and row["limit"] != ad["limit"]
+            )
+        )
+    return not row["qty"] or (
+        row["qty"] == regular["qty"] and row["unit"] == regular["unit"]
+    )
+
+
+def confirm_member(rows, regular, ad):
+    """Keep the purchase cap on a pair. Only a printed Plus price confirms its pack."""
+    if not (offer := regular.get("memberOffer")):
+        return
+    for member in rows:
+        if (
+            member["id"] != offer["id"]
+            or member.get("publicOffer", {}).get("id") != regular["id"]
+        ):
+            continue
+        if regular.get("limit"):
+            member.setdefault("limit", regular["limit"])
+        if ad.get("plus") != member["price"]:
+            return
+        for key in (
+            "flyerLink",
+            "flyerPage",
+            "container",
+            "pieces",
+            "pieceSize",
+            "deposit",
+            "depositSource",
+            "storeNotice",
+        ):
+            if key in regular:
+                member[key] = regular[key]
+        if "plusRate" in ad:
+            member.update(checkedRate=True, printedRate=ad["plusRate"])
+        return
+
+
 def attach_ad(items, upcoming, book, ad, day):
     dest = upcoming if book["starts"] > day else items
     regular = offer(book, ad, ad["label"])
@@ -537,10 +586,7 @@ def attach_ad(items, upcoming, book, ad, day):
                 and r.get("ends") == book["ends"]
                 and r.get("starts") in {earliest, book["starts"]}
                 and r["price"] == ad["price"]
-                and (
-                    not r["qty"]
-                    or (r["qty"] == regular["qty"] and r["unit"] == regular["unit"])
-                )
+                and compatible_offer(r, regular, ad)
                 and same_label(r["name"], ad["label"])
             ),
             None,
@@ -548,17 +594,29 @@ def attach_ad(items, upcoming, book, ad, day):
         if source:
             rows.remove(source)
             regular["id"] = source["id"]
+            if source.get("source") == "etilbudsavis":
+                for key in (
+                    "memberOffer",
+                    "packCount",
+                    "limited",
+                    "variableWeight",
+                    "variants",
+                    "over",
+                ):
+                    if key in source:
+                        regular[key] = source[key]
             if source["qty"]:
                 regular["name"] = source["name"]
             if source.get("limit"):
                 regular["limit"] = min(
                     source["limit"], ad.get("limit") or source["limit"]
                 )
+            confirm_member(rows, regular, ad)
             break
     dest.append(regular)
     if review := verified_choices(book, ad):
         attach_choices(dest, book, ad, review, regular)
-    elif ad.get("plus") and book["store"] == "fotex":
+    elif ad.get("plus") and book["store"] == "fotex" and not regular.get("memberOffer"):
         pair_plus(dest, regular, ad)
 
 

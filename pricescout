@@ -20,7 +20,8 @@ start_app() {
   check_installation
   local name
   local -a config=()
-  for name in PRICESCOUT_COLLECTOR_PATHS PRICESCOUT_COLLECTOR_DOMAINS; do
+  for name in PRICESCOUT_COLLECTOR_PATHS PRICESCOUT_COLLECTOR_DOMAINS \
+    PRICESCOUT_ETILBUDSAVIS PRICESCOUT_PREFER_ETILBUDSAVIS; do
     if [[ -v "$name" ]]; then config+=("--setenv=$name=${!name}"); fi
   done
   run_unit pricescout-api "${config[@]}" "$work/.venv/bin/python" -m uvicorn main:app --host 127.0.0.1 --port 8765 --no-access-log

@@ -53,6 +53,8 @@ For directly checked grocery ads, `printedRate` (when present) is the printed pr
 
 A barcode response separates `flyer_matches` from `items`. A named flyer variant can match the size and flavour without printing a GTIN. Report its source, dates and any membership terms separately. A `memberOffer` points to a conditional price. Its `publicOffer` counterpart links back to the regular listing.
 
+With the [optional eTilbudsavis importer](etilbudsavis.md), look for `source` set to `etilbudsavis` in search, `GET /upcoming` and the MCP tool `upcoming_offers`. The observation date is `sourceDay`. The individual offer's `starts` and `ends` are inclusive Danish dates and can differ from the cover dates. The sample market is København. An ad supplies no barcode or branch stock information. App and member prices require the member filter. A zero `qty` means the metric pack size is unknown.
+
 For BilkaToGo, `source: "bilkatogo-live"` identifies an online price. When the same product card supplies one unambiguous, unrestricted EAN, `codeSource` is `bilkatogo-product` and `codeObserved` is the collection date. A matching secondary record can add a link or category. A barcode from that secondary record alone is marked `madpris-sku`. The website, `GET /barcodes/{code}` and MCP `barcode_prices` use the same index. Use `channel=store` to exclude delivery and pickup prices.
 
 The `image` URL alone cannot establish pack size, availability or price. The website requests thumbnails from the same origin at `/api/v1/photos/{item_id}`. A missing photo has no effect on a barcode match.
@@ -291,7 +293,7 @@ curl -fsS "$api/sources"
 curl -fsSG "$api/flyers/history" --data-urlencode 'q=Pepsi Max' -d 'store=netto&limit=10'
 ```
 
-`GET /sources` counts primary price evidence before grouping, including overlapping listings. The in-store subtotal excludes membership, local delivery and online shops. Its aggregator count covers Daglige Priser, Hverdag, Madpris, MineTilbud and Tilbudsugen. Other providers include shopping platforms. A smaller aggregator share alone does not establish independence. Barcode and historical enrichment can have different origins.
+`GET /sources` counts primary price evidence before grouping, including overlapping listings. The in-store subtotal excludes membership, local delivery and online shops. Its aggregator count covers Daglige Priser, eTilbudsavis, Hverdag, Madpris, MineTilbud and Tilbudsugen. Other providers include shopping platforms. A smaller aggregator share alone does not establish independence. Barcode and historical enrichment can have different origins.
 
 `collection` describes the latest attempted run, which can differ from the published snapshot. A successful collector may have reused its cache. Check the store dates and older-price counts. The optional `review` compares consecutive publications. It flags feeds losing more than half of at least 50 listings and shows up to 50 same-name, same-source SKU changes in metric quantity or price by a factor of three. Treat these as review candidates. Promotions and measurement corrections can explain them.
 

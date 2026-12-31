@@ -81,8 +81,18 @@ CHAINS = {
 ZONE = ZoneInfo("Europe/Copenhagen")
 
 
-def collect(client, cache=CACHE):
+def collect(client, cache=CACHE, *, skip_stores=()):
     cache.mkdir(parents=True, exist_ok=True)
+    pending = []
+    for chain, (key, _) in CHAINS.items():
+        if key in skip_stores:
+            continue
+        dest = cache / (key + ".json")
+        if dest.exists() and dest.stat().st_mtime > time.time() - 16 * 3600:
+            continue
+        pending.append((chain, key, dest))
+    if not pending:
+        return
     ref = client.get(ORIGIN + "/partner/superbrugsen-122?tfsf=1").raise_for_status()
     block = re.search(
         r'<script[^>]+id="__NEXT_DATA__"[^>]*>(.*?)</script>', ref.text, re.DOTALL
@@ -91,10 +101,7 @@ def collect(client, cache=CACHE):
         raise ValueError("Missing partner list")
     result = json.loads(block[1])["props"]["pageProps"]["searchResult"]
     totals = {row["id"]: row["count"] for row in result["optionsForFilters"]["chains"]}
-    for chain, (key, _) in CHAINS.items():
-        dest = cache / (key + ".json")
-        if dest.exists() and dest.stat().st_mtime > time.time() - 16 * 3600:
-            continue
+    for chain, key, dest in pending:
         count = totals.get(chain, 0)
         if count <= 0 or count > 2500:
             continue

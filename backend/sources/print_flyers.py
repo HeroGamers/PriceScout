@@ -17,7 +17,7 @@ from pricescout_collectors.dk import coop
 from paths import DATA
 from products import fold, measure
 from sources.cache import retry_after, save
-from sources.salling_flyers import cents, consistent, cover_window
+from sources.salling_flyers import cents, confirm_member, consistent, cover_window
 
 CACHE = DATA / "print-flyers"
 SITES = {
@@ -224,6 +224,19 @@ def key(title):
     return fold(title.partition(" · ")[0]).replace(" ", "")
 
 
+def standalone_id(book, label, ad, existing):
+    # Netto often loses spaces in PDF text. Use only as confirmation.
+    store = book["store"]
+    if store == "netto" or any(
+        r["price"] == ad["price"]
+        and (label in key(r["name"]) or key(r["name"]) in label)
+        for r in existing
+    ):
+        return None
+    fingerprint = f"{book['edition']}|{label}|{ad['qty']}|{ad['unit']}|{ad['price']}"
+    return store + "-print-" + sha256(fingerprint.encode()).hexdigest()[:16]
+
+
 def attach(items, upcoming, chains, dates, day, cache=CACHE):
     for store, url in SITES.items():
         path = cache / (store + ".json")
@@ -252,12 +265,30 @@ def attach(items, upcoming, chains, dates, day, cache=CACHE):
                 for r in matches:
                     if (
                         r.get("flyer")
-                        and r.get("starts") in (book["starts"], yesterday)
+                        and (
+                            r.get("starts") == book["starts"]
+                            or (
+                                r.get("source") != "etilbudsavis"
+                                and r.get("starts") == yesterday
+                            )
+                        )
                         and r.get("ends") == book["ends"]
                         and not r.get("member")
                         and not r.get("fromPrice")
                         and all(r[k] == ad[k] for k in ("price", "qty", "unit"))
                     ):
+                        # Preserve a standalone print listing's ID when the new
+                        # weekly feed confirms it. Never break a linked price.
+                        if (
+                            len(matches) == 1
+                            and r.get("source") == "etilbudsavis"
+                            and r["id"].startswith(store + "-eta-")
+                            and not r.get("memberOffer")
+                        ):
+                            prior = (
+                                x for x in existing if x.get("source") != "etilbudsavis"
+                            )
+                            r["id"] = standalone_id(book, label, ad, prior) or r["id"]
                         r.update(printEvidence=proof, starts=book["starts"])
                         if store != "netto":
                             r["alsoFrom"] = r.get("source") or "hverdag"
@@ -267,18 +298,11 @@ def attach(items, upcoming, chains, dates, day, cache=CACHE):
                             r.update(proof)
                         if ad["limit"] and not r.get("limit"):
                             r["limit"] = ad["limit"]
+                            confirm_member(matches, r, ad)
                 continue
-            # Netto often loses spaces in PDF text. Use only as confirmation.
-            if store == "netto" or any(
-                r["price"] == ad["price"]
-                and (label in key(r["name"]) or key(r["name"]) in label)
-                for r in existing
-            ):
+            uid = standalone_id(book, label, ad, existing)
+            if not uid:
                 continue
-            fingerprint = (
-                f"{book['edition']}|{label}|{ad['qty']}|{ad['unit']}|{ad['price']}"
-            )
-            uid = store + "-print-" + sha256(fingerprint.encode()).hexdigest()[:16]
             row = {
                 "store": store,
                 "source": "print-flyer",

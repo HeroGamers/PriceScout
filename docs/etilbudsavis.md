@@ -1,29 +1,50 @@
-# eTilbudsavis weekly flyers
+# eTilbudsavis weekly offers
 
-The optional importer uses the [public shopping MCP](https://etilbudsavis.dk/agenter).
-Run it manually from `backend/` with the agents extra enabled.
+PriceScout can read current and upcoming grocery offers directly from [eTilbudsavis](https://etilbudsavis.dk/). The importer uses the site's default Danish market, observed as København. Prices and availability can vary by branch.
+
+## Try one or more chains
+
+From the repository root, with the [local setup](running.md) complete, run
 
 ```sh
-uv run --locked --extra agents python -m sources.etilbudsavis 365discount brugsen superbrugsen kvickly fotex netto rema1000
+cd backend
+uv run --locked --extra agents python -m sources.tjek rema1000 lidl
 uv run --locked --extra agents python catalog.py --cached --preview
 ```
 
-Check `data/preview.gz` before publishing locally with `catalog.py --cached`.
-The regular catalogue job reads saved results offline. Run the importer again for new editions.
-Use `--help` for the supported chain keys.
+The first command downloads weekly editions for the selected chains. The second builds `data/preview.gz` and `data/preview.mobile.gz` offline and leaves the served snapshot unchanged. Run `python catalog.py --cached` in the same environment to publish the cached data locally. Once published, future offers appear under **Upcoming**, in `GET /api/v1/upcoming` and in the `upcoming_offers` MCP tool.
 
-Discovery uses København as a fixed sample market. Offers may vary by branch.
-The connector logs searches, so collection uses publication IDs and never forwards
-shopping queries, baskets or device locations. The CLI caches discovery and each
-completed edition for 12 hours and spaces calls at least a second apart.
-An interrupted download leaves previously saved editions intact.
+Supported chain keys are `365discount`, `bilka`, `brugsen`, `fotex`, `kvickly`, `letkob`, `lidl`, `meny`, `minkobmand`, `netto`, `rema1000`, `spar` and `superbrugsen`. The available editions vary by day.
 
-The adapter filters weekly grocery publications, checks offer dates in Copenhagen
-time and skips ambiguous prices, including separate app and member prices.
-It preserves the original listing ID when matching an existing price. It also
-corrects a one-day UTC start shift on compatible listings. Check the linked
-offer for purchase limits, variants and deposits. A generic offer does not prove
-that a particular flavour is included.
+## Catalogue refreshes
 
-This is a local trial. Confirm bulk collection and redistribution terms before
-scheduling imports or publishing this data externally.
+Direct downloads are off by default. For a regular collection, set `PRICESCOUT_ETILBUDSAVIS` to comma-separated chain keys or `all` in the collection environment. For example, from `backend/` run
+
+```sh
+PRICESCOUT_ETILBUDSAVIS=rema1000,lidl uv run --locked --extra agents python catalog.py
+```
+
+The local `./pricescout start` and `./pricescout reload` commands also forward the setting to a newly started API service. Unsetting it stops direct downloads. Builds continue to read saved offers through their individual expiry dates, including in `--cached` mode.
+
+After a successful collection, PriceScout skips Hverdag's combined offer download when the direct feed has a current public price for each of its five chains. A failed direct refresh leaves the usual downloads enabled. Weekly editions can omit special campaigns that Hverdag carried.
+
+Tilbudsugen and MineTilbud can supply individual variants and extra campaigns. PriceScout keeps those downloads enabled by default. To reduce requests further, also set `PRICESCOUT_PREFER_ETILBUDSAVIS=1`. This skips their per-chain offer requests where Tjek has current public coverage. Expect fewer current listings as older caches expire. Retailer feeds, uncovered stores and the separate flyer archive remain available.
+
+## Data quality and caching
+
+The importer sends anonymous requests for the weekly index and the offers in each selected publication. It sends no API key, account details, cookies, device identifiers, coordinates or user searches. It stores a reduced index and parsed offers in `data/etilbudsavis/direct/`, reuses files for 12 hours and waits at least 1.5 seconds between requests. It honours server retry delays and replaces an edition only after its pages pass validation.
+
+The importer checks prices in DKK and saves integer øre. Individual start and end dates use Danish local time. Where available, public and app or member prices have separate linked listings. Check the original offer for limits, participating shops and refundable deposits. A choice of pack sizes can have one price with no comparable metric quantity. Offers with only a starting price, unsupported multi-buy terms or a minimum spend are excluded. Flyer coverage does not establish a barcode, a particular flavour or stock at a branch.
+
+Direct editions take precedence over Hverdag and shopping MCP records for the same chain and publication. Equivalent print and interactive offers can share a listing when the descriptions, dates, quantities and pricing conditions agree. If one edition includes a linked regular price or a verified pack size, PriceScout keeps that version. Other feeds can still carry overlapping offers.
+
+## Shopping MCP import
+
+The [public shopping MCP](https://etilbudsavis.dk/agenter) remains an alternative manual importer. It uses København as a fixed sample market, caches completed editions for 12 hours and skips separate app and member prices. From `backend/` run
+
+```sh
+uv run --locked --extra agents python -m sources.etilbudsavis 365discount brugsen superbrugsen kvickly
+uv run --locked --extra agents python catalog.py --cached --preview
+```
+
+This is a local trial. Confirm bulk collection and redistribution terms before scheduling imports or publishing this data externally.

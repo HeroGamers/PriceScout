@@ -1,11 +1,13 @@
 from datetime import date
 
+import pytest
 from pricescout_collectors.dk import coop
 
 import catalog
 
 
-def test_refresh_overlaps_hosts_and_serializes_nemlig(tmp_path, monkeypatch):
+@pytest.mark.parametrize("direct", ["", "all", "supplement", "partial", "offline"])
+def test_refresh_overlaps_hosts_and_serializes_nemlig(tmp_path, monkeypatch, direct):
     import json
     from threading import Barrier, get_ident
 
@@ -13,6 +15,9 @@ def test_refresh_overlaps_hosts_and_serializes_nemlig(tmp_path, monkeypatch):
 
     monkeypatch.setattr(catalog, "DATA", tmp_path)
     monkeypatch.setattr(catalog, "STORES", {})
+    monkeypatch.setenv("PRICESCOUT_ETILBUDSAVIS", "all" if direct else "")
+    prefer = direct != "supplement"
+    monkeypatch.setenv("PRICESCOUT_PREFER_ETILBUDSAVIS", "1" if prefer else "0")
     (tmp_path / "nemlig-archive.json").write_text("{}")
     for source, attr in [
         (catalog.pantry, "DEPARTMENTS"),
@@ -25,9 +30,26 @@ def test_refresh_overlaps_hosts_and_serializes_nemlig(tmp_path, monkeypatch):
         raise httpx.ConnectError("offline test")
 
     monkeypatch.setattr(httpx.Client, "get", offline)
+    covered = {
+        "all": set(catalog.tjek.CHAINS),
+        "supplement": set(catalog.tjek.CHAINS),
+        "partial": {"lidl", "rema1000"},
+    }.get(direct, set())
+    skips = []
+
+    def direct_offers(client, stores, day):
+        assert direct and stores == set(catalog.tjek.CHAINS)
+        if direct == "offline":
+            raise httpx.ConnectError("unavailable")
+        return covered
+
+    def secondary(client, *, skip_stores):
+        skips.append(skip_stores)
+
+    monkeypatch.setattr(catalog.tjek, "collect", direct_offers)
+    monkeypatch.setattr(catalog.weekly, "collect", secondary)
+    monkeypatch.setattr(catalog.leaflets, "collect", secondary)
     for mod, name in [
-        (catalog.weekly, "collect"),
-        (catalog.leaflets, "collect"),
         (catalog.checks, "refresh"),
         (catalog.madpris, "collect"),
         (catalog.webshops, "collect_helsam"),
@@ -92,6 +114,9 @@ def test_refresh_overlaps_hosts_and_serializes_nemlig(tmp_path, monkeypatch):
     assert len({item[2] for item in chain}) == 1
     status = json.loads((tmp_path / "collection.json").read_bytes())
     assert status["status"] == "complete" and not status["running"]
+    assert skips == [covered if prefer else set()] * 2
+    assert ("hverdag" in status["attempts"]) is (direct not in {"all", "supplement"})
+    assert ("etilbudsavis" in status["attempts"]) is bool(direct)
     assert status["attempts"]["sources.wolt.collect"] == "ValueError"
     assert status["attempts"]["nemlig-codes"] == "ok"
     assert status["attempts"]["sources.spar.collect"] == "ok"
