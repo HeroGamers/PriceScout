@@ -473,23 +473,30 @@ def additions(day, cache=CACHE):
         )
 
 
-def extend(items, chains, dates, day, cache=CACHE):
+def listing_slots(items):
+    """Positions refer to an immutable publication, never another scan's result."""
+    present = {
+        (item["store"], code.zfill(14)): position
+        for position, item in enumerate(items)
+        for code in item["codes"]
+    }
+    return present, {item["id"] for item in items}
+
+
+def extend(items, chains, dates, day, cache=CACHE, *, slots=None):
     extra = additions(day, cache)
     if not extra:
         return
     cutoff = (date.fromisoformat(day) - timedelta(days=3)).isoformat()
-    present = {
-        (item["store"], code.zfill(14)): item
-        for item in items
-        for code in item["codes"]
-    }
-    ids = {item["id"] for item in items}
+    present, ids = slots or listing_slots(items)
+    inserted = set()
     labels = stores()
     for row in extra:
         store = row["store"]
         key = store, row["codes"][0].zfill(14)
-        old = present.get(key)
-        if old:
+        position = present.get(key)
+        if position is not None:
+            old = items[position]
             if (
                 len(old["codes"]) != 1
                 or old.get("flyer")
@@ -506,13 +513,14 @@ def extend(items, chains, dates, day, cache=CACHE):
                 row["h"] = row["h"] + changes(old)
                 if old.get("dailyRuns"):
                     row["dailyRuns"] = old["dailyRuns"]
-            old.clear()
-            old.update(row)
-        elif row["id"] not in ids:
+            # A request may still be reading the earlier published price.
+            # Replace its slot, leaving the original listing and history intact.
+            items[position] = row
+        elif row["id"] not in ids and row["id"] not in inserted:
+            # additions() has already merged repeated seller and GTIN pairs.
             items.append(row)
-            ids.add(row["id"])
+            inserted.add(row["id"])
         else:
             continue
-        present[key] = row
         chains.setdefault(store, labels[store])
         dates[store] = max(dates.get(store, ""), row["sourceDay"])

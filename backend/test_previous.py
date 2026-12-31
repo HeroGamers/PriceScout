@@ -113,8 +113,11 @@ def test_refresh_replaces_only_stale_seller_and_keeps_history(monkeypatch):
     monkeypatch.setattr(checks, "additions", lambda *args: [fresh])
     items = [old]
     checks.extend(items, {}, {}, DAY)
-    assert len(items) == 1 and old["id"] == "original" and old["price"] == 5000
-    assert old["h"] == [["20261229", 5000], ["20261210", 6500]]
-    old["price"] = 4100
+    assert old["price"] == 6500 and old["h"] == [["20261210", 6500]]
+    assert (
+        len(items) == 1 and items[0]["id"] == "original" and items[0]["price"] == 5000
+    )
+    assert items[0]["h"] == [["20261229", 5000], ["20261210", 6500]]
+    items[0]["price"] = 4100
     checks.extend(items, {}, {}, DAY)
-    assert old["price"] == 4100
+    assert items[0]["price"] == 4100

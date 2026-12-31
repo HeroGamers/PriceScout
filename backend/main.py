@@ -231,17 +231,68 @@ def interactive_docs():
     )
 
 
+class PublishedCatalogue:
+    """Keep the original rows and one read-only search index per publication and scope."""
+
+    def __init__(self, data, day):
+        self.data = data
+        self.day = day
+        self.generation = None
+        self.index = None
+        self.items = None
+        self.slots = None
+
+    def market(self, generation):
+        if self.index is not None and self.generation == generation:
+            return self.index
+        # Always start with the published rows. An expired check can disappear,
+        # and a price correction must not append the same history twice.
+        data = self.data
+        if generation:
+            if self.slots is None:
+                self.slots = checks.listing_slots(data["items"])
+            data = {
+                **data,
+                "items": data["items"].copy(),
+                "stores": data["stores"].copy(),
+                "dates": data["dates"].copy(),
+            }
+            checks.extend(
+                data["items"], data["stores"], data["dates"], self.day, slots=self.slots
+            )
+        # A multi-store reply often contains only prices we already have.
+        if (
+            self.index is not None
+            and self.items is not None
+            and len(data["items"]) > len(self.items)
+            and data["items"][: len(self.items)] == self.items
+        ):
+            self.index = self.index.with_discoveries(data, len(self.items))
+        elif (
+            self.index is None
+            or self.items != data["items"]
+            or self.index.stores != data["stores"]
+            or self.index.dates != data["dates"]
+        ):
+            self.index = Market(data, self.day, previous=self.index)
+        self.items = data["items"]
+        self.generation = generation
+        return self.index
+
+
 @lru_cache(maxsize=3)
-def snapshot(version: int, day: str, checks_version: int, visible=None):
-    with gzip.open(lite(file), "rb") as stream:
+def published(path, version: int, day: str, visible):
+    with gzip.open(lite(path), "rb") as stream:
         data = json.load(stream)
     if visible:
-        visibility.extend(data, file, *visible)
+        visibility.extend(data, path, *visible)
+    return PublishedCatalogue(data, day)
+
+
+def snapshot(version: int, day: str, checks_version: int, visible=None):
     # A lookup can finish while the importer is compressing its snapshot.
     # The export's modification time does not establish which codes it read.
-    if checks_version:
-        checks.extend(data["items"], data["stores"], data["dates"], day)
-    return Market(data, day)
+    return published(file, version, day, visible).market(checks_version)
 
 
 read_lock = Lock()

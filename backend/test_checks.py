@@ -159,7 +159,121 @@ def test_lookup_accepted_while_export_is_being_written(tmp_path, monkeypatch):
     publish(export, data)
     after = main.snapshot(export.stat().st_mtime_ns, day, marker)
     assert len(after.barcode(GTIN)) == 1
-    main.snapshot.cache_clear()
+    main.published.cache_clear()
+
+
+def test_scan_reuses_published_index_and_keeps_inflight_readers_intact(monkeypatch):
+    import main
+    import query
+
+    day = "2026-12-27"
+    first, second = checks.parse_response(
+        {"stores": [product(), product(store="Netto")]}, GTIN, day
+    )
+    base = dict(first, price=800)
+    data = {
+        "day": day,
+        "items": [base],
+        "stores": {base["store"]: "BilkaToGo"},
+        "dates": {base["store"]: day},
+    }
+    catalogue = main.PublishedCatalogue(data, day)
+    original = catalogue.market(0)
+    results = [first]
+    monkeypatch.setattr(checks, "additions", lambda *args: results)
+    assert catalogue.market(1) is original
+    assert original.barcode(GTIN) == [base]
+    assert original.rows[base["id"]]["price"] == 800
+
+    calls = []
+    key = query.key
+
+    def counted(row, **kwargs):
+        calls.append(row["id"])
+        return key(row, **kwargs)
+
+    monkeypatch.setattr(query, "key", counted)
+    results.append(second)
+    new = catalogue.market(2)
+    assert set(calls) == {second["id"]}
+    assert new.barcode(GTIN) == [base, second]
+    assert original.barcode(GTIN) == [base] and "netto" not in original.stores
+    assert catalogue.market(3) is new
+    results.clear()
+    assert catalogue.market(4).barcode(GTIN) == [base]
+    assert new.barcode(GTIN) == [base, second]
+
+
+def test_scan_correction_reuses_id_but_replaces_search_terms_and_history(monkeypatch):
+    import main
+
+    day = "2026-12-27"
+    [found] = checks.parse_response({"stores": [product()]}, GTIN, day)
+    old = dict(
+        found,
+        name="Old name",
+        sourceDay="2026-12-10",
+        h=[["20261210", 900]],
+        price=900,
+    )
+    old.pop("family", None)
+    data = {
+        "day": day,
+        "items": [old],
+        "stores": {old["store"]: "BilkaToGo"},
+        "dates": {old["store"]: old["sourceDay"]},
+    }
+    catalogue = main.PublishedCatalogue(data, day)
+    initial = catalogue.market(0)
+    monkeypatch.setattr(checks, "additions", lambda *args: [found])
+    updated = catalogue.market(1)
+    assert initial.search_keys[old["id"]] != updated.search_keys[old["id"]]
+    assert initial.rows[old["id"]]["price"] == 900
+    assert updated.rows[old["id"]]["price"] == 1400
+    assert updated.rows[old["id"]]["h"] == found["h"] + old["h"]
+    assert catalogue.market(2) is updated
+    assert catalogue.market(0).barcode(GTIN) == [old]
+
+
+def test_incremental_discoveries_match_full_index_in_every_bucket(monkeypatch):
+    import main
+    from market import Market
+
+    day = "2026-12-27"
+    rows = checks.parse_response(
+        {"stores": [product(store=s) for s in ("Bilka", "Netto", "Spar")]}, GTIN, day
+    )
+    for row in rows:
+        row.update(
+            productKey="same-product",
+            possibleCodes=["5741000123676"],
+            kind="energy",
+            family="same-family",
+            h=[["20261226", 1400], ["20261225", 1500]],
+        )
+    base = rows[0]
+    data = {
+        "day": day,
+        "items": [base],
+        "stores": {base["store"]: "BilkaToGo"},
+        "dates": {base["store"]: day},
+        "upcoming": [dict(base, id="later", starts="2026-12-30", upcoming=True)],
+    }
+    catalogue = main.PublishedCatalogue(data, day)
+    held = []
+    for revision in range(3):
+        monkeypatch.setattr(checks, "additions", lambda *_, n=revision + 1: rows[:n])
+        delta = catalogue.market(revision)
+        expected = {
+            **data,
+            "items": data["items"].copy(),
+            "stores": data["stores"].copy(),
+            "dates": data["dates"].copy(),
+        }
+        checks.extend(expected["items"], expected["stores"], expected["dates"], day)
+        held.append((delta, Market(expected, day)))
+    for delta, complete in held:
+        assert vars(delta) == vars(complete)
 
 
 def test_scanner_checks_only_uncovered_selected_sellers(monkeypatch, tmp_path):

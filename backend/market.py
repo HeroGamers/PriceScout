@@ -79,7 +79,7 @@ def distinct(records):
 
 
 class Market:
-    def __init__(self, data, day=None):
+    def __init__(self, data, day=None, *, previous=None):
         self.day = day or data["day"]
         self.snapshot_day = data["day"]
         self.stores = data["stores"]
@@ -115,11 +115,17 @@ class Market:
                 upcoming = status == "upcoming"
                 if bool(row.get("upcoming")) != upcoming:
                     row = {**row, "upcoming": upcoming}
-                key = query.key(row)
+                # Only identical immutable rows can reuse their search keys.
+                # A verified replacement may keep the ID and change the name.
+                if previous is not None and previous.rows.get(row["id"]) is row:
+                    key = previous.keys[row["id"]]
+                    self.search_keys[row["id"]] = previous.search_keys[row["id"]]
+                else:
+                    key = query.key(row)
+                    self.search_keys[row["id"]] = spelling.searchable(
+                        query.key(row, search=True)
+                    )
                 self.keys[row["id"]] = key
-                self.search_keys[row["id"]] = spelling.searchable(
-                    query.key(row, search=True)
-                )
                 self.rows[row["id"]] = row
                 if row.get("productKey"):
                     self.products[row["productKey"]].append(row)
@@ -146,6 +152,48 @@ class Market:
                 for c in row.get("possibleCodes", ()):
                     self.possible[c.zfill(14)].append(row)
         self.upcoming.sort(key=lambda i: (i["starts"], i["price"]))
+
+    def with_discoveries(self, data, offset):
+        """Index just the appended prices. Never mutate a previous reader's buckets."""
+        extra = Market(
+            {**data, "items": data["items"][offset:], "upcoming": []}, self.day
+        )
+        if (
+            extra.expired
+            or extra.upcoming
+            or not extra.rows.keys().isdisjoint(self.rows)
+        ):
+            return Market(data, self.day, previous=self)
+        # A full build visits the upcoming feed last, including offers that
+        # became active since publication. Preserve that order for price ties.
+        later = {row["id"] for row in data.get("upcoming", ())}
+
+        def append_prices(existing, added):
+            position = len(existing)
+            while position and existing[position - 1]["id"] in later:
+                position -= 1
+            return existing[:position] + added + existing[position:]
+
+        extra.current = append_prices(self.current, extra.current)
+        extra.expired = self.expired
+        extra.upcoming = self.upcoming
+        extra.future_counts = self.future_counts
+        extra.rows = self.rows | extra.rows
+        extra.keys = self.keys | extra.keys
+        extra.search_keys = self.search_keys | extra.search_keys
+        extra.counts = self.counts + extra.counts
+        extra.history_counts = self.history_counts + extra.history_counts
+        extra.code_counts = self.code_counts + extra.code_counts
+        channels = self.channels.copy()
+        for shop, kinds in extra.channels.items():
+            channels[shop] = channels.get(shop, set()) | kinds
+        extra.channels = channels
+        for name in ("codes", "possible", "kinds", "products", "families"):
+            merged = getattr(self, name).copy()
+            for key, rows in getattr(extra, name).items():
+                merged[key] = append_prices(merged.get(key, []), rows)
+            setattr(extra, name, merged)
+        return extra
 
     def metadata(self):
         return {
