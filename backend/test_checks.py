@@ -218,6 +218,39 @@ def test_scanner_checks_only_uncovered_selected_sellers(monkeypatch, tmp_path):
     assert result["coverage"] == {"bilkatogo": "found"}
 
 
+@pytest.mark.parametrize(
+    "flag",
+    ["groupOffer", "sizeConflict", "member", "variableWeight", "variantConflict"],
+)
+def test_ineligible_pack_cannot_hide_a_verified_scan(flag, monkeypatch, tmp_path):
+    from market import Market
+
+    day = "2026-12-27"
+    index = Market(
+        {
+            "stores": {"bilkatogo": "BilkaToGo"},
+            "day": day,
+            "dates": {"bilkatogo": day},
+            "items": [
+                {
+                    "id": "ambiguous",
+                    "store": "bilkatogo",
+                    "codes": [GTIN],
+                    "price": 1600,
+                    "name": "Energidrik",
+                    "unit": "ml",
+                    "qty": 500,
+                    flag: True,
+                }
+            ],
+        }
+    )
+    monkeypatch.setattr(madpris, "get", lambda *a, **kw: {"stores": [product()]})
+    result = checks.missing(index, GTIN, ["bilkatogo"], None, cache=tmp_path, now=NOW)
+    assert result["coverage"] == {"bilkatogo": "found"}
+    assert [r["price"] for r in result["items"]] == [1400]
+
+
 def test_per_source_lease_retries_only_the_failed_source(tmp_path, monkeypatch):
     calls = []
 

@@ -15,6 +15,7 @@ import httpx
 from products import enrich, global_code
 from snapshot import changes
 from sources import madpris, rema, salling_scan, supplement
+from timing import specific
 
 CACHE = madpris.CACHE
 ZONE = ZoneInfo("Europe/Copenhagen")
@@ -392,6 +393,9 @@ def missing_updates(index, code, selected, client, *, cache=CACHE, now=None, liv
         row["store"]
         for row in index.barcode(code)
         if row["store"] in selected
+        and specific(row)
+        and type(row.get("price")) is int
+        and row["price"] > 0
         and not index.stale(row)
         and not row.get("area")
         and not row.get("member")

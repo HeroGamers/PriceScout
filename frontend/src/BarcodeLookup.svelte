@@ -24,6 +24,8 @@
     onopen,
     onscan,
     takeScan,
+    autoCheck,
+    areas,
     visible,
     portable,
     onfound,
@@ -43,9 +45,12 @@
       ? scanPrices(code, indexed, result, day)
       : result?.branches || [],
   );
+  const localPrices = $derived(
+    acrossStores ? scanPrices(code, indexed, null, day, true) : [],
+  );
   const differentSizes = $derived(
     new Set(
-      prices
+      [...prices, ...localPrices]
         .filter((r) => r.qty && r.unit)
         .map((r) => [r.qty, r.unit, r.minimumUnits || 1].join("/")),
     ).size > 1,
@@ -58,24 +63,31 @@
     return Object.entries(list);
   });
   const missing = $derived(
-    acrossStores
-      ? missingStores(shops, indexed, Object.keys(shops), onlineStores, "all")
-      : missingStores(shops, indexed, stores, onlineStores, channel),
+    acrossStores && autoCheck
+      ? missingStores(
+          shops,
+          indexed,
+          Object.keys(shops),
+          onlineStores,
+          "all",
+          day,
+        )
+      : missingStores(shops, indexed, stores, onlineStores, channel, day),
   );
   const controller = new AbortController();
   onMount(() => {
-    acrossStores = takeScan(code) && external;
+    acrossStores = takeScan(code) && validCode(code) && !localCode(code);
     if (external) loadSources();
     return () => controller.abort();
   });
   async function loadSources() {
     try {
-      if (acrossStores) status = "loading";
+      if (acrossStores && autoCheck) status = "loading";
       const info = await checkSources();
       if (controller.signal.aborted) return;
       shops = info;
       status = "";
-      if (acrossStores && missing.length) await check();
+      if (acrossStores && autoCheck && missing.length) await check();
     } catch {
       if (!controller.signal.aborted) status = "unavailable";
     }
@@ -128,7 +140,9 @@
       <div class="scan-heading">
         <h2>
           {translate("All stores")}
-          <small>{new Set(prices.map((row) => row.store)).size}</small>
+          <small>
+            {new Set([...prices, ...localPrices].map((row) => row.store)).size}
+          </small>
         </h2>
         <button class="pill" onclick={onscan}>
           <ScanBarcode size={16} />{translate("Scan again")}
@@ -138,7 +152,7 @@
     {#if !validCode(code)}
       <p>{translate("Check the barcode digits. Incorrect check digit.")}</p>
     {:else}
-      {#if found && !visible && !prices.length}
+      {#if found && !visible && !prices.length && !localPrices.length}
         <p>{translate("Item found outside your filters.")}</p>
         {#if here}<button class="pill" onclick={onreset}>
             {translate("Show all stores and prices")}
@@ -186,7 +200,7 @@
         {/if}
       {/if}
     {/if}
-    {#if status && !(acrossStores && prices.length && ["found", "indexed", "no_match"].includes(status))}
+    {#if status && !(acrossStores && (prices.length || localPrices.length) && ["found", "indexed", "no_match"].includes(status))}
       <p role="status">
         {translate(
           status === "found" && !result?.scheduled
@@ -198,7 +212,7 @@
         {/if}
       </p>
     {/if}
-    {#if prices.length}
+    {#if prices.length || localPrices.length}
       {#if differentSizes}
         <p>
           {translate(
@@ -206,7 +220,7 @@
           )}
         </p>
       {/if}
-      {#each prices as row}
+      {#snippet priceRow(row)}
         {const entry = $derived(indexed.find((i) => i.id === row.id))}
         {const observed = $derived(row.sourceDay || dates[row.store])}
         <div class="branch">
@@ -223,6 +237,8 @@
               {amount(row, translate) ? "· " + amount(row, translate) : ""}
             </small>
             <small>
+              {#if row.area}{areas?.[row.area]?.name || row.area} ·
+              {/if}
               {row.branchId
                 ? translate("Branch price")
                 : rowChannel(row) === "online"
@@ -260,7 +276,21 @@
               </small>{/if}
           </div>
         </div>
+      {/snippet}
+      {#each prices as row}
+        {@render priceRow(row)}
       {/each}
+      {#if localPrices.length}
+        <details class="local-prices" open={!prices.length}>
+          <summary>
+            {translate("Local delivery & pickup")} · {localPrices.length}
+          </summary>
+          <p>{translate("Check pickup, delivery area and fees.")}</p>
+          {#each localPrices as row}
+            {@render priceRow(row)}
+          {/each}
+        </details>
+      {/if}
     {/if}
     {#if result?.branches?.length}
       <p>

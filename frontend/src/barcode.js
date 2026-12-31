@@ -15,10 +15,30 @@ export function validCode(code) {
 export function localCode(code) {
   return /^.(?:02|04|2)/.test(code.padStart(14, "0"));
 }
-export function missingStores(shops, indexed, selected, online, channel) {
+// A row can suppress a lookup only if it can actually appear as a current
+// price in the scan. A grouped flyer or an ambiguous pack is not a match.
+function currentPack(row, day) {
+  return (
+    !row.stale &&
+    !row.upcoming &&
+    !(row.starts > day || row.ends < day) &&
+    (!row.branchId || row.sourceDay === day) &&
+    !row.groupOffer &&
+    !row.variants &&
+    !row.variantConflict &&
+    !row.sizeConflict &&
+    !row.strengthConflict &&
+    !row.fromPrice &&
+    !row.variableWeight &&
+    !row.machineRead &&
+    Number.isSafeInteger(row.price) &&
+    row.price > 0
+  );
+}
+export function missingStores(shops, indexed, selected, online, channel, day) {
   const fresh = new Set(
     indexed
-      .filter((r) => !r.stale && !r.member && !r.area && !r.upcoming)
+      .filter((r) => !r.member && !r.area && currentPack(r, day))
       .map((r) => r.store),
   );
   return selected.filter(
@@ -47,7 +67,7 @@ export function checkSources() {
     }));
 }
 
-export function scanPrices(code, indexed, batch, day) {
+export function scanPrices(code, indexed, batch, day, local = false) {
   const rows = new Map();
   for (const row of [
     ...indexed,
@@ -56,23 +76,13 @@ export function scanPrices(code, indexed, batch, day) {
   ]) {
     if (
       !hasCode(row.codes || [], code) ||
-      row.stale ||
-      row.upcoming ||
-      row.area ||
-      row.starts > day ||
-      row.ends < day ||
-      (row.branchId && row.sourceDay !== day) ||
-      row.groupOffer ||
-      row.variants ||
-      row.variantConflict ||
-      row.sizeConflict ||
-      !Number.isSafeInteger(row.price) ||
-      row.price <= 0
+      Boolean(row.area) !== local ||
+      !currentPack(row, day)
     )
       continue;
     const key = [
       row.store,
-      row.branchId || "",
+      row.branchId || row.area || "",
       row.member ? "member" : "public",
     ].join("/");
     const old = rows.get(key);

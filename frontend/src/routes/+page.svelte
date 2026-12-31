@@ -1238,7 +1238,7 @@
   let scanCount = $state(0);
   let pendingScan = "";
   function scanSearch(text) {
-    pendingScan = autoCheck && !portable ? text : "";
+    pendingScan = text;
     scanCount++;
     search(text);
   }
@@ -1852,6 +1852,8 @@
             indexed={byCode.get(codeKey(scanned)) || []}
             {stores}
             {takeScan}
+            {autoCheck}
+            areas={data.areas}
             {day}
             retailers={data.stores}
             dates={data.dates}

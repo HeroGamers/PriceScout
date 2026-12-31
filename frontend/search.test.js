@@ -3195,14 +3195,25 @@ test("scans check missing active sellers and keep online and branch offers separ
   };
   const selected = [...Object.keys(sources), "unsupported"];
   const indexed = [
-    { store: "bilkatogo" },
-    { store: "netto", stale: true },
+    { store: "bilkatogo", price: 1095 },
+    { store: "netto", price: 895, stale: true },
+    { store: "netto", price: 895, sizeConflict: true },
+    { store: "netto", price: 895, groupOffer: true },
+    { store: "netto", price: 895, starts: "2027-01-02" },
+    { store: "netto", price: 895, ends: "2026-12-30" },
     { store: "rema1000", member: true },
     { store: "lidl", area: "aarhus" },
     { store: "fotex", upcoming: true },
   ];
   const check = (channel) =>
-    missingStores(sources, indexed, selected, ["bilkatogo"], channel);
+    missingStores(
+      sources,
+      indexed,
+      selected,
+      ["bilkatogo"],
+      channel,
+      "2026-12-31",
+    );
   assert.deepEqual(check("online"), []);
   assert.deepEqual(check("store"), [
     "bilka",
@@ -3228,6 +3239,10 @@ test("scan compares exact fresh packs across stores and keeps branch prices dist
     { ...row, area: "aalborg", price: 250 },
     { ...row, upcoming: true, price: 250 },
   ];
+  assert.deepEqual(
+    scanPrices(code, indexed, null, day, true).map((r) => [r.area, r.price]),
+    [["aalborg", 250]],
+  );
   const branch = { ...row, store: "bilka", branchId: "5253", price: 689 };
   const result = scanPrices(
     "0" + code,

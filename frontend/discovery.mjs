@@ -100,13 +100,25 @@ try {
   await other.route("**/api/v1/discoveries", (r) =>
     r.fulfill({
       json: {
-        stores: { rema1000: "REMA 1000" },
+        stores: { rema1000: "REMA 1000", "local-demo": "Pickup test" },
         items: [
           {
             ...data.items[0],
             sourceDay: today,
             store: "rema1000",
             id: "rema1000-demo",
+            qty: 330,
+            unit: "ml",
+          },
+          {
+            ...data.items[0],
+            sourceDay: today,
+            store: "local-demo",
+            id: "local-demo-abc",
+            area: "kobenhavn",
+            branch: "Pickup test",
+            online: true,
+            price: 600,
             qty: 330,
             unit: "ml",
           },
@@ -190,11 +202,27 @@ try {
   );
   if (process.env.SHOTS)
     await other.screenshot({ path: process.env.SHOTS + "/barcode-mobile.png" });
+  const local = summary.locator(".local-prices");
+  const toggle = local.locator("summary");
+  assert.match(await toggle.innerText(), /Local delivery & pickup · 1/);
+  const localShop = local.getByRole("button", { name: "Pickup test" });
+  await toggle.press("Enter");
+  await localShop.waitFor();
+  assert.match(await local.innerText(), /København · Online/);
+  await localShop.press("Enter");
+  await other
+    .locator("dialog")
+    .getByText(/Local price ·/)
+    .first()
+    .waitFor();
+  await other.keyboard.press("Escape");
   await other.getByRole("button", { name: "Scan again" }).click();
   await other.getByLabel("Check all stores when I scan").uncheck();
   await other.locator("dialog input[inputmode]").fill(code);
   await other.locator("dialog input[inputmode]").press("Enter");
   await other.getByRole("button", { name: "Check missing stores" }).waitFor();
+  assert.match(await summary.innerText(), /REMA 1000/);
+  assert.doesNotMatch(await summary.innerText(), /Netto · 7339/);
   assert.equal(scans.length, 1);
   await other.reload();
   await other.getByRole("button", { name: "Check missing stores" }).waitFor();
