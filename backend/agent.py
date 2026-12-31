@@ -17,6 +17,7 @@ from starlette.types import ASGIApp
 from insights import CompareBatch
 from planner import Basket, Batch, Fee, Filters, StoreID
 from references import share_origin
+from shelves import Department, Label
 from shopping import Shopping
 
 LOCAL = "http://127.0.0.1:8765"
@@ -166,6 +167,8 @@ async def search_prices(
     offset: Position = 0,
     group_by_pack: bool = False,
     group_by_product: bool = False,
+    department: Department = "",
+    label: Label = "",
 ) -> dict[str, Any]:
     """Search common English grocery terms, Danish product names or a barcode. hidden_member_count gives extra offers behind the optional member filter. Only include member prices on request. Use flavour Original for Pepsi Max. Use group_by_product for one result per product including reviewed ads. Use compare_product with productKey for prices and history. With group_by_pack the cheapest single pack represents verified duplicates. See pack_group.stores and listing_ids in ascending price order. For quantity discounts use compare_prices."""
     return await request(
@@ -177,6 +180,8 @@ async def search_prices(
         max_fat_percent=max_fat_percent,
         group_by_pack=group_by_pack,
         group_by_product=group_by_product,
+        department=department or None,
+        label=label or None,
         limit=limit,
         offset=offset,
     )
@@ -368,10 +373,18 @@ async def browse_categories(
     filters: Filters | None = None,
     limit: PageSize = 15,
     offset: Position = 0,
+    department: Department = "",
+    label: Label = "",
 ) -> dict[str, Any]:
-    """Discover category names, then pass an exact category to browse products by pack price. Some listings lack a category."""
+    """Discover categories, departments and label keys. Pass any of these to browse products by pack price. Label evidence comes from retailer markings or wording in a name. Missing information is unknown."""
     return await request(
-        "categories", filters, category=category, limit=limit, offset=offset
+        "categories",
+        filters,
+        category=category,
+        limit=limit,
+        offset=offset,
+        department=department or None,
+        label=label or None,
     )
 
 

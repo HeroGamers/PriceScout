@@ -137,6 +137,12 @@ Existing links using `vare`, `produkt`, `antal`, `stk`, `emballage` or `#kurv=` 
 
 Use the listing's product path on the same origin as the app, for example [a 1.5 l Pepsi Max](http://127.0.0.1:8765/?item=rema1000-213942). The browser can use `shareOrigin` from `/info` to substitute the configured private network address when the host uses localhost. This address is intended for devices on the trusted LAN. The server does not store shared carts. The optional `#basket=` fragment is decoded locally and the recipient must accept a preview. Its format is internal to the UI. Use the JSON endpoints below for agent integrations. The local MCP adapter provides `product_url` on localhost and an additional `share_url` for the phone when the private bridge is configured. Both identify the same item. For an explicit count, use the URLs inside `quantity`. Eligible complete shopping plans from `/items/{id}/packs` and `/baskets/quote` can include a `basket_path`. The MCP adapter provides `basket_url` and, on the configured LAN, `share_url`. Omit the handoff if a path is absent, for example when a plan exceeds the link size limit. The agent still contacts only the loopback API.
 
+### Category and label filters
+
+`GET /categories` lists the supported `departments` and `labels` alongside the original category counts. Try `GET /categories?department=dairy&label=organic` for current packs sorted by price, or `GET /search?q=mælk&department=dairy&label=organic` to narrow a text search. The same parameters work in `browse_categories` and `search_prices` on either MCP transport. Category browsing excludes stale or ambiguous items. Use `upcoming=true` on a search for future prices.
+
+The filters apply before counts, grouping and pagination. A filtered listing includes `label_evidence`, for example `{"organic":"retailer"}` for a source marking and `{"organic":"name"}` for wording in the product name. These are seller claims. Missing evidence is unknown. See the [Danish mappings](../research/danish-shelves.md).
+
 ## Price ingredients and compare a trip
 
 Both calls read the local index. Use a unique caller-provided line ID and exactly one of `query` or `item_id`. An ID restricts alternatives to the same listing or compatible barcode. Free text allows brand substitutions. Review the returned products. Text matching cannot verify recipes, allergens or dietary suitability.
@@ -279,7 +285,7 @@ Send `POST /api/v1/baskets/plan` or call `plan_shopping` with the same object un
 | `find_deals` | GET `/deals` | Browse without a query or filter by `q`, category and shops. Defaults to 15% below the median of at least five prior records within 90 days. |
 | `evaluate_price` | GET `/items/{id}/evaluate` | Optional pack `price` in øre. Distinguishes historical changes, observed days and estimated sale timing. |
 | `compare_batch` | POST `/comparisons` | Send `{"item_ids":["rema1000-213942"],"days":90}` under MCP argument `comparison`. Up to 20 IDs and five eligible offers per ID. |
-| `browse_categories` | GET `/categories` | List indexed categories, then pass an exact `category` to list packs. Results exclude uncategorised items. |
+| `browse_categories` | GET `/categories` | List indexed categories and available department and label keys, then pass `category`, `department` or `label` to browse matching current packs. |
 | `source_coverage` | GET `/sources` | Inspect source dates, flyer coverage and stale counts. The MCP wrapper accepts an optional store. |
 | `search_flyer_history` | GET `/flyers/history` | Search expired ads by `q` and optional `store`. Revisions can overlap. |
 | `resolve_listing` | GET `/items/{id}/last-seen` | Recover retired listing details and review current barcode candidates. |

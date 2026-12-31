@@ -12,6 +12,12 @@ import {
 import { compareBasket } from "./src/basketComparison.js";
 import test from "node:test";
 import { missingStores, scanPrices, readCheck } from "./src/barcode.js";
+import {
+  departments,
+  labels,
+  labelEvidence,
+  shelfRows,
+} from "./src/shelves.js";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import danish from "./src/da.json" with { type: "json" };
@@ -67,6 +73,34 @@ test("literal English interface labels have Danish translations", () => {
     }
   }
   assert.deepEqual(missing, []);
+});
+
+test("shelf filters distinguish name evidence, retailer labels and mixed offers", () => {
+  for (const { title } of [
+    ...Object.values(departments),
+    ...Object.values(labels),
+  ])
+    assert.ok(danish[title], title);
+  const rows = [
+    { name: "Økologisk skyr", category: "Mejeri" },
+    { name: "Skyr", category: "Mejeri-og-aeg", badges: ["organic", "keyhole"] },
+    { name: "DANSKE ØKO. GULERØDDER" },
+    { name: "Økonomipakke", category: "Mejeri" },
+    { name: "Øko mælk eller yoghurt", kind: "milk" },
+    { name: "Økologiske æg", kind: "egg", groupOffer: true },
+    { name: "Non-organic juice", category: "Juice" },
+    { name: "Kokosmælk", kind: "coconut-milk" },
+  ];
+  assert.equal(shelfRows(rows, "", ""), rows);
+  assert.deepEqual(shelfRows(rows, "dairy", "organic"), rows.slice(0, 2));
+  assert.deepEqual(shelfRows(rows, "produce", "organic"), [rows[2]]);
+  assert.deepEqual(shelfRows(rows, "", "organic"), rows.slice(0, 3));
+  assert.deepEqual(shelfRows(rows, "pantry", ""), [rows[7]]);
+  assert.equal(labelEvidence(rows[0], "organic"), "name");
+  assert.equal(labelEvidence(rows[1], "organic"), "retailer");
+  assert.equal(labelEvidence({ name: "Fuldkornsbrød" }, "wholegrain"), "");
+  assert.equal(labelEvidence({ name: "MSC fiskefilet" }, "msc"), "name");
+  assert.equal(labelEvidence({ name: "Laks uden MSC" }, "msc"), "");
 });
 
 test("English and Danish category shortcuts run equivalent searches", () => {

@@ -3,6 +3,7 @@
 import time
 
 from products import global_code, measure, ore
+from shelves import retailer_labels
 from sources import madpris
 
 SEARCH = "https://api.digital.rema1000.dk/api/search/products"
@@ -57,8 +58,10 @@ def rema_listing(i, day, prior):
         for x in rows
         if (x["starting_at"] or "")[:10] > day and x["price"]
     ]
+    badges = retailer_labels(i.get("labels"))
     return {
         "id": "rema1000-" + sku,
+        **({"badges": badges} if badges else {}),
         "store": "rema1000",
         "link": f"https://shop.rema1000.dk/varer/{sku}",
         "sourceDay": day,

@@ -52,6 +52,12 @@
   import CommunityPrices from "../CommunityPrices.svelte";
   import { loadCommunity } from "../community.js";
   import PreviousPrices from "../PreviousPrices.svelte";
+  import ShelfFilters from "../ShelfFilters.svelte";
+  import {
+    shelfRows,
+    labelEvidence,
+    labels as shelfLabels,
+  } from "../shelves.js";
   import BarcodeLookup from "../BarcodeLookup.svelte";
   import ShelfCheck from "../ShelfCheck.svelte";
   import CheckLog from "../CheckLog.svelte";
@@ -820,6 +826,21 @@
     if (!portable) navigation.replaceState(searchPath(), {});
   }
   const criteria = $derived({ ...settings });
+  let department = $state("");
+  let productLabel = $state("");
+  const browsing = $derived(
+    page === "search" && !scanned && !!(department || productLabel),
+  );
+  function chooseShelf(category, label) {
+    department = category;
+    productLabel = label;
+    size = "";
+    flavour = "";
+    max = 40;
+  }
+  function matchingShelf(rows) {
+    return browsing ? shelfRows(rows, department, productLabel) : rows;
+  }
   const sellerSet = $derived(new Set(stores));
   const advertised = $derived(
     barcodeFlyers(table, scanned, criteria, sellerSet),
@@ -831,26 +852,43 @@
       .sort((a, b) => a.starts.localeCompare(b.starts)),
   );
   const futureMatches = $derived(
-    q.trim().length > 1
-      ? lookup(nextList, q, sort, stores, beef ? fat : 0)
-      : nextList,
+    matchingShelf(
+      q.trim().length > 1
+        ? lookup(nextList, q, sort, stores, beef ? fat : 0)
+        : nextList,
+    ),
   );
   const currentMatches = $derived(
     q.trim().length > 1
       ? displayOffers(
-          lookup(
-            searchPool(table, allowed, q, criteria),
-            q,
-            sort,
-            sellerSet,
-            beef ? fat : 0,
+          matchingShelf(
+            lookup(
+              searchPool(table, allowed, q, criteria),
+              q,
+              sort,
+              sellerSet,
+              beef ? fat : 0,
+            ),
           ),
         )
-      : [],
+      : browsing
+        ? displayOffers(
+            matchingShelf(allowed)
+              .filter((i) => sellerSet.has(i.store))
+              .sort(
+                (a, b) =>
+                  Number(!!a.stale) - Number(!!b.stale) ||
+                  Number(!!a.fromPrice) - Number(!!b.fromPrice) ||
+                  a.price - b.price,
+              ),
+          )
+        : [],
   );
   const showUpcoming = $derived(mode === "later" && page === "search");
   const facets = $derived(
-    searchFacets([...currentMatches, ...(q.trim() ? futureMatches : [])], q),
+    q.trim()
+      ? searchFacets([...currentMatches, ...futureMatches], q)
+      : { flavours: [], sizes: [] },
   );
   const activeFlavour = $derived(
     facets.flavours.includes(flavour) ? flavour : "",
@@ -882,12 +920,14 @@
     if (page !== "search" || q.trim().length < 2) return 0;
     const includeMember = { ...criteria, member: true };
     const pool = showUpcoming ? later.filter((row) => row.member) : members;
-    const offers = lookup(
-      pool.filter((row) => eligible(row, includeMember)),
-      q,
-      sort,
-      sellerSet,
-      beef ? fat : 0,
+    const offers = matchingShelf(
+      lookup(
+        pool.filter((row) => eligible(row, includeMember)),
+        q,
+        sort,
+        sellerSet,
+        beef ? fat : 0,
+      ),
     );
     return filterFacets(
       showUpcoming ? offers : displayOffers(offers),
@@ -905,7 +945,9 @@
       const pool = showUpcoming
         ? later.filter((r) => eligible(r, criteria))
         : searchPool(table, allowed, q, criteria);
-      const hits = lookup(pool, q, sort, available, beef ? fat : 0);
+      const hits = matchingShelf(
+        lookup(pool, q, sort, available, beef ? fat : 0),
+      );
       rows = filterFacets(
         showUpcoming ? hits : displayOffers(hits),
         activeFlavour,
@@ -918,7 +960,7 @@
     return counts;
   });
   const groupedHits = $derived(
-    !scanned && page === "search" && !showUpcoming && q.trim()
+    !scanned && !browsing && page === "search" && !showUpcoming && q.trim()
       ? groupProducts(results, q, products, sellerSet, criteria, day)
       : null,
   );
@@ -930,7 +972,7 @@
     max = 40;
   }
   let offerView = $state("best");
-  const home = $derived(page === "search" && !q.trim());
+  const home = $derived(page === "search" && !q.trim() && !browsing);
   const ranked = $derived(bestOffers(items, byCode, sellerSet, criteria, day));
   const showBest = $derived(
     home && !showUpcoming && offerView === "best" && storeCount >= 2,
@@ -988,7 +1030,7 @@
       ? nextMatches
       : groupActive
         ? groupedHits.rows
-        : q.trim()
+        : q.trim() || browsing
           ? results
           : deals,
   );
@@ -1170,6 +1212,7 @@
     }
     missingProduct = "";
     page = destination;
+    chooseShelf("", "");
     mode = "now";
     q = "";
     max = 40;
@@ -1252,7 +1295,7 @@
     }
   }
   const pack = $derived(
-    page === "search" && !showUpcoming && q.trim()
+    page === "search" && !browsing && !showUpcoming && q.trim()
       ? packRequest(results, q, (kind) =>
           (table.kinds.get(kind) || []).filter(
             (row) => sellerSet.has(row.store) && eligible(row, criteria),
@@ -1491,7 +1534,9 @@
           bind:value={q}
           maxlength="100"
           enterkeyhint="search"
-          oninput={() => {
+          oninput={(event) => {
+            if (numericCode(event.currentTarget.value.trim()))
+              chooseShelf("", "");
             if (missingProduct) {
               missingProduct = "";
               if (!portable) navigation.replaceState("/", {});
@@ -1850,7 +1895,7 @@
                   ? translate("Combinations")
                   : scanned
                     ? translate("Filtered catalogue")
-                    : q.trim()
+                    : q.trim() || browsing
                       ? translate("Search results")
                       : showBest
                         ? translate("Best offers right now")
@@ -1917,6 +1962,13 @@
               {translate("Offers only")}
             </button>{/if}
         </div>
+        {#if !scanned}
+          <ShelfFilters
+            {department}
+            label={productLabel}
+            onchoose={chooseShelf}
+          />
+        {/if}
         {#if showBest}
           <details class="offer-help">
             <summary>
@@ -2007,7 +2059,7 @@
             {/if}
           </div>
         {/if}
-        {#if q.trim().length > 1 && page === "search"}
+        {#if q.trim().length > 1 && page === "search" && !browsing}
           {#key ruleKey(searchRule)}
             <SearchWatch
               rule={searchRule}
@@ -2172,21 +2224,25 @@
         {:else if !visible.length && (!scanned || showUpcoming)}<p>
             {memberCount && !settings.member
               ? translate("Only member prices match your search.")
-              : q.trim()
+              : browsing
                 ? translate(
-                    "No matches in selected stores. Try a shorter name or more stores.",
+                    "No matches for these filters. Try another category or label.",
                   )
-                : showUpcoming
-                  ? translate("No upcoming offers at selected stores.")
-                  : showBest
-                    ? translate(
-                        "No offers beat the other stores with enough price history. Try All offers.",
-                      )
-                    : translate(
-                        "No marked offers. Search for an item to see prices.",
-                      )}
+                : q.trim()
+                  ? translate(
+                      "No matches in selected stores. Try a shorter name or more stores.",
+                    )
+                  : showUpcoming
+                    ? translate("No upcoming offers at selected stores.")
+                    : showBest
+                      ? translate(
+                          "No offers beat the other stores with enough price history. Try All offers.",
+                        )
+                      : translate(
+                          "No marked offers. Search for an item to see prices.",
+                        )}
           </p>{/if}
-        {#if !portable && !visible.length && !scanned && !showUpcoming && !settings.onlyOffers && q.trim().length >= 3 && q.trim().length <= 100}
+        {#if !portable && !visible.length && !scanned && !browsing && !showUpcoming && !settings.onlyOffers && q.trim().length >= 3 && q.trim().length <= 100}
           {#key JSON.stringify([q, stores, available])}
             <PreviousPrices
               query={q.trim()}
@@ -2282,6 +2338,15 @@
                       {shortDate(i.starts)}
                     </small>{/if}
                   <strong>{key ? productName(i) : lineTitle(i)}</strong>
+                  {#if browsing && productLabel}
+                    <small class="bundle">
+                      {translate(shelfLabels[productLabel].title)} · {translate(
+                        labelEvidence(i, productLabel) === "retailer"
+                          ? "Retailer label"
+                          : "In product name",
+                      )}
+                    </small>
+                  {/if}
                   {#if lead}<small class="bundle">
                       −{money(lead.saving)} kr. {lead.days === 1
                         ? translate("tomorrow")

@@ -45,6 +45,7 @@ import planner
 import previous
 import product_groups
 import references
+import shelves
 import shopping
 import social
 import source_health
@@ -52,7 +53,7 @@ import sync_store
 import timing
 import visibility
 from catalog import DATA, today
-from market import Market
+from market import Market, distinct
 from paths import ROOT
 from planner import Basket, Batch, Filters
 from products import global_code, valid_gtin
@@ -422,6 +423,8 @@ class Page(Filters):
 
 class SearchOptions(Page):
     q: str = Field(min_length=2, max_length=100)
+    department: shelves.Department = ""
+    label: shelves.Label = ""
     sort: Literal["best", "unit", "price"] = Field(
         default="best",
         description="Best prioritizes relevance, then price per kg, litre or egg, then pack price. Unknown unit prices follow known ones within each match tier.",
@@ -563,7 +566,9 @@ def search(params: Annotated[SearchOptions, Query()]):
         flavour=params.flavour,
         qty=params.qty,
         unit=params.unit,
+        collapse=False,
     )
+    rows = distinct(shelves.select(rows, params.department, params.label))
     # Report individual conditional listings before grouping and pagination.
     # The public result set and its order stay independent of opt-in prices.
     member_count = sum(bool(r.get("member")) for r in rows)
@@ -858,6 +863,11 @@ class Browse(Filters):
     offset: int = Field(default=0, ge=0, le=1000000)
 
 
+class ShelfBrowse(Browse):
+    department: shelves.Department = ""
+    label: shelves.Label = ""
+
+
 class Deals(Browse):
     q: str = Field(default="", max_length=100)
     days: int = Field(default=90, ge=1, le=365)
@@ -865,10 +875,16 @@ class Deals(Browse):
 
 
 @app.get("/api/v1/categories", operation_id="browse_categories")
-def browse_categories(params: Annotated[Browse, Query()]):
-    """List category names or current items in one category by pack price."""
+def browse_categories(params: Annotated[ShelfBrowse, Query()]):
+    """List available category, department and label keys or browse matching current products by pack price."""
     return insights.browse(
-        current(), params.scope(), params.category, params.limit, params.offset
+        current(),
+        params.scope(),
+        params.category,
+        params.limit,
+        params.offset,
+        department=params.department,
+        label=params.label,
     )
 
 

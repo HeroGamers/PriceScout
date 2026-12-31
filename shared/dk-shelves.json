@@ -1,0 +1,80 @@
+{
+  "departments": {
+    "produce": {
+      "title": "Fruit & vegetables",
+      "kinds": ["apple", "avocado", "banana", "carrot", "cucumber", "onion", "pear", "potato", "tomato"],
+      "categories": ["frugt og grønt", "frugt og groent", "grøntsager", "frugt", "grønt", "kartofler", "friske krydderurter"],
+      "names": ["æbler", "pærer", "appelsiner", "broccoli", "blomkål", "gulerødder", "kartofler", "bananer", "spidskål", "hvidkål", "rødløg", "avocado", "cherrytomater", "citroner", "agurk", "jordbær", "blåbær"]
+    },
+    "dairy": {
+      "title": "Dairy & eggs",
+      "kinds": ["milk", "butter", "egg"],
+      "categories": ["mejeri", "mejeri og aeg", "mælk", "smør", "æg og gær", "smør og fedtstof", "yoghurt m v", "syrnet morgenmad", "syrnede produkter", "skæreost", "skiveost", "specialost", "madlavningsost", "ost", "æg", "ost og smør"],
+      "names": ["æg", "frilandsæg", "skrabeæg", "smør", "mælk", "minimælk", "letmælk", "sødmælk", "skummetmælk", "kærnemælk", "skyr", "yoghurt", "fløde", "piskefløde", "creme fraiche", "hytteost", "revet ost", "mozzarella", "parmesan", "cheddar"]
+    },
+    "meat-fish": {
+      "title": "Meat & fish",
+      "kinds": ["chicken", "beef"],
+      "categories": ["kød og fisk", "kød", "koed", "okse", "oksekød", "kylling", "frisk fisk", "fisk", "fisk sild og skaldyr", "fjerkræ", "grisekød", "rejer og andre skaldyr", "røget og gravad", "pålæg og pølser", "paalaeg", "pålæg", "pålæg skiveskåret"],
+      "names": ["hakket oksekød", "hakket gris", "hakket kylling", "oksemørbrad", "svinemørbrad", "mørbrad", "flæskesteg", "bacon", "skinke", "kylling", "kyllingebryst", "kyllingefilet", "laksefilet", "fersk laks", "røget laks", "rejer", "torsk", "rødspættefileter", "pølser", "spegepølse"]
+    },
+    "bakery": {
+      "title": "Bread & bakery",
+      "kinds": ["rye-bread"],
+      "categories": ["brød og kager", "brød", "rugbrød", "dybfrost brød", "broed kiks og kager", "kiks kager og knækbrød", "kager og kiks", "kager", "bageri"],
+      "names": ["rugbrød", "toastbrød", "franskbrød", "knækbrød", "flutes", "boller", "pitabrød", "fuldkornsbrød", "sandwichbrød", "croissant", "surdejsbrød"]
+    },
+    "pantry": {
+      "title": "Pantry & breakfast",
+      "kinds": ["rice", "canned-tomato", "flour", "coconut-milk", "asparagus", "asparagus-tips", "noodles", "oats", "pasta", "sugar", "soy-sauce"],
+      "categories": ["kolonial", "pasta", "ris", "ris og pasta", "ris pasta konserves", "bagning", "konserves", "konserves og survarer", "tomatkonserves", "grøntkonserves", "mel", "mel sukker bagning", "krydderier", "olie og eddiker", "dressing", "saucer", "dressing saucer og fond", "morgenmad", "morgenmadspålæg", "morgenmad og musli", "marmelade og chokolade pålæg m v"],
+      "names": ["havregryn", "havregrød", "müsli", "granola", "olivenolie", "rapsolie", "hvedemel", "sukker", "ris", "pasta", "spaghetti", "nudler", "linser", "kikærter", "bagepulver", "honning", "marmelade", "ketchup", "mayonnaise"]
+    },
+    "beverages": {
+      "title": "Drinks",
+      "kinds": ["beer", "beer-free", "spirits", "coffee", "pepsi", "pepsi-max", "coca-cola", "cola", "monster", "faxe-kondi", "red-bull", "booster", "energy", "concentrate"],
+      "categories": ["drikkevarer", "drikke", "sodavand", "energidrikke", "vin og spiritus", "alkoholfri øl", "alkoholfrie øl", "kaffe", "formalet kaffe", "kaffe te og kakao", "sodavand vand smoothies m v", "vand og sodavand", "juice", "saft", "øl", "specialøl", "pilsner", "ipa og pale ale", "lager og classic", "spiritus", "rtd", "alkoholfri øl og rtd", "vodka og gin", "shots", "gin", "rom", "vodka", "whisky", "likør", "vin", "rødvin", "hvidvin", "mousserende", "italienske vine", "spanske vine", "franske vine", "tyske vine", "californiske vine"],
+      "names": ["juice", "æblejuice", "appelsinjuice", "saft", "iste", "kaffe", "kaffebønner", "te", "danskvand", "kildevand", "sodavand", "energidrik", "øl", "hvidvin", "rødvin", "rosévin", "champagne"]
+    },
+    "snacks": {
+      "title": "Snacks & sweets",
+      "kinds": [],
+      "categories": ["chips slik og snacks", "slik og snacks", "slik og chokolade", "chips og snacks", "chips", "slik", "snacks", "chokolade", "chokolade m v", "snacknødder og nøddeblandinger"],
+      "names": ["chips", "tortillachips", "kartoffelchips", "popcorn", "lakrids", "vingummi", "mælkechokolade", "mørk chokolade", "hvid chokolade", "slik", "chokolade", "peanuts"]
+    },
+    "frozen": {
+      "title": "Frozen food",
+      "kinds": [],
+      "categories": ["frost", "dybfrost", "is", "færdigretter frost", "pizza frost", "dybfrost brød"],
+      "names": ["frost", "dybfrost", "frosne", "flødeis", "vaniljeis", "isterninger", "ispinde"]
+    },
+    "household": {
+      "title": "Household",
+      "kinds": [],
+      "categories": ["husholdning", "husholdningspapir", "rengøring", "rengøringsartikler", "rengøringsmidler", "vaskemidler", "lys og servietter"],
+      "names": ["toiletpapir", "køkkenrulle", "køkkenruller", "opvaskemiddel", "opvasketabs", "vaskepulver", "vaskemiddel", "skyllemiddel", "affaldsposer", "rengøringsmiddel"]
+    },
+    "care": {
+      "title": "Personal care",
+      "kinds": [],
+      "categories": ["pleje", "personlig pleje", "intimhygiejne", "bleer", "hårpleje", "hudpleje", "mundpleje"],
+      "names": ["shampoo", "balsam", "tandpasta", "tandbørste", "håndsæbe", "håndcreme", "deodorant", "bleer", "solcreme"]
+    },
+    "pets": {
+      "title": "Pet supplies",
+      "kinds": [],
+      "categories": ["dyremad og tilbehoer", "dyremad", "hund", "kat", "kæledyr"],
+      "names": ["hundemad", "hundefoder", "kattemad", "kattefoder", "kattegrus", "hundesnacks", "kattesnacks"]
+    }
+  },
+  "labels": {
+    "organic": { "title": "Organic", "retailer": "Økologi", "terms": ["øko", "økologisk", "økologiske", "organic"] },
+    "keyhole": { "title": "Keyhole", "retailer": "Nøglehul", "terms": ["nøglehulsmærket", "nøglehulsmærkede"] },
+    "wholegrain": { "title": "Whole Grain logo", "retailer": "Fuldkorn", "terms": ["fuldkornslogo", "fuldkornslogoet", "fuldkornsmærket"] },
+    "msc": { "title": "MSC", "retailer": "MSC", "terms": ["msc"] },
+    "asc": { "title": "ASC", "retailer": "ASC", "terms": ["asc"] },
+    "fairtrade": { "title": "Fairtrade", "retailer": "Fairtrade", "terms": ["fairtrade"] },
+    "rainforest": { "title": "Rainforest Alliance", "retailer": "Rainforest Alliance", "terms": ["rainforest alliance"] },
+    "swan": { "title": "Nordic Swan", "retailer": "Svanemærket", "terms": ["svanemærket", "svanemærkede"] }
+  }
+}

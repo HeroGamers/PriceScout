@@ -7,6 +7,7 @@ from typing import Annotated
 
 from pydantic import Field
 
+import shelves
 from planner import Filters
 from pricing import describe, period, unrestricted
 from timing import specific
@@ -44,6 +45,8 @@ def summary(index, row):
             "limited",
             "bundle",
             "sale",
+            "badges",
+            "label_evidence",
             "stale",
             "channel",
         )
@@ -126,30 +129,36 @@ def category(row):
     return row.get("kind") or row.get("category")
 
 
-def browse(index, scope, kind, limit, offset):
+def browse(index, scope, kind, limit, offset, *, department="", label=""):
     rows = [
         row
         for row in index.current
-        if category(row)
+        if (category(row) or department or label)
         and scope.includes(row)
         and not index.stale(row)
         and specific(row)
     ]
-    if not kind:
+    listings = bool(kind or department or label)
+    if not listings:
         counts = Counter(category(row) for row in rows)
         values = [{"category": name, "count": n} for name, n in counts.most_common()]
     else:
-        matches = sorted(
-            (r for r in rows if category(r) == kind),
+        values = sorted(
+            (
+                r
+                for r in shelves.select(rows, department, label)
+                if not kind or category(r) == kind
+            ),
             key=lambda r: r["price"],
         )
-        values = matches
     page = values[offset : offset + limit]
     return {
         **index.metadata(),
         "total": len(values),
         "next_offset": offset + limit if len(values) > offset + limit else None,
-        "items": [summary(index, r) for r in page] if kind else page,
+        "departments": {k: v["title"] for k, v in shelves.DEPARTMENTS.items()},
+        "labels": {k: v["title"] for k, v in shelves.LABELS.items()},
+        "items": [summary(index, r) for r in page] if listings else page,
     }
 
 
