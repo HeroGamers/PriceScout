@@ -17,6 +17,15 @@ try {
   await skipImages(p);
   let calls = 0;
   const code = "5701234567899";
+  const sourcesResponse = await p.request.get(base + "/api/v1/checks/sources");
+  const { stores, branches } = await sourcesResponse.json();
+  const supported = Object.keys(stores);
+  assert.equal(branches["salling-2230"].store, "fotex");
+  const today =
+    process.env.TEST_DAY ||
+    new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Copenhagen" }).format(
+      new Date(),
+    );
   const data = {
     status: "found",
     stores: { netto: "Netto" },
@@ -29,8 +38,8 @@ try {
         price: 1299,
         unit: "g",
         qty: 400,
-        h: [["20261227", 1299]],
-        sourceDay: "2026-12-27",
+        h: [[today.replaceAll("-", ""), 1299]],
+        sourceDay: today,
         source: "madpris",
       },
     ],
@@ -42,7 +51,22 @@ try {
     assert.equal(body.code, code);
     assert.ok(body.stores.includes("netto") && body.stores.includes("bilka"));
     assert.deepEqual(Object.keys(body).sort(), ["code", "stores"]);
-    await route.fulfill({ json: data });
+    await route.fulfill({
+      json: {
+        ...data,
+        branches: [
+          {
+            ...branches["salling-7339"],
+            name: "Testvare",
+            codes: [code],
+            price: 1199,
+            qty: 400,
+            unit: "g",
+            sourceDay: today,
+          },
+        ],
+      },
+    });
   });
   await p.route("**/api/v1/discoveries", (route) =>
     route.fulfill({ json: calls ? data : { items: [], stores: {} } }),
@@ -68,6 +92,14 @@ try {
   await product.waitFor();
   assert.equal(calls, 1);
   assert.match(await product.innerText(), /Testvare/);
+  const manual = p.getByRole("region", { name: "Pristjek" });
+  const manualPrices = await manual.innerText();
+  assert.match(
+    manualPrices,
+    /Netto[\s\S]*11,99 kr\.[\s\S]*Katalogpris 12,99 kr\./,
+  );
+  assert.doesNotMatch(manualPrices, /7339|Butikspris/);
+  assert.equal(await manual.locator(":scope > .branch").count(), 1);
   await product.click();
   await p.waitForURL(/item=netto-ean-/);
   await p.reload();
@@ -89,17 +121,6 @@ try {
     localStorage.setItem("ps-all-stores", "false");
   });
   const scans = [];
-  const sourcesResponse = await other.request.get(
-    base + "/api/v1/checks/sources",
-  );
-  const { stores, branches } = await sourcesResponse.json();
-  const supported = Object.keys(stores);
-  assert.equal(branches["salling-2230"].store, "fotex");
-  const today =
-    process.env.TEST_DAY ||
-    new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Copenhagen" }).format(
-      new Date(),
-    );
   await other.route("**/api/v1/discoveries", (r) =>
     r.fulfill({
       json: {

@@ -40,11 +40,12 @@
   let shops = $state.raw({});
   let result = $state.raw(null);
   let acrossStores = $state(false);
-  const prices = $derived(
-    acrossStores
-      ? scanPrices(code, indexed, result, day)
-      : result?.branches || [],
-  );
+  const prices = $derived.by(() => {
+    if (!acrossStores && !result?.branches?.length) return [];
+    const matches = scanPrices(code, indexed, result, day);
+    // In ordinary search, catalogue rows already appear below this section.
+    return acrossStores ? matches : matches.filter((row) => row.branchId);
+  });
   const localPrices = $derived(
     acrossStores ? scanPrices(code, indexed, null, day, true) : [],
   );
