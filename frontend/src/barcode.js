@@ -1,5 +1,6 @@
 import { lines } from "./snapshot.js";
 import { hasCode } from "./search.js";
+import { channel } from "./filters.js";
 
 export const numericCode = (code) => /^(?:\d{8}|\d{12,14})$/.test(code);
 export function validCode(code) {
@@ -80,13 +81,25 @@ export function scanPrices(code, indexed, batch, day, local = false) {
       !currentPack(row, day)
     )
       continue;
-    const key = [
+    // A provider and the store itself may report the same pack in one
+    // scan. Only compare prices with the same purchase conditions.
+    const key = JSON.stringify([
       row.store,
-      row.branchId || row.area || "",
-      row.member ? "member" : "public",
-    ].join("/");
+      row.area,
+      channel(row),
+      row.qty,
+      row.unit,
+      row.member ? row.memberProgram || "member" : null,
+      row.minimumUnits || 1,
+      row.limit,
+      row.bundle?.count,
+      row.bundle?.price,
+      Boolean(row.limited),
+    ]);
     const old = rows.get(key);
-    if (!old || row.price < old.price) rows.set(key, row);
+    // The single direct shelf observation comes last and takes precedence
+    // over a secondary price even when the latter is lower.
+    if (!old || row.branchId || row.price < old.price) rows.set(key, row);
   }
   return Array.from(rows.values()).sort(
     (a, b) => a.price - b.price || a.store.localeCompare(b.store),

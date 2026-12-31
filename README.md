@@ -15,7 +15,7 @@ Free to use, with no paid rankings or account required for public prices. The in
 
 | Shopping question | Where to start |
 | --- | --- |
-| Who sells this exact pack? | Search [Pepsi Max](https://pricescout.herogamers.dev/?q=Pepsi%20Max) or scan a barcode. Use **Scan** to see known prices immediately and check the remaining supported stores automatically, including reference branches for Bilka and Netto. Open a grouped result to compare stores and price history. |
+| Who sells this exact pack? | Search [Pepsi Max](https://pricescout.herogamers.dev/?q=Pepsi%20Max) or scan a barcode. Use **Scan** to see known prices immediately and check the remaining supported stores automatically. Prices may differ at your local store. Open a grouped result to compare stores and price history. |
 | What’s in this pack? | Open **Ingredients & nutrition** in a product’s details for available retailer declarations and cached [Open Food Facts](https://world.openfoodfacts.org/) figures. Check the package for allergens and changes. |
 | Which stores list organic milk? | Open **Categories & labels**, select **Dairy & eggs** and **Organic**, then search for mælk. Results say whether the label comes from a retailer marking or the product name. |
 | Which brand gives me the most for my money? | Search [minced beef](https://pricescout.herogamers.dev/?q=minced%20beef) or [hakket oksekød](https://pricescout.herogamers.dev/?q=hakket%20oksek%C3%B8d), set a maximum fat percentage and sort by price per kg. |

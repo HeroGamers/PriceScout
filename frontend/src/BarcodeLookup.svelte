@@ -183,7 +183,7 @@
         {:else if missing.length && (!status || ["pending", "unavailable", "busy"].includes(status))}
           <p>
             {translate(
-              "Only missing stores are checked. Providers receive the barcode. Bilka and Netto use reference branches.",
+              "We only check stores with missing prices. External services receive the barcode.",
             )}
           </p>
           <details>
@@ -230,7 +230,9 @@
                 {retailers[row.store] || row.store}
               </button>
             {:else}
-              <strong>{row.branch || shops[row.store] || row.store}</strong>
+              <strong>
+                {shops[row.store] || retailers[row.store] || row.store}
+              </strong>
             {/if}
             <small>
               {row.name}
@@ -239,11 +241,9 @@
             <small>
               {#if row.area}{areas?.[row.area]?.name || row.area} ·
               {/if}
-              {row.branchId
-                ? translate("Branch price")
-                : rowChannel(row) === "online"
-                  ? translate("Online · delivery excluded")
-                  : translate("In store")}
+              {rowChannel(row) === "online"
+                ? translate("Online · delivery excluded")
+                : translate("In store")}
               {#if observed}
                 · {new Date(observed + "T12:00:00").toLocaleDateString(
                   dateLocale(),
@@ -292,12 +292,8 @@
         </details>
       {/if}
     {/if}
-    {#if result?.branches?.length}
-      <p>
-        {translate(
-          "In-store prices at these branches only. Check availability locally.",
-        )}
-      </p>
+    {#if prices.some((row) => rowChannel(row) === "store")}
+      <p>{translate("Prices may differ at your local store.")}</p>
     {/if}
     {#if coverage.length}
       <details>

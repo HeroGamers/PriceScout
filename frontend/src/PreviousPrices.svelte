@@ -50,7 +50,7 @@
       <h3>{translate("Previous prices")}</h3>
       <p>
         {translate(
-          "Past prices at selected stores. Stock unknown. A price check sends only the barcode to REMA 1000 and Madpris.",
+          "Past prices at selected stores. Stock unknown. A price check sends only the barcode to external services.",
         )}
       </p>
       {#each groups as [code, prices] (code)}

@@ -61,6 +61,7 @@ try {
   assert.equal(await button.count(), 0);
   await field.fill(code);
   await button.waitFor();
+  await p.getByText(/Eksterne tjenester modtager stregkoden/).waitFor();
   assert.equal(calls, 0);
   await button.click();
   const product = p.locator("article .product").first();
@@ -91,7 +92,9 @@ try {
   const sourcesResponse = await other.request.get(
     base + "/api/v1/checks/sources",
   );
-  const supported = Object.keys((await sourcesResponse.json()).stores);
+  const { stores, branches } = await sourcesResponse.json();
+  const supported = Object.keys(stores);
+  assert.equal(branches["salling-2230"].store, "fotex");
   const today =
     process.env.TEST_DAY ||
     new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Copenhagen" }).format(
@@ -132,7 +135,7 @@ try {
     scans.push(body);
     const reply = {
       status: "found",
-      coverage: { netto: "found", bilka: "no_match" },
+      coverage: { netto: "found", fotex: "found", bilka: "no_match" },
       branches: [
         {
           codes: [code],
@@ -146,6 +149,17 @@ try {
           sourceDay: today,
           depositRequired: true,
         },
+        {
+          ...branches["salling-2230"],
+          codes: [code],
+          name: "Testvare",
+          price: 725,
+          qty: 330,
+          unit: "ml",
+          sourceDay: today,
+          depositRequired: true,
+          deposit: null,
+        },
       ],
       items: [],
       scheduled: false,
@@ -157,7 +171,8 @@ try {
           ...reply,
           partial: true,
           status: "pending",
-          coverage: { netto: "found", bilka: "pending" },
+          branches: reply.branches.slice(0, 1),
+          coverage: { netto: "found", fotex: "pending", bilka: "pending" },
         },
         reply,
       ]
@@ -177,15 +192,28 @@ try {
     await other.getByLabel("Check all stores when I scan").isChecked(),
     true,
   );
+  const instructions = await other.locator("dialog").innerText();
+  assert.match(instructions, /only the barcode to external services/);
+  assert.doesNotMatch(instructions, /Madpris|Salling|REMA|Føtex|Netto|Bilka/i);
   await other.locator("dialog input[inputmode]").fill(code);
   await other.locator("dialog input[inputmode]").press("Enter");
-  await other.getByText("Netto · 7339").first().waitFor();
+  const summary = other.getByRole("region", { name: "Price check" });
+  const branchNames = summary.locator(":scope > .branch strong");
+  await branchNames.filter({ hasText: /^Netto$/ }).waitFor();
   assert.deepEqual(scans, [
     { code, refresh: true, stores: supported.filter((k) => k !== "rema1000") },
   ]);
-  const summary = other.getByRole("region", { name: "Price check" });
-  assert.match(await summary.innerText(), /Netto · 7339[\s\S]*REMA 1000/);
-  await other.getByText("Plus deposit", { exact: true }).first().waitFor();
+  await branchNames.filter({ hasText: /^Føtex$/ }).waitFor();
+  const prices = await summary.innerText();
+  assert.match(prices, /Netto[\s\S]*Føtex[\s\S]*REMA 1000/);
+  assert.doesNotMatch(prices, /7339|2230|Branch price/);
+  assert.equal((prices.match(/In store/g) || []).length, 3);
+  const localNote = summary.getByText("Prices may differ at your local store.");
+  assert.equal(await localNote.count(), 1);
+  assert.equal(
+    await summary.getByText("Plus deposit", { exact: true }).count(),
+    2,
+  );
   assert.equal(await other.locator("article").count(), 0);
   assert.equal(
     await other.evaluate(() => document.body.scrollWidth <= innerWidth),
@@ -222,7 +250,8 @@ try {
   await other.locator("dialog input[inputmode]").press("Enter");
   await other.getByRole("button", { name: "Check missing stores" }).waitFor();
   assert.match(await summary.innerText(), /REMA 1000/);
-  assert.doesNotMatch(await summary.innerText(), /Netto · 7339/);
+  assert.equal(await localNote.count(), 1);
+  assert.equal(await branchNames.filter({ hasText: /Netto|Føtex/ }).count(), 0);
   assert.equal(scans.length, 1);
   await other.reload();
   await other.getByRole("button", { name: "Check missing stores" }).waitFor();
@@ -234,7 +263,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "Hidden matches, manual scans, branch scope and no lookups on deep links passed",
+    "Hidden matches, manual scans, chain prices and no lookups on deep links passed",
   );
 } finally {
   await browser.close();

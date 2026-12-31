@@ -312,7 +312,9 @@ def lookup_updates(
     if len(pending) == 1 and not live:
         results[pending[0]] = check(pending[0])
     else:
-        with ThreadPoolExecutor(max_workers=min(4, len(claims))) as pool:
+        # A slow provider must not block starting the fifth lookup. Salling
+        # branches still share a rate limit and honour the same retry delay.
+        with ThreadPoolExecutor(max_workers=min(5, len(pending))) as pool:
             tasks = {pool.submit(check, name): name for name in pending}
             if results and live:
                 yield summarize(day, wanted, relevant, results)

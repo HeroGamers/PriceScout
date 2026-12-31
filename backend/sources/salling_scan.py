@@ -10,11 +10,12 @@ from products import global_code, ore
 from sources import madpris
 
 PRODUCT = "https://p-club.dsgapps.dk/api/cp/v2/productinfo"
-# These are the two verified public request pairs. Never forward a client URL,
+# These are verified reference branches. Never forward a client URL,
 # store number, location, user agent, app key or customer credentials.
 BRANCHES = {
     "salling-5253": {"store": "bilka", "branchId": "5253", "branch": "Bilka · 5253"},
     "salling-7339": {"store": "netto", "branchId": "7339", "branch": "Netto · 7339"},
+    "salling-2230": {"store": "fotex", "branchId": "2230", "branch": "Føtex · 2230"},
 }
 SIZES = {
     "l": (1000, "ml"),

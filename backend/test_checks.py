@@ -284,11 +284,12 @@ def test_scanner_checks_only_uncovered_selected_sellers(monkeypatch, tmp_path):
         {
             "stores": {
                 "rema1000": "REMA 1000",
+                "fotex": "Føtex",
                 "netto": "Netto",
                 "bilkatogo": "BilkaToGo",
             },
             "day": day,
-            "dates": {"rema1000": day, "netto": "2026-12-18"},
+            "dates": {"rema1000": day, "fotex": day, "netto": "2026-12-18"},
             "items": [
                 {
                     "id": name,
@@ -299,7 +300,7 @@ def test_scanner_checks_only_uncovered_selected_sellers(monkeypatch, tmp_path):
                     "unit": "ml",
                     "qty": 500,
                 }
-                for name in ("rema1000", "netto")
+                for name in ("rema1000", "fotex", "netto")
             ],
         }
     )
@@ -313,16 +314,23 @@ def test_scanner_checks_only_uncovered_selected_sellers(monkeypatch, tmp_path):
     monkeypatch.setattr(checks.rema, "by_barcode", lambda *a: calls.append("rema1000"))
     for _ in range(10):
         result = checks.missing(
-            index, GTIN, ["rema1000"], None, cache=tmp_path, now=NOW
+            index, GTIN, ["rema1000", "fotex"], None, cache=tmp_path, now=NOW
         )
         assert result["status"] == "indexed"
     assert not calls
     result = checks.missing(
-        index, GTIN, ["rema1000", "netto", "other"], None, cache=tmp_path, now=NOW
+        index,
+        GTIN,
+        ["rema1000", "fotex", "netto", "other"],
+        None,
+        cache=tmp_path,
+        now=NOW,
     )
     assert calls == ["madpris"]
+    assert "salling-2230" not in result["sources"]
     assert result["coverage"] == {
         "rema1000": "indexed",
+        "fotex": "indexed",
         "netto": "found",
         "other": "unsupported",
     }
@@ -452,7 +460,10 @@ def test_checks_api_handles_missing_selected_stores_without_contacting_others(
     monkeypatch.setattr(madpris, "get", no_other)
     monkeypatch.setattr(checks.rema, "by_barcode", no_other)
     client = TestClient(main.app)
-    assert client.get("/api/v1/checks/sources").json()["stores"]["bilka"] == "Bilka"
+    sources = client.get("/api/v1/checks/sources").json()
+    assert sources["stores"]["bilka"] == "Bilka"
+    assert sources["sources"]["salling-2230"] == ["fotex"]
+    assert sources["branches"]["salling-2230"]["branchId"] == "2230"
     url = "/api/v1/checks"
     assert client.post(url, json={"code": GTIN}).json()["status"] == "indexed"
     assert client.post(url, json={"code": GTIN, "stores": []}).status_code == 422
@@ -534,3 +545,32 @@ def test_scanner_streams_each_branch_without_waiting_for_other_providers(
     assert "partial" not in last and last["status"] == "found"
     assert {r["branchId"] for r in last["branches"]} == {"5253", "7339"}
     assert not last["items"] and not checks.additions("2026-12-27", tmp_path)
+
+
+def test_fotex_can_stream_first_on_a_cold_scan(monkeypatch, tmp_path):
+    release = Event()
+
+    def fetch(source, code, client, day, cache):
+        if source != "salling-2230":
+            assert release.wait(5)
+            return [], False
+        row = checks.salling_scan.parse(
+            {"instore": {"ean": code, "name": "Danskvand", "price": 7.25}},
+            code,
+            source,
+            day,
+        )
+        return [row], True
+
+    monkeypatch.setattr(checks, "fetch_source", fetch)
+    stream = checks.lookup_updates(GTIN, None, cache=tmp_path, now=NOW)
+    try:
+        first = next(stream)
+        assert first["partial"]
+        assert first["sources"]["salling-2230"]["status"] == "found"
+        assert first["branches"][0]["store"] == "fotex"
+    finally:
+        release.set()
+    last = list(stream)[-1]
+    assert last["coverage"]["fotex"] == "found"
+    assert last["branches"] == first["branches"] and not last["items"]

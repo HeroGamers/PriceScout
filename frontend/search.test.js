@@ -3225,7 +3225,7 @@ test("scans check missing active sellers and keep online and branch offers separ
   assert.deepEqual(check("all"), check("store"));
 });
 
-test("scan compares exact fresh packs across stores and keeps branch prices distinct", () => {
+test("scan compares exact fresh packs across stores and skips yesterday's shelf prices", () => {
   const code = "5741000119020",
     day = "2026-12-31";
   const row = { store: "bilkatogo", codes: [code], price: 990, sourceDay: day };
@@ -3251,6 +3251,7 @@ test("scan compares exact fresh packs across stores and keeps branch prices dist
       items: [row, { ...row, store: "rema1000", price: 850 }],
       branches: [
         branch,
+        { ...branch, store: "fotex", branchId: "2230", price: 725 },
         {
           ...branch,
           store: "netto",
@@ -3265,11 +3266,53 @@ test("scan compares exact fresh packs across stores and keeps branch prices dist
     result.map((r) => [r.store, r.price]),
     [
       ["bilka", 689],
+      ["fotex", 725],
       ["rema1000", 850],
       ["bilkatogo", 890],
       ["bilkatogo", 990],
     ],
   );
+});
+
+test("a scan shows the direct shelf price once per chain without merging packs or terms", () => {
+  const code = "5701234567899";
+  const day = "2026-12-31";
+  const base = {
+    store: "fotex",
+    codes: [code],
+    sourceDay: day,
+    qty: 330,
+    unit: "ml",
+  };
+  const shelf = {
+    ...base,
+    branchId: "2230",
+    price: 725,
+    depositRequired: true,
+    deposit: null,
+  };
+  const other = [
+    { ...base, member: true, price: 600 },
+    { ...base, minimumUnits: 2, price: 650 },
+    { ...base, limit: 3, price: 675 },
+    { ...base, bundle: { count: 2, price: 1300 }, price: 695 },
+    { ...base, online: true, price: 810 },
+    { ...base, qty: 1980, price: 3600 },
+  ];
+  for (const price of [685, 725, 795]) {
+    const item = { ...base, source: "madpris", price };
+    const result = scanPrices(
+      code,
+      [item, ...other],
+      { items: [item], branches: [shelf] },
+      day,
+    );
+    assert.deepEqual(
+      result,
+      [...other, shelf].sort((a, b) => a.price - b.price),
+    );
+    assert.deepEqual(scanPrices(code, [], { items: [item] }, day), [item]);
+  }
 });
 
 test("streamed store checks handle split Danish characters and reject unfinished results", async () => {

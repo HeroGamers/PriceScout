@@ -58,6 +58,7 @@ def test_only_verified_branch_prices():
         {"price": 2.123},
         {"price": float("inf")},
         {"name": "", "description": ""},
+        {"name": None, "description": None, "contents": None, "contentsUnit": None},
     ],
 )
 def test_rejects_mismatches_and_conditioned_or_invalid_prices(changes):
@@ -79,11 +80,17 @@ def test_scanner_keeps_salling_cached_separately_and_out_of_national_catalogue(
         assert not {"authorization", "x-api-key", "cookie"} & set(req.headers)
         assert req.url.params["articleId"] == GTIN
         attempted.append(req.url.params["storeId"])
-        return httpx.Response(200, json={"instore": ITEM})
+        price = 7.25 if req.url.params["storeId"] == "2230" else ITEM["price"]
+        return httpx.Response(200, json={"instore": {**ITEM, "price": price}})
 
     index = Market(
         {
-            "stores": {"bilka": "Bilka", "netto": "Netto", "bilkatogo": "BilkaToGo"},
+            "stores": {
+                "bilka": "Bilka",
+                "netto": "Netto",
+                "bilkatogo": "BilkaToGo",
+                "fotex": "Føtex",
+            },
             "day": DAY,
             "dates": {"bilkatogo": DAY},
             "items": [
@@ -114,6 +121,24 @@ def test_scanner_keeps_salling_cached_separately_and_out_of_national_catalogue(
         )
         assert attempted == ["5253", "7339"]
         assert result["branches"][0]["store"] == "netto" and not result["scheduled"]
+        for i in range(2):
+            result = checks.missing(
+                index,
+                GTIN,
+                ["fotex", "bilka", "netto"],
+                client,
+                cache=tmp_path,
+                now=NOW + 4 + i,
+            )
+            assert attempted == ["5253", "7339", "2230"]
+            assert result["cached"] == bool(i)
+            assert not result["items"] and not result["scheduled"]
+            by_store = {r["store"]: r for r in result["branches"]}
+            assert set(by_store) == {"fotex", "bilka", "netto"}
+            assert by_store["bilka"]["price"] == by_store["netto"]["price"] == 689
+            fotex = by_store["fotex"]
+            assert fotex["branch"] == "Føtex · 2230" and fotex["price"] == 725
+            assert fotex["depositRequired"] and fotex["deposit"] is None
         assert not checks.additions(DAY, tmp_path)
         assert not checks.pending_codes(tmp_path, NOW + 86400)
         assert not checks.generation(tmp_path)

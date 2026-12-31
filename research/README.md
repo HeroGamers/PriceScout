@@ -120,6 +120,29 @@ python3 research/price_check.py --db "$work/prices.db" --refresh
 
 REMA's [Carlsberg barcode query](https://api.digital.rema1000.dk/api/search/products?query=5740700987182) returned four results including unrelated brands. Only one matched the barcode. [Absolut](https://api.digital.rema1000.dk/api/search/products?query=7312040017683) matched a 700 ml bottle at 99 DKK. In this snapshot 45 spirits and one shots listing sat under Kiosk, outside Drikkevarer. The experiment includes those categories without importing other kiosk products. [The Monster eight-pack query](https://api.digital.rema1000.dk/api/search/products?query=5060947547568) returned no results. A miss cannot establish stock status. Only the two exact hits were refreshed during testing.
 
+## Salling barcode checks, 31 December 2026
+
+The [føtex plus scanner](https://www.foetex.dk/om-foetex/foetex-app/foetex-plus/) can display an in-store price. For an exact barcode missing from the catalogue, PriceScout uses the same anonymous [product lookup](https://p-club.dsgapps.dk/api/cp/v2/productinfo?articleId=5741000119020&storeId=2230) for three fixed reference branches. The branch numbers came from the respective apps. The following observations of Pepsi Max 330 ml (GTIN `5741000119020`) verified the mapping.
+
+| Branch | Price excluding pant |
+| --- | ---: |
+| Bilka 5253 | 6.89 kr |
+| Føtex 2230 | 7.25 kr |
+| Netto 7339 | 6.89 kr |
+
+The Føtex response agreed with the app on barcode, internal article number, size and shelf price. The anonymous response only indicated `PANT`, so the adapter leaves the deposit amount unknown. It never uses the account-based article service or forwards phone headers.
+
+The supplied Føtex directory identifies the lookup parameter as `vikingStoreId`. For example, Vanløse uses `2230` and has a separate `sapSiteId` of `1330`. A regional comparison of the same barcode returned internal article `84331100100` at all 12 stores. The table shows the raw price observations. Food Odense supplied neither a name nor a size, so the scanner would reject that result. The other 11 responses specified Pepsi Max 0.33 l.
+
+| Format | Locations and Viking IDs | Price excluding pant |
+| --- | --- | ---: |
+| Føtex | Vanløse 2230, Fisketorvet 2205, Kalundborg 2216, Odense Vesterbro 2233, Skejby 2223, Aalborg 2232 | 7.25 kr |
+| Food | Guldsmedgade 2201, [Odense 2103](https://p-club.dsgapps.dk/api/cp/v2/productinfo?articleId=5741000119020&storeId=2103) | 7.25 kr |
+| Go! | Trøjborg 2385 | 7.25 kr |
+| City | [Odense 2317](https://p-club.dsgapps.dk/api/cp/v2/productinfo?articleId=5741000119020&storeId=2317), Nørreport 2313, Islands Brygge 2316 | 7.95 kr |
+
+The difference persisted within Odense and Copenhagen. This comparison covers one product on one day. It does not establish a general price rule for City or identify which shop supplied the catalogue's 7.95 kr observation. The scanner uses one regular store for a missing chain price and warns that local prices may vary. An existing fresh, exact public price skips the lookup. Checks run on demand and share a [daily limit and cache policy](../docs/local-beta.md). No branch price enters the scheduled catalogue.
+
 ## Additional sources used in the local beta
 
 The [beta coverage table](../docs/local-beta.md) lists the December snapshot by seller. These are integration findings for a private installation. Public access to a page alone does not establish a redistribution licence.

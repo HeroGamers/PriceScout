@@ -2804,7 +2804,7 @@
       </p>
       <p>
         {translate(
-          "Barcode and receipt photos stay on your device. By default, Scan checks missing prices with Madpris, REMA 1000 and Salling (Bilka and Netto). Turn this off in Scan.",
+          "Barcode and receipt photos stay on your device. By default, Scan sends barcodes to external services to check missing prices. You can turn this off in Scan.",
         )}
       </p>
       {#if !portable}
@@ -2834,7 +2834,7 @@
       </p>
       <p>
         {translate(
-          "Prices come from retailer catalogues and flyers, Coop Medlem, Netto+, Hverdag, Tilbudsugen, MineTilbud, Madpris and Daglige Priser. Local online prices include Wolt, SPARtid and Min Købmand Klik & Hent. Coverage varies. Open an item for its source.",
+          "Prices come from stores, flyers, loyalty programmes and price comparison services. Local prices may vary by delivery or pickup location. Open an item to see its source.",
         )}
       </p>
     </details>
@@ -2858,7 +2858,7 @@
       </label>
       <p>
         {translate(
-          "For missing prices, scans and numbers entered here send the barcode to Madpris, REMA 1000 or Salling. Photos stay on this device.",
+          "To find missing prices, we send only the barcode to external services. Photos stay on this device.",
         )}
       </p>
     {/if}
