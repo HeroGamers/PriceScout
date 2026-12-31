@@ -41,6 +41,7 @@ try {
     .getByLabel("Størrelse", { exact: true })
     .selectOption({ label: "1,5 l" });
   const regular = await p.locator("article").allTextContents();
+  assert.ok(regular.some((row) => row.includes("1,5 l · Flaske")));
   assert.ok(regular.some((row) => /8\s+butikker/.test(row)));
   await p
     .getByRole("group", { name: "Søgeresultater" })

@@ -84,6 +84,7 @@ def matches(index, line, scope):
                     upcoming=future,
                     max_fat=line.max_fat_percent,
                     collapse=False,
+                    for_list=True,
                 ):
                     yield row, q
 

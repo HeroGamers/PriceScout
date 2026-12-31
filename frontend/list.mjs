@@ -25,17 +25,27 @@ try {
   const list = p.getByRole("region", { name: "Beregn fra liste" });
   const open = list.locator(".toggle");
   const field = list.getByLabel("Én vare pr. linje");
-  const plans = list.getByLabel("Vælg indkøbsplan");
+  const plans = list.getByLabel("Køb alt i én butik");
   const button = (name) => p.getByRole("button", { name, exact: true });
   await open.click();
   await button("Prøv en liste").click();
   await plans.waitFor();
   const text = await list.innerText();
   console.log(text.slice(0, 660));
-  assert.match(text, /102,97 kr/);
-  assert.match(text, /14,98 kr/);
-  assert.match(text, /REMA 1000/);
-  assert.match(text, /Løvbjerg/);
+  const options = list.getByRole("group", { name: "Antal butikker" });
+  const one = options.getByRole("button", { name: /^1 butik/ });
+  const two = options.getByRole("button", { name: /^2 butikker/ });
+  const cheapest = options.getByRole("button", { name: /^3 butikker/ });
+  assert.match(await one.innerText(), /Nemlig[\s\S]*111,75 kr/);
+  assert.match(
+    await two.innerText(),
+    /Nemlig \+ BilkaToGo[\s\S]*97,80 kr[\s\S]*Spar 13,95 kr/,
+  );
+  assert.match(
+    await cheapest.innerText(),
+    /Billigst[\s\S]*Nemlig \+ BilkaToGo \+ Løvbjerg[\s\S]*89,79 kr[\s\S]*Spar 21,96 kr/,
+  );
+  assert.match(await list.locator(".headline").innerText(), /89,79 kr/);
   assert.equal(await list.locator(".choice").count(), 3);
   for (const width of [320, 360, 412, 760, 820, 1280]) {
     await p.setViewportSize({ width, height: 900 });
@@ -55,22 +65,26 @@ try {
       await list.screenshot({ path: "/tmp/ps2/list" + width + ".png" });
   }
   await p.setViewportSize({ width: 360, height: 800 });
-  await plans.selectOption({ label: "SPAR · 129,10 kr." });
-  assert.match(await list.innerText(), /129,10 kr/);
+  await plans.selectOption({ label: "SPAR · 128,00 kr." });
+  assert.match(await two.innerText(), /Spar 30,20 kr/);
+  assert.match(await cheapest.innerText(), /Spar 38,21 kr/);
+  assert.match(await list.locator(".headline").innerText(), /128,00 kr/);
   assert.match(await list.innerText(), /SPAR/);
   await list.locator(".choice-product").first().click();
   await p.locator("dialog").waitFor();
   assert.match(await p.locator("dialog").innerText(), /SPAR/);
   await button("Luk").click();
   await p.locator("dialog").waitFor({ state: "hidden" });
-  await plans.selectOption({ index: 0 });
-  await button("Skift minimælk").click();
-  await list.getByLabel("Vælg vare til minimælk").selectOption({ index: 2 });
+  await two.click();
+  assert.match(await list.innerText(), /Besparelse i forhold til SPAR/);
+  assert.match(await list.locator(".headline").innerText(), /97,80 kr/);
+  await button("Skift mælk").click();
+  await list.getByLabel("Vælg vare til mælk").selectOption({ index: 2 });
   assert.match(await list.innerText(), /Valgt vare/);
   await button("Beregn priser").click();
   await button("Tilføj listen til kurven").click();
   await p.locator(".total").waitFor();
-  assert.match(await p.locator(".total").innerText(), /102,97 kr/);
+  assert.match(await p.locator(".total").innerText(), /89,79 kr/);
   await button("Fortryd").click();
   assert.equal(await p.locator(".total").count(), 0);
   await open.click();

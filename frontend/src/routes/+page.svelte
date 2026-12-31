@@ -209,13 +209,11 @@
     codeKey,
     money,
     lineTitle,
-    lineDetail,
     norm,
-    unit,
-    amount,
     cost,
     gauge,
-  } from "../search";
+  } from "../search.js";
+  import { amount, unit, lineDetail } from "../display.js";
   import "./style.css";
   let data = $state.raw();
   let items = $state.raw([]);
@@ -1193,7 +1191,7 @@
     stores = Object.keys(data.stores);
   }
   function openCategory() {
-    const text = category.query;
+    const text = translate(category.name);
     const maxFat = selected.kind === "beef" && beef ? fat : 0;
     dismiss();
     search(text);
@@ -1407,8 +1405,8 @@
         </button>
       </form>
       {#if !q.trim()}<div class="chips">
-          {#each popular as { name, query }}<button
-              onclick={() => search(query)}
+          {#each popular as { name }}<button
+              onclick={() => search(translate(name))}
             >
               {translate(name)}
             </button>{/each}
@@ -1787,11 +1785,11 @@
             role="group"
             aria-label={translate("Choose beer")}
           >
-            {#each [["Beer", "Øl"], ["Alcohol-free", "Alkoholfri øl"], ["Only 0.0%", "Øl 0,0 %"]] as [label, term], position}
+            {#each [["Beer", "Beer"], ["Alcohol-free", "Alcohol-free beer"], ["Only 0.0%", "0.0% beer"]] as [label, term], position}
               <button
                 class={{ chosen: beerMode === position }}
                 aria-pressed={beerMode === position}
-                onclick={() => chooseBeer(term)}
+                onclick={() => chooseBeer(translate(term))}
               >
                 {translate(label)}
               </button>

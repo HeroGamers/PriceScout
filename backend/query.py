@@ -17,6 +17,7 @@ DRINKS = json.loads(
 )
 TERMS = vocabulary([*STAPLES, *DRINKS])
 ORGANIC = re.compile(r"\bøko(?:logisk[et]?)?\b")
+ONION_VARIETY = re.compile(r"forårsløg|skalotte|salatløg|røde? ?løg|løg røde?\b")
 
 
 def staple(q):
@@ -31,12 +32,12 @@ SIZE = re.compile(
     r"(?:^|\s)(?:(\d{1,2})\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|gr?|ml|cl|dl|l(?:tr?|iter)?)\b"
 )
 PACK = re.compile(
-    r"(?:^|\s)(\d{1,2})\s*[- ]?\s*(?:pack|pakke|pak|pk|dåser|flasker|stk)\b"
+    r"(?:^|\s)(\d{1,2})\s*[- ]?\s*(?:pack|pakke|pak|pk|dåser|flasker|cans?|bottles?|stk)\b"
 )
 DRINK_COUNT = re.compile(
     r"^(\d{1,2})\s*(?:[x×]\s*)?(?=(?:(?:hvid|white) )?monster\b|pepsi ?max\b|coca[- ]?cola\b|coke\b|red ?bull\b|faxe ?kondi\b)"
 )
-BEEF = re.compile(r"hakket (øko\S* )?okse(?:kød)?|oksefars")
+BEEF = re.compile(r"hakket (øko\S* )?okse(?:kød)?|oksefars|\b(?:minced|ground) beef\b")
 FAT = re.compile(r"(?:max|maks)\s*(\d+)")
 TIPS = re.compile(
     r"(?:hvide )?(?:asparges(?: ?snit(?:ter)?| i snitter|stykker)|apargessnitter|snitte\S* (?:hvide )?asparges)(?: på (?:dåse|glas))?"
@@ -47,7 +48,7 @@ MONSTER = re.compile(
 CONCENTRATE = re.compile(r"soda ?stream|soda mix|sirup|koncentrat")
 FACTORS = {"kg": 1000, "g": 1, "gr": 1, "ml": 1, "cl": 10, "dl": 100}
 CODE = re.compile(r"(?:\d{8}|\d{12,14})")
-CONTAINER = re.compile(r"\b(?:på )?(dåser?|flasker?)\b")
+CONTAINER = re.compile(r"\b(?:på )?(dåser?|flasker?|cans?|bottles?)\b")
 DRINK = re.compile(
     r"\b(?:pepsi(?:max)?|cola|monster|red bull|faxe kondi|energidrikke?|energidrik|øl|pilsner|ipa|carlsberg|tuborg)\b"
 )
@@ -84,7 +85,7 @@ class Search:
     zero_only: bool = False
     container: str = ""
 
-    def accepts(self, row, text):
+    def accepts(self, row, text, *, for_list=False):
         if self.kinds and row.get("kind") not in self.kinds:
             return False
         if self.form and row.get("form") != self.form:
@@ -110,6 +111,26 @@ class Search:
             return False
         if self.code:
             return True
+        # Browsing the onion category includes related varieties. Don't
+        # automatically price an ordinary onion as a bunch of spring onions.
+        if (
+            for_list
+            and "onion" in self.kinds
+            and self.q in ("", "øko")
+            and ONION_VARIETY.search(text)
+        ):
+            return False
+        # A substring match would include usaltet for saltet and
+        # hele kyllingelår for a whole chicken.
+        if "butter" in self.kinds:
+            salt = {"saltet", "usaltet"}
+            wanted = salt.intersection(self.words)
+            if wanted and wanted != salt.intersection(text.split()):
+                return False
+        if "chicken" in self.kinds and "hel" in self.words:
+            tokens = text.split()
+            if "hel" not in tokens or not any(w.endswith("kylling") for w in tokens):
+                return False
         return all(w in text for w in self.words)
 
     def score(self, row, text):
@@ -146,6 +167,8 @@ def parse(text: str, max_fat: int = 0):
         normalize(PACK.sub(" ", SIZE.sub(" ", DRINK_COUNT.sub(" ", unaccent(raw))))),
     )
     q = TERMS.get(q, q)
+    if q in ("minced meat", "ground meat"):
+        q = "hakket kød"
     q = re.sub(r"\b(?:coke|cocacola)\b", "coca cola", q)
     q = re.sub(r"\bredbull\b", "red bull", q)
     q = re.sub(r"\bfaxekondi\b", "faxe kondi", q)
@@ -153,7 +176,7 @@ def parse(text: str, max_fat: int = 0):
     # Read the original phrase because PACK consumes "24 dåser".
     if DRINK.search(q):
         if wanted := CONTAINER.search(raw):
-            container = "can" if wanted[1].startswith("dåse") else "bottle"
+            container = "can" if wanted[1].startswith(("dåse", "can")) else "bottle"
             q = " ".join(CONTAINER.sub(" ", q).split())
         # "8 Red Bull 250 ml" describes individual cans. "24-pak 7,92 l"
         # states a total. A count in "8 x 250 ml" is already applied.
@@ -176,7 +199,7 @@ def parse(text: str, max_fat: int = 0):
     elif TIPS.fullmatch(q):
         kinds = ("asparagus-tips",)
         q = ""
-    elif q in ("asparges på dåse", "asparges på glas"):
+    elif q in ("asparges på dåse", "asparges på glas", "canned asparagus"):
         kinds = ("asparagus-tips", "asparagus")
         q = ""
     elif soft := RULES["queries"].get(q):

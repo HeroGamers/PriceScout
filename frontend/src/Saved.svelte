@@ -98,7 +98,7 @@
             <div class="lost">
               <small>
                 {before?.seller || translate("Saved item")}
-                {before?.size || ""}
+                {before?.kind === "egg" ? amount(before) : before?.size || ""}
               </small>
               <strong>{before?.title || id}</strong>
               <small>

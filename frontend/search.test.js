@@ -21,6 +21,7 @@ import {
   lineDetail,
   lookup,
   norm,
+  packLabel,
 } from "./src/search.js";
 
 import { packOptions, packAddition } from "./src/packs.js";
@@ -67,16 +68,54 @@ test("literal English interface labels have Danish translations", () => {
   assert.deepEqual(missing, []);
 });
 
-test("English categories keep catalogue queries independent of the UI language", () => {
-  const { name, query, unit } = comparisonCategory({ kind: "onion" });
-  assert.deepEqual([name, query, unit], ["Onions", "Løg", "per kg"]);
+test("English and Danish category shortcuts run equivalent searches", () => {
+  const { name, unit } = comparisonCategory({ kind: "onion" });
+  assert.deepEqual([name, unit], ["Onions", "per kg"]);
   assert.equal(danish[name], "Løg");
   assert.equal(danish[unit], "pr. kg");
-  assert.equal(querySpec(query).kind, "onion");
+  assert.equal(querySpec(name).kind, "onion");
+  const categories = new Set(
+    [...Object.values(dkStaples), ...Object.values(beverages)].map(
+      ([kind]) => kind,
+    ),
+  );
+  for (const kind of [
+    ...categories,
+    "asparagus",
+    "energy",
+    "pepsi-max",
+    "monster",
+  ]) {
+    const { name } = comparisonCategory({ kind });
+    assert.equal(querySpec(name).kind, kind, name);
+    assert.deepEqual(querySpec(name), querySpec(danish[name] || name), name);
+  }
   const t = (text) => text.replace(text.trim(), danish[text.trim()]);
   const eggs = { kind: "egg", packCount: 6, price: 1800 };
   assert.equal(amount(eggs, t), "6 stk.");
   assert.equal(unavailable({ limit: 3 }, 4, "", t), "Maks. 3 stk.");
+});
+test("basket labels preserve brands and different sizes without repeating the same pack", () => {
+  const butter = {
+    name: "Egelykke · Saltet smør 200g · Saltet smør",
+    store: "fotex",
+    unit: "g",
+    qty: 200,
+  };
+  assert.equal(packLabel(butter), "Saltet smør · 200 g");
+  assert.equal(packLabel(butter, true), "Egelykke · Saltet smør · 200 g");
+  assert.equal(
+    packLabel({ ...butter, name: "Smør · 0,2 kg" }, true),
+    "Smør · 200 g",
+  );
+  assert.equal(
+    packLabel({ ...butter, name: "Smør 250 g" }),
+    "Smør 250 g · 200 g",
+  );
+  assert.equal(
+    packLabel({ ...butter, name: "Smør 200g", sizeConflict: true }),
+    "Smør 200g",
+  );
 });
 test("individual drink links keep the count distinct from whole packs", () => {
   const selected = { ...can, kind: "monster", flavour: "Ultra White" };
@@ -262,6 +301,69 @@ test("a stale basket item can identify a current equivalent without pricing the 
   assert.equal(report.plans[0].total, 10800);
   assert.deepEqual(cartFor(report.plans[0]), { fresh: 2, second: 1 });
   assert.equal(report.coverage.find((s) => s.store === "A").matches, 0);
+});
+
+test("a cheaper single store keeps its real stop count and tied shops keep the selected store", () => {
+  const shops = ["a", "b", "c"];
+  const prices = storePrices(
+    [
+      [1000, 1000, 1500],
+      [1200, 1200, 1500],
+    ],
+    shops,
+  );
+  const plans = distinctPlans(pricePlans(prices, shops));
+  const tied = storeChoices(plans, "b");
+  assert.equal(tied.length, 1);
+  assert.equal(tied[0].plan.store, "b");
+  assert.equal(tied[0].best, true);
+  const selected = storeChoices(plans, "c");
+  assert.deepEqual(
+    selected.map((c) => [c.count, c.plan.store, c.saving]),
+    [
+      [1, "c", null],
+      [1, "a", 800],
+    ],
+  );
+  assert.notEqual(selected[0].id, selected[1].id);
+});
+
+test("the shortest complete trip stays visible when two stores cannot supply the basket", () => {
+  const shops = ["a", "b", "c", "d"];
+  const prices = storePrices(
+    [
+      [1000, null, null, null],
+      [null, 1000, null, null],
+      [null, null, 1000, null],
+      [1200, null, null, 800],
+    ],
+    shops,
+  );
+  const choices = storeChoices(distinctPlans(pricePlans(prices, shops)));
+  assert.deepEqual(
+    choices.map((c) => [c.count, c.plan?.total, c.extra, c.best]),
+    [
+      [1, undefined, false, false],
+      [2, undefined, false, false],
+      [3, 4200, false, false],
+      [4, 3800, false, true],
+    ],
+  );
+});
+
+test("large lists flag a partial search while keeping the exact single and pair prices", () => {
+  const shops = Array.from({ length: 16 }, (_, i) => "shop" + i);
+  const prices = storePrices(
+    shops.map((_, i) => shops.map((_, j) => (i === j ? 100 : 200))),
+    shops,
+  );
+  const plans = distinctPlans(pricePlans(prices, shops));
+  const choices = storeChoices(plans);
+  assert.ok(plans.every((p) => p.limited));
+  assert.equal(choices[0].plan.total, 3100);
+  assert.equal(choices[1].plan.total, 3000);
+  assert.equal(choices.at(-1).plan.total, 1600);
+  assert.equal(choices.at(-1).saving, 1500);
 });
 
 test("store allowances agree with exhaustive assignments including fees, ties and gaps", () => {
@@ -871,7 +973,7 @@ import dkStaples from "../shared/dk-staples.json" with { type: "json" };
 import beverages from "../shared/dk-beverages.json" with { type: "json" };
 import { amount, unit, rate } from "./src/search.js";
 
-test("Danish shopping terms select the shared ingredient categories", () => {
+test("English and Danish shopping terms select the shared ingredient categories", () => {
   for (const [phrase, [kind, q]] of Object.entries(dkStaples)) {
     const parsed = querySpec(phrase);
     assert.deepEqual([parsed.kind, parsed.q], [kind, q]);
@@ -882,6 +984,101 @@ test("Danish shopping terms select the shared ingredient categories", () => {
     { key: "brød fast lav pris", store: "A" },
   ];
   assert.deepEqual(lookup(rows, "ris", "best", ["A"]), [rows[0]]);
+});
+test("a plain onion on a list cannot turn into spring onions or shallots", () => {
+  const items = [
+    "Danske løg",
+    "Forårsløg i bundt",
+    "Rødløg",
+    "Skalotteløg",
+    "Løg Røde",
+    "Salatløg",
+  ].map((name, i) => ({
+    id: String(i),
+    name,
+    kind: "onion",
+    key: norm(name),
+    store: "A",
+    codes: [],
+    price: i ? 800 : 1200,
+  }));
+  const options = {
+    items,
+    cart: {},
+    done: [],
+    settings: { channel: "all" },
+    stores: ["A"],
+  };
+  assert.equal(lookup(items, "onions", "best", ["A"]).length, items.length);
+  for (const [query, expected] of [
+    ["onions", 0],
+    ["løg", 0],
+    ["spring onions", 1],
+    ["rødløg", 2],
+    ["shallots", 3],
+  ]) {
+    const [plan] = listPlans(listOptions(readList(query), options));
+    assert.equal(plan.rows[0].row, items[expected], query);
+  }
+});
+
+test("English grocery searches preserve the requested variant, packaging and amount", () => {
+  const rows = [
+    ["butter", "Smør saltet"],
+    ["butter", "Smør usaltet"],
+    ["butter", "Smør saltet eller usaltet"],
+    ["chicken", "Hel gårdkylling"],
+    ["chicken", "Hele kyllingelår"],
+    ["chicken", "Hel kyllingefilet"],
+  ].map(([kind, name]) => ({ name, kind, key: norm(name), store: "A" }));
+  for (const [english, danishQuery, expected] of [
+    ["salted butter", "saltet smør", rows[0]],
+    ["unsalted butter", "usaltet smør", rows[1]],
+    ["whole chicken", "hel kylling", rows[3]],
+  ]) {
+    assert.deepEqual(querySpec(english), querySpec(danishQuery));
+    assert.deepEqual(lookup(rows, english, "best", ["A"]), [expected]);
+  }
+  assert.deepEqual(
+    querySpec("minced beef max 12%"),
+    querySpec("hakket oksekød maks 12 %"),
+  );
+  const meats = [
+    { key: "hakket oksekød", kind: "beef", store: "A" },
+    { key: "hakket grisekød", store: "A" },
+    { key: "hakket persille", store: "A" },
+  ];
+  assert.deepEqual(querySpec("ground meat"), querySpec("hakket kød"));
+  assert.deepEqual(
+    lookup(meats, "minced meat", "best", ["A"]),
+    meats.slice(0, 2),
+  );
+  assert.deepEqual(lookup(meats, "minced beef", "best", ["A"]), [meats[0]]);
+  assert.deepEqual(
+    querySpec("2 bottles Pepsi Max 1.5 l"),
+    querySpec("2 flasker Pepsi Max 1,5 l"),
+  );
+  assert.deepEqual(
+    querySpec("24 cans Pepsi Max 33 cl"),
+    querySpec("24 dåser Pepsi Max 33 cl"),
+  );
+  const list = readList(
+    "2 bottles Pepsi Max 1.5 l\n400 g minced beef\n1 kg onions\n200 g salted butter",
+  );
+  assert.deepEqual(
+    list.lines.map(({ amount, unit, spec }) => [
+      amount,
+      unit,
+      spec.kind,
+      spec.q,
+    ]),
+    [
+      [2, "bottle", "pepsi-max", "pepsi max"],
+      [400, "g", "beef", ""],
+      [1000, "g", "onion", ""],
+      [200, "g", "butter", "saltet"],
+    ],
+  );
 });
 test("beer and spirits use full categories, with a stricter 0.0% label check", () => {
   for (const [phrase, [kind, form, strict = false]] of Object.entries(

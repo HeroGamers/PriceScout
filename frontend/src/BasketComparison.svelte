@@ -6,8 +6,8 @@
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Check from "@lucide/svelte/icons/check";
   import { translate as t } from "./language.svelte.js";
-  import { money, lineTitle } from "./search.js";
-  import { amount } from "./display.js";
+  import { money } from "./search.js";
+  import { packLabel } from "./display.js";
   import { channel } from "./filters.js";
   import { compareBasket } from "./basketComparison.js";
   import { cartFor, storeChoices } from "./basket.js";
@@ -28,7 +28,7 @@
   } = $props();
   let open = $state(true);
   let preferred = $state("");
-  let count = $state(1);
+  let selectedId = $state(1);
   let swaps = $state({});
   let showItems = $state(false);
   const report = $derived(
@@ -41,14 +41,12 @@
   );
   const choices = $derived(storeChoices(report.plans, shop?.store));
   const selected = $derived(
-    choices.find((c) => c.count === count && c.plan) || choices[0],
+    choices.find((c) => c.id === selectedId && c.plan) || choices[0],
   );
   const plan = $derived(selected.plan);
   const compact = $derived(plan?.rows.length > 6);
   const same = $derived(plan && plan.rows.every((r) => cart[r.row.id] === r.n));
   const limited = $derived(report.plans[0]?.limited);
-  const label = (item) =>
-    [lineTitle(item), amount(item)].filter(Boolean).join(" · ");
   const terms = (item) =>
     [
       item.member && t("Member price"),
@@ -64,14 +62,20 @@
       retailers[s.store],
       s.plan
         ? money(s.plan.total) + " kr."
-        : s.matches + "/" + report.groups.length + " " + t("items"),
-      s.possible && t("Possible substitutes") + " · " + s.possible,
+        : s.matches +
+          "/" +
+          report.groups.length +
+          (s.possible ? "" : " " + t("items")),
+      s.possible &&
+        s.possible +
+          " " +
+          (s.possible === 1 ? t("substitute") : t("substitutes")),
     ]
       .filter(Boolean)
       .join(" · ");
   function pick(store) {
     preferred = store;
-    count = 1;
+    selectedId = 1;
   }
   function approve(item, id) {
     preferred = shop.store;
@@ -124,7 +128,7 @@
             {selected}
             {retailers}
             coverage={{ ...shop, total: report.groups.length }}
-            onchoose={(choice) => (count = choice.count)}
+            onchoose={(choice) => (selectedId = choice.id)}
           />
           {#if shop.plan && choices.length > 1}
             <p>{t("Savings compared with ")}{retailers[shop.store]}.</p>
@@ -140,7 +144,7 @@
           {/if}
         </div>
         <div class="preview" aria-live="polite">
-          {#if selected.count === 1 && (!plan || plan.rows.some((r) => r.replaces))}
+          {#if selected.id === 1 && (!plan || plan.rows.some((r) => r.replaces))}
             <div class="shop">
               <strong>{retailers[shop.store]}</strong>
               <span>{shop.matches} / {report.groups.length} {t("items")}</span>
@@ -160,22 +164,40 @@
               {const substitutes = $derived(group.suggestions.get(shop.store))}
               {#if !offer || offer.replaces}
                 <div class="gap">
-                  <strong>{group.n} × {label(item)}</strong>
+                  <strong>{group.n} × {packLabel(item, true)}</strong>
                   {#if substitutes}
                     <select
-                      aria-label={t("Choose a substitute for ") + label(item)}
+                      aria-label={t("Choose a substitute for ") +
+                        packLabel(item, true)}
                       value={offer?.row.id || ""}
                       onchange={(e) => approve(item, e.currentTarget.value)}
                     >
                       <option value="">{t("Choose a substitute")}</option>
                       {#each substitutes as c}
                         <option value={c.row.id}>
-                          {c.n} × {c.row.name} · {amount(c.row)} · {money(
-                            c.price,
-                          )} kr. {terms(c.row)}
+                          {money(c.price)} kr. · {c.n} × {packLabel(
+                            c.row,
+                            true,
+                          )}
+                          {terms(c.row)}
                         </option>
                       {/each}
                     </select>
+                    {#if offer && !plan}
+                      <button
+                        class="item"
+                        type="button"
+                        onclick={() => onselect(offer.row)}
+                      >
+                        <span>
+                          {packLabel(offer.row, true)}<small>
+                            {terms(offer.row)}
+                          </small>
+                        </span>
+                        <span>{money(offer.price)} kr.</span>
+                        <ChevronRight size={14} />
+                      </button>
+                    {/if}
                   {:else}
                     <small>{t("No similar pack found")}</small>
                   {/if}
@@ -226,9 +248,11 @@
                   onclick={() => onselect(r.row)}
                 >
                   <span>
-                    {r.n} × {label(r.row)}
+                    {r.n} × {packLabel(r.row, !!r.replaces)}
                     {#if r.replaces}<small class="swap">
-                        {t("Replaces ")}{label(r.replaces)}
+                        {t("Replaces ")}{packLabel(r.replaces, true)} ({retailers[
+                          r.replaces.store
+                        ]})
                       </small>{/if}
                     {#if terms(r.row)}<small>{terms(r.row)}</small>{/if}
                   </span>

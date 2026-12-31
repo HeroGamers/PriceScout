@@ -211,6 +211,7 @@ class Market:
         qty=0,
         unit="",
         collapse=True,
+        for_list=False,
     ):
         spec = query.parse(text, max_fat)
         if not spec:
@@ -240,7 +241,7 @@ class Market:
                     and variant
                     != query.normalize(row.get("flavour") or row.get("form") or "")
                 )
-                or not spec.accepts(row, key)
+                or not spec.accepts(row, key, for_list=for_list)
             ):
                 continue
             matches.append(row)

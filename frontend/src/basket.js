@@ -332,7 +332,7 @@ export function storeChoices(plans, store = "") {
   const one = store
     ? plans.find((p) => p.store === store)
     : winners.find((p) => p.sellers.length === 1);
-  const best = winners.at(-1);
+  const best = one && one.total === lowest ? one : winners.at(-1);
   const choices = [{ count: 1, plan: one }];
   if (best && best.sellers.length > 1) {
     const pair = winners.find((p) => p.sellers.length === 2);
@@ -344,14 +344,17 @@ export function storeChoices(plans, store = "") {
     }
   } else if (best && best !== one) {
     // The chosen shop can cost more than another complete one-stop option.
-    choices.push({ count: 0, plan: best });
+    choices.push({ count: 1, plan: best });
   }
+  // Keep the shortest complete trip visible even when two shops fall short.
+  const shortest = choices.find((c) => c.plan)?.plan;
   return choices.map(({ count, plan }) => ({
+    id: count === 1 && plan !== one ? "cheapest" : count,
     count,
     plan,
     best: !!plan && plan === best,
-    extra: count > 2 && plan !== best,
-    saving: one && plan && count !== 1 ? one.total - plan.total : null,
+    extra: count > 2 && plan !== best && plan !== shortest,
+    saving: one && plan && plan !== one ? one.total - plan.total : null,
   }));
 }
 // If the same allocation is both the split and a single-store quote, prefer

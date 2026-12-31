@@ -139,6 +139,10 @@ Use the listing's product path on the same origin as the app, for example [a 1.5
 
 Both calls read the local index. Use a unique caller-provided line ID and exactly one of `query` or `item_id`. An ID restricts alternatives to the same listing or compatible barcode. Free text allows brand substitutions. Review the returned products. Text matching cannot verify recipes, allergens or dietary suitability.
 
+English and Danish terms in the [ingredient vocabulary](../shared/dk-staples.json) share their matching rules. For example, `salted butter` and `saltet smør` both require an explicit salted variant. A drink search can specify `24 cans Pepsi Max 33 cl` or `24 dåser Pepsi Max 33 cl`. In a basket request, supply the required amount and unit separately, such as `{"id":"drink","query":"Pepsi Max 33 cl","amount":24,"unit":"can"}`.
+
+Browsing an ingredient category may show more varieties than a shopping list uses. For example, an `onions` or `løg` line in a batch, quote or dated plan asks for ordinary onions. Specify `spring onions`, `shallots` or `red onions` to price those varieties. A dated plan can also include them in a line’s explicit `alternatives`.
+
 ```sh
 order='{
   "market":"DK",
@@ -226,7 +230,7 @@ Send `POST /api/v1/baskets/plan` or call `plan_shopping` with the same object un
 ```
 
 - Set `from` and `deadline` to inclusive Copenhagen dates in YYYY-MM-DD format, within today and the next 13 days. Use per-line `earliest` and `latest` for fresh ingredients. Storage life and actual stock are unknown. `allow_frozen: false` excludes recognised frozen items. Missing freezer information is inconclusive.
-- Use up to 50 items, with optional unique IDs. An omitted ID defaults to its one-based position as a string. Pin `item_id` for a specific listing or confirmed barcode equivalent. A Danish query permits product substitutions. Up to four additional approved queries can share its amount and unit. Review the chosen names. One line uses one listing and whole packs, with any surplus in g, ml or counts.
+- Use up to 50 items, with optional unique IDs. An omitted ID defaults to its one-based position as a string. Pin `item_id` for a specific listing or confirmed barcode equivalent. A text query permits product substitutions. Up to four additional approved queries can share its amount and unit. Review the chosen names. One line uses one listing and whole packs, with any surplus in g, ml or counts.
 - Choose one to three shops and visits. Each shop/date pair counts as a visit with its own fee. The planner compares up to 60,000 combinations, keeping the cheapest eligible choice per line per visit. Searches stop at 1,500 distinct candidates per line. Overlapping lines that may reuse the same promotion are skipped. Treat `search_limited` as a warning that other plans might be cheaper.
 - `recommended`, `cheapest`, `fewest_trips` and `today` are zero-based indices into `plans`. They may coincide. A null index means unavailable. The recommendation favours plans within budget and adds the requested saving threshold to the ranking cost for each extra trip. Displayed totals only include merchandise and actual supplied fees. If all plans exceed budget, inspect `over_budget_by`.
 - Check `complete` before quoting a total. A partial plan covers matched lines only. `missing` gives reasons and may include `review_only` products with unconfirmed packaging. Neither budget success nor savings are asserted for partial lists. A missing today comparison never implies a saving. Future dates require published evidence. A flexible line has another date at the same shop and price, subject to the rest of the schedule.

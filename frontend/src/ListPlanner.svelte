@@ -3,8 +3,8 @@
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
-  import { lineTitle, money } from "./search.js";
-  import { amount } from "./display.js";
+  import { money } from "./search.js";
+  import { amount, packLabel } from "./display.js";
   import { channel } from "./filters.js";
   import { readList, listOptions, listPlans, addList } from "./list.js";
   import { storeChoices } from "./basket.js";
@@ -27,10 +27,12 @@
   let open = $state(false);
   let submitted = $state("");
   let pins = $state({});
-  let number = $state(0);
+  let selectedId = $state(null);
   let baseline = $state("");
   let swap = $state(-1);
-  const example = "800 g hakket oksekød maks 12 %\n2 l minimælk\n10 æg";
+  const example = $derived(
+    translate("800 g minced beef max 12%\n2 l milk\n10 eggs"),
+  );
   const active = $derived(open && submitted && submitted === draft);
   const options = $derived(
     active
@@ -45,15 +47,35 @@
       : null,
   );
   const plans = $derived(options ? listPlans(options, pins, fees) : []);
-  const plan = $derived(plans[number] || plans[0]);
-  const single = $derived(plans.find((p) => p.sellers.length === 1));
-  const choices = $derived(
-    storeChoices(
-      plans,
-      plans.some((p) => p.store === baseline) ? baseline : "",
-    ),
+  const singles = $derived(plans.filter((p) => p.store));
+  const single = $derived(
+    singles.find((p) => p.store === baseline) || singles[0],
   );
-  const selected = $derived(choices.find((c) => c.plan === plan));
+  const choices = $derived(storeChoices(plans, single?.store));
+  const selected = $derived(
+    choices.find((c) => c.id === selectedId && c.plan) ||
+      choices.find((c) => c.best),
+  );
+  const plan = $derived(selected?.plan);
+  const compare = $derived(plan?.rows.length > 1 && choices.length > 1);
+  // “Pepsi Max” can price a can at one shop and a bottle at another.
+  // Show the actual sizes beside the savings for unmeasured requests.
+  const differentSizes = $derived.by(() => {
+    const complete = choices.map((c) => c.plan).filter(Boolean);
+    if (!compare || complete.length < 2) return [];
+    return complete[0].rows.flatMap(({ line }, index) => {
+      if (line.spec.qty || !["pack", "bottle", "can"].includes(line.unit))
+        return [];
+      const sizes = new Set(
+        complete.map(
+          (p) => amount(p.rows[index].row) || translate("Size unknown"),
+        ),
+      );
+      return sizes.size > 1
+        ? [line.query + " · " + [...sizes].join(" / ")]
+        : [];
+    });
+  });
   const missing = $derived(
     options?.lines?.filter((l) => !l.choices.length) || [],
   );
@@ -69,17 +91,16 @@
       return n + (n === 1 ? translate(" bottle") : translate(" bottles"));
     return n + (n === 1 ? translate(" pack") : translate(" packs"));
   };
-  const shops = (p) => p.sellers.map((s) => retailers[s]).join(" + ");
   const choose = (idx, id) => {
     pins[idx] = id;
     swap = -1;
-    number = 0;
+    selectedId = null;
     baseline = "";
   };
   const calculate = () => {
     pins = {};
     swap = -1;
-    number = 0;
+    selectedId = null;
     baseline = "";
     submitted = draft;
   };
@@ -90,11 +111,7 @@
     open = false;
     window.scrollTo({ top: 0 });
   };
-  const product = (c) =>
-    c.n +
-    " × " +
-    lineTitle(c.row) +
-    (amount(c.row) ? " · " + amount(c.row) : "");
+  const product = (c) => c.n + " × " + packLabel(c.row);
 </script>
 
 <section class="planner" aria-label={translate("Price a list")}>
@@ -150,7 +167,7 @@
             oninput={() => (submitted = "")}></textarea>
           <small>
             {translate(
-              "Put the desired amount first. “2 l minimælk” can mean two 1 litre cartons. Type “minimælk 1 l” for a specific size.",
+              "Put the amount first. “2 l milk” can mean two 1 litre cartons. Type “milk 1 l” for a specific pack size.",
             )}
           </small>
           <div class="actions">
@@ -219,47 +236,63 @@
               {#if plan.limited}<p class="notice">
                   {translate("Only some combinations were compared.")}
                 </p>{/if}
-              <small>
-                {plans[0] === plan
-                  ? translate("Cheapest option · ")
-                  : ""}{shops(plan)}{plan.deposit
-                  ? " · + " + money(plan.deposit) + translate(" kr. deposit")
-                  : ""}
-              </small>
-              {#if !single}<small>
+              {#if plan.deposit}
+                <small>
+                  + {money(plan.deposit)}{translate(" kr. deposit")}
+                </small>
+              {/if}
+              {#if singles.length > 1}
+                <label for="list-store">
+                  {translate("Buy everything at one store")}
+                </label>
+                <select
+                  id="list-store"
+                  value={single.store}
+                  onchange={(e) => {
+                    baseline = e.currentTarget.value;
+                    selectedId = 1;
+                    swap = -1;
+                  }}
+                >
+                  {#each singles as p}
+                    <option value={p.store}>
+                      {retailers[p.store]} · {money(p.total)} kr.
+                    </option>
+                  {/each}
+                </select>
+              {:else if !single}<small>
                   {translate("No single store covers the list.")}
                 </small>{/if}
-              {#if plan.rows.length > 1 && choices.length > 1}
+              {#if compare}
                 <div class="store-options">
                   <StoreOptions
                     {choices}
                     {selected}
                     {retailers}
                     onchoose={(choice) => {
-                      number = plans.indexOf(choice.plan);
+                      selectedId = choice.id;
                       swap = -1;
                     }}
                   />
                 </div>
-              {/if}
-              {#if plans.length > 1}
-                <select
-                  value={plans.indexOf(plan)}
-                  aria-label={translate("Choose shopping plan")}
-                  onchange={(e) => {
-                    number = Number(e.currentTarget.value);
-                    if (plans[number]?.store) baseline = plans[number].store;
-                    swap = -1;
-                  }}
-                >
-                  {#each plans as p, i}
-                    <option value={i}>
-                      {p.sellers.length > 1
-                        ? p.sellers.length + translate(" stores · ")
-                        : ""}{shops(p)} · {money(p.total)} kr.
-                    </option>
-                  {/each}
-                </select>
+                {#if single}
+                  <small>
+                    {translate("Savings compared with ")}{retailers[
+                      single.store
+                    ]}.
+                  </small>
+                {/if}
+                {#if differentSizes.length}
+                  <div class="notice sizes">
+                    <strong>{translate("Pack sizes vary by plan")}</strong>
+                    {#each differentSizes as sizes}
+                      <div>{sizes}</div>
+                    {/each}
+                    {translate(
+                      "For a specific size, put it after the product name.",
+                    )}
+                  </div>
+                {/if}
               {/if}
               {#each plan.rows as c, idx}
                 <div class="choice">
@@ -471,6 +504,19 @@
   }
   .store-options {
     margin: 12px 0;
+  }
+  .sizes {
+    font-size: 13px;
+    line-height: 1.5;
+    margin-top: 10px;
+  }
+  .result label {
+    display: block;
+    margin-top: 12px;
+  }
+  .result #list-store {
+    min-height: 44px;
+    margin-top: 7px;
   }
   .result select {
     display: block;

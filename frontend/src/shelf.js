@@ -37,6 +37,7 @@ export function shelfQuote({
   day,
   stores,
   settings,
+  translate,
 }) {
   if (!globalCode(code) || (item && !shelfCodes(item, code).includes(code)))
     return null;
@@ -67,7 +68,7 @@ export function shelfQuote({
   const physical = now.find((q) => channel(q.row) === "store");
   return {
     ...result,
-    rate: unit({ ...item, price: perPack, rate: null }),
+    rate: unit({ ...item, price: perPack, rate: null }, translate),
     best,
     physical: physical !== best ? physical : null,
     typical:
@@ -101,10 +102,13 @@ export function cleanChecks(values) {
     .slice(0, shelfLimit);
 }
 
-export function saveCheck(checks, { item, code, label, store, day, quote }) {
+export function saveCheck(
+  checks,
+  { item, code, label, store, day, quote, translate },
+) {
   if (!store || !quote || !shelfCodes(item, code).includes(code)) return checks;
   const title = item
-    ? [lineTitle(item), amount(item)].filter(Boolean).join(" · ")
+    ? [lineTitle(item), amount(item, translate)].filter(Boolean).join(" · ")
     : label.trim();
   const entry = {
     code,

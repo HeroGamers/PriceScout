@@ -118,7 +118,8 @@ try {
   await page.getByText("Find the best price", { exact: false }).waitFor();
   await check("home");
   await page.getByRole("button", { name: "Minced beef", exact: true }).click();
-  assert.equal(await search.inputValue(), "Hakket oksekød");
+  assert.equal(await search.inputValue(), "Minced beef");
+  await page.getByLabel("Fat", { exact: true }).waitFor();
   await search.fill("");
   await page.getByRole("button", { name: /^Stores ·/ }).click();
   await dialog.getByText("Include member prices").waitFor();

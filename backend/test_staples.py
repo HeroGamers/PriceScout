@@ -54,6 +54,12 @@ def index(names):
         ("sojasovs", "Light soy sauce", "Tonkatsu sauce · sojasauce", "ml"),
         ("soyasauce", "Kikkoman Sojasauce", "Wokret med sojasauce", "ml"),
         ("kylling", "Hel kylling", "Hundepaté m. kylling", "g"),
+        ("whole chicken", "Hel kylling", "Hele kyllingelår", "g"),
+        ("hel kylling", "Hel gårdkylling", "Hel kyllingefilet", "g"),
+        ("onions", "Danske løg", "Løgchips", "g"),
+        ("salted butter", "Saltet smør", "Usaltet smør", "g"),
+        ("unsalted butter", "Smør usaltet", "Smør saltet", "g"),
+        ("saltet smør", "Smør saltet", "Smør saltet eller usaltet", "g"),
         ("kyllingefilet", "Kyllingebrystfilet", "Kattemad med kylling", "g"),
         ("mælk", "Minimælk 0,4%", "Håndsæbe m. mælk og oliven", "ml"),
         ("minimælk", "Mini mælk", "Kakaomælk", "ml"),
@@ -137,6 +143,50 @@ def test_vocabulary_matches_api():
         spec = parse(phrase)
         assert spec and spec.kinds == (kind,) and spec.form == form
         assert spec.zero_only == bool(strict)
+
+
+def test_english_grocery_queries_keep_sizes_and_limits():
+    assert parse("canned asparagus") == parse("asparges på dåse")
+    assert parse("minced meat") == parse("ground meat") == parse("hakket kød")
+    assert parse("minced beef max 12%") == parse("hakket oksekød maks 12 %")
+    assert parse("ground beef 400 g") == parse("hakket oksekød 400 g")
+    assert parse("24 cans Pepsi Max 33 cl") == parse("24 dåser Pepsi Max 33 cl")
+    assert parse("2 bottles Pepsi Max 1.5 l") == parse("2 flasker Pepsi Max 1,5 l")
+    assert parse("salted butter 200 g") == parse("smør saltet 200 g")
+
+
+def test_generic_mince_can_include_pork_but_specific_beef_cannot():
+    db = index(
+        [
+            ("Hakket oksekød 4-7%", 2900, 400, "g"),
+            ("Hakket grisekød", 2200, 400, "g"),
+            ("Hakket persille", 1700, 400, "g"),
+        ]
+    )
+    assert {r["id"] for r in db.search("minced meat")} == {"0", "1"}
+    assert [r["id"] for r in db.search("minced beef")] == ["0"]
+
+
+def test_list_keeps_specialty_onions_separate_from_plain_onions():
+    db = index(
+        [
+            ("Danske løg", 1200, 1000, "g"),
+            ("Forårsløg i bundt", 799, 0, ""),
+            ("Rødløg", 800, 500, "g"),
+            ("Skalotteløg", 1000, 250, "g"),
+        ]
+    )
+    assert len(db.search("onions")) == 4
+    for query, wanted in [
+        ("onions", "0"),
+        ("løg", "0"),
+        ("spring onions", "1"),
+        ("red onions", "2"),
+        ("shallots", "3"),
+    ]:
+        request = Basket.model_validate({"lines": [{"id": "veg", "query": query}]})
+        plan = quote_basket(db, request)["best"]
+        assert plan["assignments"][0]["id"] == wanted
 
 
 def test_beer_price_order_and_explicit_strength_across_labels():

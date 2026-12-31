@@ -7,7 +7,7 @@ import {
   unavailable,
 } from "./basket.js";
 import { eligible } from "./filters.js";
-import { cost, lineTitle, norm } from "./search.js";
+import { cost, lineTitle, matchesVariant, norm } from "./search.js";
 
 // Suggestions are leads for a shopper to approve, never identity evidence.
 // Keep the measured pack, variant and whole words (e.g. saltet ≠ usaltet).
@@ -38,9 +38,11 @@ function similarPack(item, other) {
     return false;
   if (item.container && other.container && item.container !== other.container)
     return false;
-  const title = new Set(norm(other.name).split(" "));
+  const name = norm(other.name);
+  const title = new Set(name.split(" "));
   const original = norm(item.name).split(" ");
-  for (const word of ["saltet", "usaltet", "laktosefri", "glutenfri"]) {
+  if (!matchesVariant(item.kind, original, name)) return false;
+  for (const word of ["laktosefri", "glutenfri"]) {
     if (original.includes(word) !== title.has(word)) return false;
   }
   const organic = (name) =>

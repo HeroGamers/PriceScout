@@ -12,10 +12,11 @@
 </script>
 
 <div class="options" role="group" aria-label={t("Number of stores")}>
-  {#each choices as choice (choice.count)}
+  {#each choices as choice (choice.id)}
     {const { count, plan, best, saving } = $derived(choice)}
     {const active = $derived(choice === selected)}
-    {const canReview = $derived(count === 1 && coverage)}
+    {const canReview = $derived(choice.id === 1 && coverage)}
+    {const substitutes = $derived(plan?.rows.filter((r) => r.replaces).length)}
     {#if !choice.extra || expanded || active}
       <button
         type="button"
@@ -29,7 +30,7 @@
         </span>
         <span class="names">
           <span class="label">
-            {stores(plan?.sellers.length ?? count)}
+            {stores(count)}
             {#if best}
               <span class="badge">
                 {plan.limited ? t("Lowest found") : t("Cheapest")}
@@ -38,6 +39,12 @@
           </span>
           {#if plan}
             <small>{plan.sellers.map((s) => retailers[s]).join(" + ")}</small>
+            {#if substitutes}
+              <small class="saving">
+                {substitutes}
+                {substitutes === 1 ? t("substitute") : t("substitutes")}
+              </small>
+            {/if}
           {:else if canReview}
             <small>{retailers[coverage.store]}</small>
           {/if}

@@ -1,4 +1,4 @@
-// Convert a pasted Danish shopping list to whole packages on this device.
+// Convert a pasted shopping list to whole packages on this device.
 // A size in front is a minimum amount. A size after the name selects a pack.
 import { lookup, querySpec, cost, hasCode } from "./search.js";
 import {
@@ -17,22 +17,38 @@ const measures = {
   l: ["ml", 1000],
   ltr: ["ml", 1000],
   liter: ["ml", 1000],
+  liters: ["ml", 1000],
+  litre: ["ml", 1000],
+  litres: ["ml", 1000],
   dl: ["ml", 100],
   cl: ["ml", 10],
   ml: ["ml", 1],
   dåser: ["can", 1],
   dåse: ["can", 1],
+  can: ["can", 1],
+  cans: ["can", 1],
   flasker: ["bottle", 1],
   flaske: ["bottle", 1],
+  bottle: ["bottle", 1],
+  bottles: ["bottle", 1],
   stk: ["piece", 1],
   styk: ["piece", 1],
+  piece: ["piece", 1],
+  pieces: ["piece", 1],
+  pcs: ["piece", 1],
   pakker: ["pack", 1],
   pakke: ["pack", 1],
+  pack: ["pack", 1],
+  packs: ["pack", 1],
   x: ["pack", 1],
   "×": ["pack", 1],
 };
-const prefix =
-  /^(\d+(?:[.,]\d+)?)\s*(kg|g|gr|l|ltr|liter|dl|cl|ml|dåser?|flasker?|stk|styk|pakke[r]?|x|×)\.?\s+(.+)$/i;
+const prefix = new RegExp(
+  "^(\\d+(?:[.,]\\d+)?)\\s*(" +
+    Object.keys(measures).join("|") +
+    ")\\.?\\s+(.+)$",
+  "i",
+);
 const plainCount = /^(\d{1,3})\s+(.+)$/;
 const pieceKinds = new Set([
   "egg",
@@ -43,6 +59,9 @@ const pieceKinds = new Set([
   "avocado",
 ]);
 const canCodes = ["5060337502290", "5060751218142", "5060947547568"];
+// Browsing the onion category includes more varieties than a generic list
+// request. Keep spring onions, shallots and red onions explicit in a quote.
+const onionVariety = /forårsløg|skalotte|salatløg|røde? ?løg|løg røde?\b/;
 
 function parseLine(text) {
   const match = text.match(prefix);
@@ -132,6 +151,12 @@ function choices(line, inventory, stores, settings, cart, blocked) {
   const results = lookup(inventory, line.query, "best", stores);
   const candidates = [];
   for (const row of displayOffers(results)) {
+    if (
+      line.spec.kind === "onion" &&
+      (!line.spec.q || line.spec.q === "øko") &&
+      onionVariety.test(row.key)
+    )
+      continue;
     if (
       row.variants ||
       row.sizeConflict ||

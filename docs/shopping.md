@@ -48,7 +48,7 @@ For quick searches from a desktop address bar, add a custom site search with the
 
 Add two or more products and open **Basket → Compare stores**. Under **Stores**, select the places you can visit, your area and any membership prices you can use. Choose physical stores to exclude online orders. Each seller counts as one stop. PriceScout compares prices, without calculating driving routes.
 
-Choose **Buy everything at one store** to set your preferred shop. If your basket is already at one eligible shop, PriceScout starts there. Otherwise it starts with the cheapest complete single-store option when available. Compare the total with **2 stores** and **Cheapest**. The savings on both use your chosen shop as the starting point. When two shops already give the lowest price, they share one row. **More options** shows intermediate store counts that lower the total.
+Choose **Buy everything at one store** to set your preferred shop. If your basket is already at one eligible shop, PriceScout starts there. Otherwise it starts with the cheapest complete single-store option when available. Compare the total with **2 stores** and **Cheapest**. Both show savings against your chosen shop. If two stores give the lowest price, the same row carries the **Cheapest** label. If the basket needs three or more shops, the shortest complete trip stays visible. **More options** shows other store counts that lower the total.
 
 In this example, a 116 kr. shop costs 96 kr. with a second stop. Visiting four stores would bring it down to 86 kr. The last two stops save another 10 kr. These are sample prices.
 
@@ -66,12 +66,29 @@ Select a row to check products, quantities and costs by store. Fees count once p
 Try **Basket → Price a list**. Enter up to 30 lines or try the sample list. For example, paste the following.
 
 ```text
-800 g hakket oksekød maks 12 %
-2 l minimælk
-10 æg
+800 g minced beef max 12%
+2 l milk
+10 eggs
 ```
 
-A leading quantity like `2 l` requests at least that much in whole packs. A trailing size like `minimælk 1 l` narrows the product search to that pack. Use `2 x` for two packs, `8 dåser` for eight cans or `8 flasker` for eight bottles. Check the names and purchase conditions, change a selection with **Change item**, then add a plan. The browser does the calculations locally. Missing lines are marked before you buy.
+A leading quantity like `2 l` requests at least that much in whole packs. A trailing size like `milk 1 l` narrows the product search to that pack. Use `2 x` for two packs, `8 cans` or `8 dåser` for eight cans, and `8 bottles` or `8 flasker` for eight bottles.
+
+PriceScout starts with the cheapest complete list. You can pick a one-store price as your reference and compare the savings for a second stop. If a request such as `Pepsi Max` gives different pack sizes across plans, the comparison shows the sizes beside the savings. Add `1.5 l` after the name to compare that size. **Change item** lets you choose a particular product. Check the names and purchase conditions before adding the list. The browser calculates prices locally and flags any missing lines.
+
+Try a second example with different pack sizes and ingredients.
+
+```text
+2 bottles Pepsi Max 1.5 l
+400 g minced beef
+1 kg onions
+200 g salted butter
+```
+
+With physical stores selected, the 29 December 2026 catalogue priced this list at 85.90 kr. at REMA 1000. Adding Netto brought it down to 73.90 kr. A third stop at Kvickly saved another 2.95 kr., bringing the total to 70.95 kr. These prices allow different brands and exclude deposits.
+
+[Mobile example](images/basket-list-mobile.png) · [Desktop example](images/basket-list-desktop.png)
+
+Use `minced meat` if you are open to different meats, including pork and blends. For a particular ingredient, try `whole chicken`, `minced beef max 12%` or `unsalted butter`. A list line for `onions` means ordinary onions. Ask for `spring onions`, `shallots` or `red onions` by name. Product names stay as the retailer supplied them. For other ingredients, try the Danish product name if an English search has no matches.
 
 ### Plan shopping across dates
 

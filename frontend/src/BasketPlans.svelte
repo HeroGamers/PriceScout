@@ -149,8 +149,7 @@
             <button
               class="pill"
               onclick={() => onapply(cartFor(plan))}
-              aria-label={translate("Use basket from ") +
-                plan.sellers.map((k) => retailers[k]).join(" og ")}
+              aria-label={translate("Use basket from ") + retailers[plan.store]}
             >
               {plan.total < total
                 ? translate("Save ") + money(total - plan.total) + " kr."

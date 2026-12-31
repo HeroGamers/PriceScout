@@ -6,47 +6,46 @@ import soft from "../../shared/dk-softdrinks.json" with { type: "json" };
 // These are broad comparisons the shopper explicitly opens. They never
 // supply evidence for a barcode match or a basket substitution.
 const terms = vocabulary([...Object.keys(staples), ...Object.keys(beverages)]);
-// The displayed category and the search term can differ. Keep catalogue
-// queries stable when the shopper switches interface languages.
+// Each shortcut and its Danish translation select the same catalogue category.
 const groups = {
-  beef: ["Minced beef", "Hakket oksekød"],
-  "asparagus-tips": ["Asparagus cuts", "Aspargessnitter"],
-  asparagus: ["Canned asparagus", "Asparges på dåse"],
-  monster: ["Monster"],
-  "pepsi-max": ["Pepsi Max"],
-  cola: ["Cola"],
-  pepsi: ["Cola"],
-  energy: ["Energy drinks", "Energidrikke"],
-  coffee: ["Coffee", "Kaffe"],
-  butter: ["Butter", "Smør"],
-  beer: ["Beer", "Øl"],
-  "beer-free": ["Alcohol-free beer", "Alkoholfri øl"],
-  spirits: ["Spirits", "Spiritus"],
-  rice: ["Rice", "Ris"],
-  noodles: ["Noodles", "Nudler"],
-  "coconut-milk": ["Coconut milk", "Kokosmælk"],
-  "soy-sauce": ["Soy sauce", "Sojasauce"],
-  egg: ["Eggs", "Æg"],
-  milk: ["Milk", "Mælk"],
-  chicken: ["Chicken", "Kylling"],
-  oats: ["Oats", "Havregryn"],
-  sugar: ["Sugar", "Sukker"],
-  flour: ["Wheat flour", "Hvedemel"],
-  pear: ["Pear", "Pære"],
-  avocado: ["Avocado"],
-  banana: ["Banana", "Banan"],
-  apple: ["Apple", "Æble"],
-  potato: ["Potatoes", "Kartofler"],
-  carrot: ["Carrot", "Gulerod"],
-  cucumber: ["Cucumber", "Agurk"],
-  onion: ["Onions", "Løg"],
-  tomato: ["Tomato", "Tomat"],
-  "canned-tomato": ["Canned tomatoes", "Tomater på dåse"],
-  pasta: ["Pasta"],
-  "rye-bread": ["Rye bread", "Rugbrød"],
+  beef: "Minced beef",
+  "asparagus-tips": "Asparagus cuts",
+  asparagus: "Canned asparagus",
+  monster: "Monster",
+  "pepsi-max": "Pepsi Max",
+  cola: "Cola",
+  pepsi: "Cola",
+  energy: "Energy drinks",
+  coffee: "Coffee",
+  butter: "Butter",
+  beer: "Beer",
+  "beer-free": "Alcohol-free beer",
+  spirits: "Spirits",
+  rice: "Rice",
+  noodles: "Noodles",
+  "coconut-milk": "Coconut milk",
+  "soy-sauce": "Soy sauce",
+  egg: "Eggs",
+  milk: "Milk",
+  chicken: "Chicken",
+  oats: "Oats",
+  sugar: "Sugar",
+  flour: "Wheat flour",
+  pear: "Pear",
+  avocado: "Avocado",
+  banana: "Banana",
+  apple: "Apple",
+  potato: "Potatoes",
+  carrot: "Carrot",
+  cucumber: "Cucumber",
+  onion: "Onions",
+  tomato: "Tomato",
+  "canned-tomato": "Canned tomatoes",
+  pasta: "Pasta",
+  "rye-bread": "Rye bread",
 };
 for (const [kind, brand] of Object.entries(soft.brands))
-  groups[kind] = [brand.name];
+  groups[kind] = brand.name;
 export function comparisonCategory(item) {
   if (!item || !Object.hasOwn(groups, item.kind)) return null;
   const volume = [
@@ -63,11 +62,8 @@ export function comparisonCategory(item) {
     "beer-free",
     "spirits",
   ].includes(item.kind);
-  const [name, query = name] =
-    item.kind === "spirits" && item.form ? [item.form] : groups[item.kind];
   return {
-    name,
-    query,
+    name: item.kind === "spirits" && item.form ? item.form : groups[item.kind],
     unit: item.kind === "egg" ? "per egg" : volume ? "per litre" : "per kg",
   };
 }
@@ -267,10 +263,39 @@ export function cost(i, n) {
 const sizePattern =
   /(?:^|\s)(?:(\d{1,2})\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|gr?|ml|cl|dl|l(?:tr?|iter)?)\b/i;
 const packPattern =
-  /(?:^|\s)(\d{1,2})\s*[- ]?\s*(?:pack|pakke|pak|pk|dåser|flasker|stk)\b/i;
+  /(?:^|\s)(\d{1,2})\s*[- ]?\s*(?:pack|pakke|pak|pk|dåser|flasker|cans?|bottles?|stk)\b/i;
+const drinkContainer = /\b(?:på )?(dåser?|flasker?|cans?|bottles?)\b/i;
+const mincedBeef =
+  /hakket (øko\S* )?okse(?:kød)?|oksefars|\b(?:minced|ground) beef\b/;
 const drinkCount =
   /^(\d{1,2})\s*(?:[x×]\s*)?(?=(?:(?:hvid|white) )?monster\b|pepsi ?max\b|coca[- ]?cola\b|coke\b|red ?bull\b|faxe ?kondi\b)/i;
 const factors = { kg: 1000, g: 1, gr: 1, ml: 1, cl: 10, dl: 100 };
+const sizeAmount = (size) =>
+  Number(size[2].replace(",", ".")) * (factors[size[3].toLowerCase()] || 1000);
+const sizeUnit = (size) => (/^(kg|gr?)$/i.test(size[3]) ? "g" : "ml");
+
+// Keep brands visible when reviewing a swap. Some listings repeat both the
+// name and the exact size. Only drop a trailing size confirmed by the pack.
+export function packLabel(item, withBrand = false, translate) {
+  const size = amount(item, translate);
+  const parts = (withBrand ? item.name : lineTitle(item)).split(" · ");
+  const names = new Map();
+  for (let part of parts) {
+    const suffix = part.match(sizePattern);
+    if (
+      size &&
+      suffix &&
+      !suffix[1] &&
+      part.slice(suffix.index + suffix[0].length).match(/^\.?$/) &&
+      item.unit === sizeUnit(suffix) &&
+      item.qty === sizeAmount(suffix)
+    )
+      part = part.slice(0, suffix.index).trim();
+    const key = norm(part);
+    if (key && !names.has(key)) names.set(key, part);
+  }
+  return [...names.values(), size].filter(Boolean).join(" · ");
+}
 const pieceMl = new Set([
   300,
   568,
@@ -293,20 +318,21 @@ export function querySpec(query) {
     .replace(/\bredbull\b/g, "red bull")
     .replace(/\bfaxekondi\b/g, "faxe kondi");
   q = terms.get(q) ?? q;
+  // Keep the generic request broad. Danish listings also include pork,
+  // poultry and mixed mince, which are outside the minced beef category.
+  if (q === "minced meat" || q === "ground meat") q = "hakket kød";
   let container = "";
-  const wanted = query.match(/\b(?:på )?(dåser?|flasker?)\b/i);
+  const wanted = query.match(drinkContainer);
   const isDrink =
     /(?:^| )(?:pepsi|cola|monster|red bull|faxe kondi|energidrik(?:ke)?|øl|pilsner|ipa|carlsberg|tuborg)(?: |$)/.test(
       q,
     );
   if (wanted && isDrink) {
-    container = wanted[1].toLowerCase().startsWith("dåse") ? "can" : "bottle";
-    q = norm(q.replace(/\b(?:på )?(?:dåser?|flasker?)\b/g, " "));
+    container = /^(dåse|can)/i.test(wanted[1]) ? "can" : "bottle";
+    q = norm(q.replace(drinkContainer, " "));
   }
   const unit = size?.[3];
-  const measured = size
-    ? Number(size[2].replace(",", ".")) * (factors[unit] || 1000)
-    : 0;
+  const measured = size ? sizeAmount(size) : 0;
   const multiplier =
     Number(size?.[1]) ||
     (isDrink &&
@@ -319,14 +345,10 @@ export function querySpec(query) {
   const hint = staple(q);
   let kind = "";
   let fat = 0;
-  if (/hakket (?:øko\S* )?okse|oksefars/.test(q)) {
+  if (mincedBeef.test(q)) {
     kind = "beef";
     fat = +(q.match(/(?:max|maks)\s*(\d+)/)?.[1] || 0);
-    q = norm(
-      q
-        .replace(/hakket (øko\S* )?okse(?:kød)?|oksefars/g, " $1 ")
-        .replace(/(?:max|maks)\s*\d+/g, " "),
-    );
+    q = norm(q.replace(mincedBeef, " $1 ").replace(/(?:max|maks)\s*\d+/g, " "));
   } else if (
     /^(?:hvide )?(?:asparges(?: ?snit(?:ter)?| i snitter|stykker)|apargessnitter|snitte\S* (?:hvide )?asparges)(?: på (?:dåse|glas))?$/.test(
       q,
@@ -334,7 +356,9 @@ export function querySpec(query) {
   ) {
     kind = "asparagus-tips";
     q = "";
-  } else if (q === "asparges på dåse" || q === "asparges på glas") {
+  } else if (
+    ["asparges på dåse", "asparges på glas", "canned asparagus"].includes(q)
+  ) {
     kind = "asparagus";
     q = "";
   } else if (q === "kaffe" || q === "smør") {
@@ -363,7 +387,7 @@ export function querySpec(query) {
     count,
     container,
     perPiece: size ? qty / (count || 1) : 0,
-    unit: unit ? (/^(kg|gr?)$/.test(unit) ? "g" : "ml") : "",
+    unit: size ? sizeUnit(size) : "",
     kind,
     form: hint?.form || "",
     zeroOnly: !!hint?.zeroOnly,
@@ -398,6 +422,24 @@ function alternateKey(i) {
     value = alternateKeys.get(i);
   }
   return value;
+}
+// Substring matching alone confuses "usaltet" with "saltet", and
+// "hele kyllingelår" (whole legs) with a whole chicken.
+export function matchesVariant(kind, words, text) {
+  if (
+    kind === "butter" &&
+    (words.includes("saltet") || words.includes("usaltet"))
+  ) {
+    const tokens = text.split(" ");
+    return ["saltet", "usaltet"].every(
+      (word) => words.includes(word) === tokens.includes(word),
+    );
+  }
+  if (kind === "chicken" && words.includes("hel")) {
+    const tokens = text.split(" ");
+    return tokens.includes("hel") && tokens.some((w) => w.endsWith("kylling"));
+  }
+  return true;
 }
 function categoryMatch(i, kind, t) {
   if (!kind || i.kind === kind) return true;
@@ -472,6 +514,7 @@ export function lookup(items, query, sort, stores, maxFat = 0) {
         const f = i.fatMax || Number(i.name.match(/(\d{1,2})\s*%/)?.[1]);
         if (!f || f > threshold) continue;
       }
+      if (!matchesVariant(kind, words, t)) continue;
       if (!words.every((w) => t.includes(w) || alternateKey(i).includes(w)))
         continue;
     }

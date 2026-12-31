@@ -55,6 +55,7 @@
       day,
       stores,
       settings,
+      translate,
     }),
   );
   const delta = $derived(quote?.best ? quote.total - quote.best.total : 0);
@@ -70,7 +71,15 @@
       ),
   );
   function save() {
-    const next = saveCheck(checks, { item, code, label, store, day, quote });
+    const next = saveCheck(checks, {
+      item,
+      code,
+      label,
+      store,
+      day,
+      quote,
+      translate,
+    });
     if (next === checks) return;
     message = onchange(next)
       ? "Saved under Saved."

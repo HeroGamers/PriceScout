@@ -50,6 +50,43 @@ const items = Object.keys(stores).flatMap((store) =>
     };
   }),
 );
+// A cheaper bunch of spring onions must not change the generic list price.
+items.push({
+  ...items.find((item) => item.id === "a2"),
+  id: "spring",
+  name: "Forårsløg i bundt",
+  codes: [],
+  qty: 0,
+  unit: "",
+  price: 799,
+});
+items.push({
+  ...items.find((item) => item.id === "d0"),
+  id: "small",
+  codes: [],
+  qty: 330,
+  container: "can",
+  price: 700,
+  deposit: 100,
+});
+for (const [kind, name, unit] of [
+  ["rice", "Ris", "g"],
+  ["milk", "Mælk", "ml"],
+  ["oats", "Havregryn", "g"],
+]) {
+  items.push({
+    id: kind,
+    store: "a",
+    kind,
+    name,
+    qty: 1000,
+    unit,
+    price: 1200,
+    sourceDay: day,
+    codes: [],
+    h: [],
+  });
+}
 const data = {
   day,
   stores,
@@ -64,7 +101,7 @@ const browser = await chromium.launch({
 try {
   const base = process.env.TEST_URL || "http://127.0.0.1:8765";
   const page = await browser.newPage({
-    locale: "en-GB",
+    locale: "da-DK",
     viewport: { width: 1280, height: 950 },
   });
   const errors = [];
@@ -100,6 +137,8 @@ try {
   const option = (n) =>
     choices.getByRole("button", { name: new RegExp("^" + n + " stores?\\b") });
   await one.waitFor();
+  assert.equal(await page.locator("html").getAttribute("lang"), "en");
+  assert.equal(await page.locator(".locale select").inputValue(), "en");
   await page.context().setOffline(true);
   assert.equal(await one.inputValue(), "a");
   assert.doesNotMatch(await one.innerText(), /Webshop/);
@@ -120,13 +159,20 @@ try {
       ),
       "Overflow at " + width,
     );
+    assert.ok(
+      await page
+        .locator("button.region")
+        .evaluate((el) => el.offsetWidth >= 70),
+      "Market selector at " + width,
+    );
     if (process.env.SHOTS)
       await page.locator(".store-comparison").screenshot({
         path: process.env.SHOTS + "/stores-" + label + "-" + width + ".png",
         animations: "disabled",
       });
   };
-  for (const width of [320, 375, 430, 810, 1280]) await screenshot("en", width);
+  for (const width of [320, 375, 430, 721, 810, 1280])
+    await screenshot("en", width);
   await choices.getByRole("button", { name: "More options" }).press("Enter");
   assert.match(await option(3).innerText(), /90,00 kr.[\s\S]*Save 26,00 kr/);
   await option(3).press("Space");
@@ -154,6 +200,11 @@ try {
   await screenshot("gap", 375);
   await substitute.selectOption("e3");
   assert.deepEqual(await saved(), cart);
+  assert.match(await option(1).innerText(), /1 substitute/);
+  assert.match(
+    await panel.locator(".preview .item").last().innerText(),
+    /Gårdsmælk saltet smør[\s\S]*Replaces Saltet smør/,
+  );
   assert.match(await option(1).innerText(), /120,00 kr/);
   assert.match(await option(2).innerText(), /Save 24,00 kr/);
   await panel
@@ -175,15 +226,47 @@ try {
   await bought.click();
   const list = page.getByRole("region", { name: "Price a list" });
   await list.getByRole("button", { name: /^Price a list/ }).click();
-  await list.locator("textarea").fill("Pepsi Max\nHel kylling\nLøg\nSmør");
+  const ingredients = "Pepsi Max\nWhole chicken\nOnions\nSalted butter";
+  await list.locator("textarea").fill(ingredients);
   await list.getByRole("button", { name: "Calculate prices" }).click();
   const plans = list.getByRole("group", { name: "Number of stores" });
+  assert.match(
+    await list.locator(".sizes").innerText(),
+    /Pepsi Max · 1,5 l \/ 330 ml/,
+  );
   await plans.getByRole("button", { name: /^1 store/ }).click();
   assert.match(await list.locator(".headline").innerText(), /116,00 kr/);
   await plans.getByRole("button", { name: /^2 stores/ }).click();
   assert.match(await list.locator(".headline").innerText(), /96,00 kr/);
+  await page.locator(".locale select").selectOption("da");
+  const translated = page.getByRole("region", { name: "Beregn fra liste" });
+  assert.equal(await translated.locator("textarea").inputValue(), ingredients);
+  assert.match(
+    await translated.locator(".sizes").innerText(),
+    /Pakningsstørrelserne varierer/,
+  );
+  assert.match(
+    await translated.getByRole("button", { pressed: true }).innerText(),
+    /2 butikker[\s\S]*Spar 20,00 kr/,
+  );
+  await page.locator(".locale select").selectOption("en");
   assert.deepEqual(await saved(), cart);
-  await list.getByRole("button", { name: /^Price a list/ }).click();
+  await list
+    .locator("textarea")
+    .fill(ingredients.replace("Pepsi Max", "Pepsi Max 1.5 l"));
+  await list.getByRole("button", { name: "Calculate prices" }).click();
+  await plans.waitFor();
+  assert.equal(await list.locator(".sizes").count(), 0);
+  await list.locator("textarea").fill("Rice\n1 litre milk\nOats");
+  await list.getByRole("button", { name: "Calculate prices" }).click();
+  await list.getByRole("button", { name: "Add list to basket" }).click();
+  const expandItems = panel.getByRole("button", { name: /Show products · 7/ });
+  assert.equal(await panel.locator(".preview .item").count(), 0);
+  await expandItems.press("Space");
+  assert.equal(await panel.locator(".preview .item").count(), 7);
+  await panel.getByRole("button", { name: /Hide products · 7/ }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  assert.deepEqual(await saved(), cart);
   await panel.getByRole("button", { name: "Stores", exact: true }).click();
   await page
     .getByRole("button", { name: "Only select SuperBrugsen", exact: true })
@@ -194,7 +277,7 @@ try {
   await page.locator(".locale select").selectOption("da");
   await page.emulateMedia({ colorScheme: "dark" });
   await page.getByRole("region", { name: "Sammenlign butikker" }).waitFor();
-  for (const width of [320, 375, 1280]) await screenshot("da", width);
+  for (const width of [320, 375, 721, 1280]) await screenshot("da", width);
   assert.deepEqual(errors, []);
   console.log(
     "Store counts, savings, filters, keyboard previews, substitutions and undo passed offline",

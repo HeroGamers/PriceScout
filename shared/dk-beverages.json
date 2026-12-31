@@ -36,6 +36,7 @@
   "0 øl": ["beer-free", "", true],
   "0 0 beer": ["beer-free", "", true],
   "spiritus": ["spirits", ""],
+  "spirits": ["spirits", ""],
   "gin": ["spirits", "Gin"],
   "vodka": ["spirits", "Vodka"],
   "rom": ["spirits", "Rom"],

@@ -119,7 +119,9 @@ def candidates(index: Market, line: Line, scope: Scope):
         if spec and spec.code:
             rows = index.barcode(spec.code, scope)
         else:
-            rows = index.search(text, scope, max_fat=line.max_fat_percent)
+            rows = index.search(
+                text, scope, max_fat=line.max_fat_percent, for_list=True
+            )
     results = [c for row in rows if (c := price_line(index, line, row))]
     return sorted(
         results,

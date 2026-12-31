@@ -49,6 +49,17 @@ def chosen(data):
     return data["plans"][data["recommended"]]
 
 
+def test_shopping_plan_uses_other_onion_varieties_only_when_requested():
+    index = market(
+        row("a-onions", 1200, kind="onion", name="Danske løg"),
+        row("b-spring", 799, kind="onion", name="Forårsløg i bundt"),
+    )
+    ordinary = schedule(index, [{"query": "onions"}])
+    flexible = schedule(index, [{"query": "onions", "alternatives": ["spring onions"]}])
+    assert chosen(ordinary)["total"] == 1200
+    assert chosen(flexible)["total"] == 799
+
+
 def test_two_shopping_dates_reprice_every_trip_and_exclude_checked_costs():
     cheese = row("a-cheese", 2000, ends=DAY)
     fruit = row(
