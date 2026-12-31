@@ -53,6 +53,10 @@ For directly checked grocery ads, `printedRate` (when present) is the printed pr
 
 A barcode response separates `flyer_matches` from `items`. A named flyer variant can match the size and flavour without printing a GTIN. Report its source, dates and any membership terms separately. A `memberOffer` points to a conditional price. Its `publicOffer` counterpart links back to the regular listing.
 
+For BilkaToGo, `source: "bilkatogo-live"` identifies an online price. When the same product card supplies one unambiguous, unrestricted EAN, `codeSource` is `bilkatogo-product` and `codeObserved` is the collection date. A matching secondary record can add a link or category. A barcode from that secondary record alone is marked `madpris-sku`. The website, `GET /barcodes/{code}` and MCP `barcode_prices` use the same index. Use `channel=store` to exclude delivery and pickup prices.
+
+The `image` URL alone cannot establish pack size, availability or price. The website requests thumbnails from the same origin at `/api/v1/photos/{item_id}`. A missing photo has no effect on a barcode match.
+
 ### Monthly price drops
 
 `GET /items/{id}/history` includes `monthly_price_drops` for eligible series even at a shorter chart zoom. The interval covers 24 completed months with a full 35-day follow-up. For each calendar month, `records` counts dated observations and `starts` lists completed drops by start day and lowest recorded price. `repeated_months` lists calendar month numbers (January is 1) with a qualifying drop in both periods. A null result means insufficient evidence. The MCP summary returns `counts` oldest first and uses null for months without observations. Do not promise a future price from this pattern.

@@ -1,4 +1,4 @@
-"""Anonymous category prices for BilkaToGo. No branch selection or account."""
+"""Anonymous BilkaToGo category prices, barcodes and product images."""
 
 import json
 import os
@@ -10,7 +10,8 @@ from datetime import date
 from pathlib import Path
 
 from paths import DATA
-from products import fold, measure
+from photos import image_host
+from products import fold, global_code, measure
 from sources.cache import save
 
 CACHE = DATA / "bilkatogo-live.json"
@@ -106,6 +107,50 @@ def observation(hit):
     return price, cap, label, qty, unit
 
 
+def product_ean(hit):
+    """Only the card's labelled EAN can identify a pack, never its article or PID."""
+    infos = hit.get("infos")
+    if not isinstance(infos, list):
+        return None
+    codes = []
+    for section in infos:
+        if not isinstance(section, dict) or section.get("code") != "product_details":
+            continue
+        fields = section.get("items")
+        if not isinstance(fields, list):
+            return None
+        for field in fields:
+            if not isinstance(field, dict):
+                continue
+            if field.get("title") == "PID" and str(field.get("value")) != str(
+                hit["objectID"]
+            ):
+                return None
+            if field.get("title") == "EAN":
+                codes.append(field.get("value"))
+    keys = {global_code(c) for c in codes}
+    if len(keys) == 1 and None not in keys:
+        return codes[0]
+    return None
+
+
+def matches_product(hit, row, code):
+    if (
+        code
+        and row["codes"]
+        and {global_code(c) for c in row["codes"]} != {global_code(code)}
+    ):
+        return False
+    brand = fold(hit.get("brand") or "")
+    if brand and f" {brand} " not in f" {fold(row['name'])} ":
+        return False
+    # The historical importer splits comma-separated labels into components.
+    # A shorter name like "Pepsi Max" must not match "Pepsi Max Lime".
+    parts = [fold(part) for part in row["name"].split(" · ")]
+    label = [fold(part) for part in hit["name"].split(", ")]
+    return any(parts[i : i + len(label)] == label for i in range(len(parts)))
+
+
 def attach(items, chains, dates, day, path=CACHE):
     if not path.exists():
         return
@@ -125,11 +170,12 @@ def attach(items, chains, dates, day, path=CACHE):
             price, cap, label, qty, unit = values
             uid = "bilkatogo-" + sku
             row = existing.get(uid)
+            code = product_ean(hit)
             if row:
                 if (
                     row.get("sourceDay", "") > stamp
                     or (qty, unit) != (row["qty"], row["unit"])
-                    or fold(hit["name"]) not in fold(row["name"])
+                    or not matches_product(hit, row, code)
                 ):
                     continue
             else:
@@ -157,5 +203,17 @@ def attach(items, chains, dates, day, path=CACHE):
             )
             if cap:
                 row["limit"] = cap
+            if code:
+                row.update(
+                    codes=[code], codeSource="bilkatogo-product", codeObserved=stamp
+                )
+            images = hit.get("images")
+            if (
+                isinstance(images, list)
+                and images
+                and isinstance(images[0], str)
+                and image_host(images[0]) == "digitalassets.sallinggroup.com"
+            ):
+                row["image"] = images[0]
             chains["bilkatogo"] = "BilkaToGo"
             dates["bilkatogo"] = max(stamp, dates.get("bilkatogo", ""))

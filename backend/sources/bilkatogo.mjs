@@ -58,13 +58,28 @@ try {
       JSON.stringify({
         path,
         hits: hits.map(
-          ({ objectID, name, brand, netcontent, storeData, cpOffer }) => ({
+          ({
             objectID,
             name,
             brand,
             netcontent,
             storeData,
             cpOffer,
+            infos,
+            images,
+          }) => ({
+            objectID,
+            name,
+            brand,
+            netcontent,
+            storeData,
+            cpOffer,
+            // Keep the labelled fields for this product only. The same
+            // response also includes descriptions and nutrition panels.
+            infos: Array.isArray(infos)
+              ? infos.filter((section) => section?.code === "product_details")
+              : [],
+            images: Array.isArray(images) ? images.slice(0, 1) : [],
           }),
         ),
       }),

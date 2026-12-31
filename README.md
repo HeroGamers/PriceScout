@@ -24,6 +24,8 @@ Free to use, with no paid rankings or account required for public prices. The in
 
 Prices come from retailer catalogues, flyers and other published sources. Coverage and update times vary by store. Check the [source dates](https://pricescout.herogamers.dev/api/v1/sources), membership requirements and purchase limits before travelling. A listed price does not guarantee local stock.
 
+For selected BilkaToGo products, PriceScout reads the barcode and photo from the retailer’s own product card. The price applies to online shopping. [See how barcode matches are checked](docs/local-api.md#stores-and-flyer-matches).
+
 Searches against the loaded catalogue, saved items and baskets work on your device. You can [download an offline copy](docs/shopping.md#take-it-shopping). PriceScout uses no advertising or visitor analytics. See [privacy and external lookups](docs/shopping.md#privacy).
 
 ## Connect an AI assistant

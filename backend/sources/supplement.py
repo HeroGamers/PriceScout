@@ -215,6 +215,10 @@ def attach(row, entry, kind):
     code = entry.get("ean")
     if not valid_gtin(code):
         return
+    direct = row.get("codeSource") == "bilkatogo-product"
+    if direct and code.zfill(14) not in {c.zfill(14) for c in row["codes"]}:
+        # A conflicting observation cannot describe this pack or its terms.
+        return
     q, u = measure(entry.get("size") or "")
     count = re.search(
         r"\b(\d{1,2})\s*(?:[x×]\s*\d|[- ]?(?:pk|pak|stk)\b)", row["name"], re.IGNORECASE
@@ -251,12 +255,13 @@ def attach(row, entry, kind):
     ):
         return
     if kind == "sku":
-        row["codes"] = [code]
+        if not direct:
+            row.update(codes=[code], codeSource="madpris-sku")
         row["link"] = safe_url(entry["url"])
     else:
-        row["possibleCodes"] = [code]
-    row["codeSource"] = "madpris-" + kind
-    row["image"] = safe_url(entry["img"])
+        row.update(possibleCodes=[code], codeSource="madpris-" + kind)
+    if not row.get("image"):
+        row["image"] = safe_url(entry["img"])
     row["category"] = entry.get("category", "")
     if not row["qty"] and q and not row.get("sizeConflict"):
         row["qty"], row["unit"] = q, u
