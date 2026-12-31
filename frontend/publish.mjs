@@ -21,6 +21,30 @@ for (const name of [
 ]) {
   cpSync("node_modules/swagger-ui-dist/" + name, stage + "/swagger/" + name);
 }
+// Load OCR only after choosing a receipt photo. No third-party worker, CDN,
+// persistent training cache or receipt images in the PWA shell.
+const reader = stage + "/receipt-ocr";
+mkdirSync(reader, { recursive: true });
+for (const name of ["worker.min.js", "worker.min.js.LICENSE.txt"]) {
+  cpSync("node_modules/tesseract.js/dist/" + name, reader + "/" + name);
+}
+for (const name of ["tesseract.js", "tesseract.js-core"]) {
+  cpSync(
+    "node_modules/" +
+      name +
+      "/LICENSE" +
+      (name === "tesseract.js" ? ".md" : ""),
+    reader + "/" + name + "-LICENSE.txt",
+  );
+}
+for (const variant of ["", "-simd", "-relaxedsimd"]) {
+  const name = "tesseract-core" + variant + "-lstm.wasm.js";
+  cpSync("node_modules/tesseract.js-core/" + name, reader + "/" + name);
+}
+cpSync(
+  "node_modules/@tesseract.js-data/dan/4.0.0_best_int/dan.traineddata.gz",
+  reader + "/dan.traineddata.gz",
+);
 // This local FastAPI route only exists after prerendering. Start fetching the
 // snapshot alongside the application code on the first LAN navigation.
 const entry = stage + "/index.html";

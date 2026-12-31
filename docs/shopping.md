@@ -66,6 +66,14 @@ If a shop shows **3 / 4 items**, select it to see which price is missing. PriceS
 
 Select a row to check products, quantities and costs by store. Fees count once per shop and known deposits appear separately. Checked purchases stay in your basket and only the remaining items need stops. **Use this basket** applies your choice. **Undo** restores the previous basket. The comparison works on your device, including in an offline copy.
 
+## Receipts and spending
+
+Under **Saved → Receipts & spending**, choose **Add receipt**. Take a clear, straight photo of a Danish receipt or pick a saved picture. The browser loads the Danish reader from PriceScout on demand and processes the photo locally. You can also paste text, choose a text file or CSV with a description and line total, or fill out the form yourself. Use one receipt per import, with up to 200 lines.
+
+Check the date, store, line descriptions and amounts against the receipt. Each amount is the full line total. Enter discounts and refunds as negative amounts. Mark pant and returned deposits as **Deposit**. The sum must match the printed total before you can save. Remove any personal details the reader included. The app warns about duplicate dates, stores and totals.
+
+Choose a month to see spending by store. The optional monthly budget counts purchases after discounts, excluding deposits. **Total paid** includes deposits. Open a saved receipt to edit or delete it. Receipts and budgets are saved only in this browser. Photos and source text are discarded. Clearing site data removes your history. Shared baskets, offline downloads, the API and MCP do not include it.
+
 ## Shop online
 
 In **Basket → Shop online**, select Nemlig or BilkaToGo to preview unchecked items that have a current match. Enable online prices and the relevant shops in your filters. PriceScout uses the shop's own listing or a matching barcode and compatible pack. It excludes ambiguous offers, checked purchases and quantities without a valid price. The preview lists unmatched lines separately and shows the subtotal before deposits and delivery.
@@ -155,6 +163,6 @@ Under **Stores → Find stores by city or postcode**, enter a town or postcode. 
 
 ## Privacy
 
-Anonymous browsing uses no cookies. Optional sign-in sets a functional session cookie. PriceScout uses no advertising or visitor analytics. Local storage keeps shopping features you use, including your basket, filters, saved searches, saved items, shelf checks and fees. Clear site data to remove them. Personal offline copies are separate files. The local launcher disables routine HTTP access logs.
+Anonymous browsing uses no cookies. Optional sign-in sets a functional session cookie. PriceScout uses no advertising or visitor analytics. Local storage keeps shopping features you use, including your basket, filters, saved searches, saved items, shelf checks, receipts, budgets and fees. Clear site data to remove them. Personal offline copies are separate files. The local launcher disables routine HTTP access logs.
 
 Product pictures load through the PriceScout server from selected public image hosts. The server may request the pictured product from its supplier without sending your browser cookies, search terms or page URL. Disable photos in **Stores → Privacy and product images**. Optional missing-barcode lookups send the number to the relevant providers among Madpris, REMA 1000 and Salling. Following an external link opens the supplier’s site under its own policies.

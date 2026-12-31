@@ -84,6 +84,7 @@
   import WatchedSearches from "../WatchedSearches.svelte";
   import { evaluateWatches, ruleKey, validRules } from "../searchWatches.js";
   import Saved from "../Saved.svelte";
+  import Receipts from "../Receipts.svelte";
   import TargetPrice from "../TargetPrice.svelte";
   import LastSeen from "../LastSeen.svelte";
   import PhoneLink from "../PhoneLink.svelte";
@@ -2093,6 +2094,7 @@
           {translate("This search could only be saved in this tab.")}
         </p>{/if}
       {#if page === "saved"}
+        {#if !portable}<Receipts today={day} />{/if}
         {#if searchAlerts.length}
           <WatchedSearches
             matches={searchAlerts}
@@ -2696,12 +2698,12 @@
       <summary>{translate("Privacy and product images")}</summary>
       <p>
         {translate(
-          "No tracking cookies, ads or visitor analytics. Your basket, saved items, filters, fees and shelf prices stay in this browser. Clear site data to delete them.",
+          "No tracking cookies, ads or visitor analytics. Personal baskets, receipts and shopping preferences are stored in this browser. Live baskets and price notifications use the server when you opt in.",
         )}
       </p>
       <p>
         {translate(
-          "Barcode photos are processed on your device. If you request an external lookup, the barcode may be sent to Madpris.",
+          "Barcode and receipt photos are read on your device. Optional missing-store checks can send the barcode to Madpris, REMA 1000 or Salling (Bilka and Netto).",
         )}
       </p>
       {#if !portable}

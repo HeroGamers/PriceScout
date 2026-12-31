@@ -203,6 +203,12 @@ async def delivery(request: Request, call_next):
         "style-src 'self' 'unsafe-inline'; font-src 'self' data:; "
         "img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:"
     )
+    if request.url.path == "/receipt-ocr/worker.min.js":
+        # Only the on-demand, same-origin OCR worker compiles WebAssembly.
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; "
+            "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+        )
     return response
 
 

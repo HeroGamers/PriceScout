@@ -31,7 +31,7 @@ let
         ../frontend/push.mjs
       ];
     };
-    npmDepsHash = "sha256-dmxDIZmaG0nkogv+ImaoebMVIf7+bLlqueLGaSH9d5U=";
+    npmDepsHash = "sha256-utwmwOHn/G0NcwHcJo8JuViGTHfp+EA5GWAfM6CTnOo=";
     preBuild = "cp -r ${../shared} ../shared";
     installPhase = ''
       mkdir -p $out/node_modules

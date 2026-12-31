@@ -144,3 +144,13 @@ def test_purge_opt_in(tmp_path, monkeypatch, caplog):
     assert list(options["json"]) == ["files"]
     assert ORIGIN + "/api/v1/info" in options["json"]["files"]
     assert "purge failed" in caplog.text and "test-only" not in caplog.text
+
+
+def test_receipt_worker_has_its_own_wasm_policy(public):
+    client, _ = public
+    policy = "content-security-policy"
+    worker = client.get("/receipt-ocr/worker.min.js").headers[policy]
+    assert "'wasm-unsafe-eval'" in worker and "connect-src 'self'" in worker
+    assert "'unsafe-eval'" not in worker
+    for path in ("/", "/worker.js", "/docs"):
+        assert "'wasm-unsafe-eval'" not in client.get(path).headers[policy]

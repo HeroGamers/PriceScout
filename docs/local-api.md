@@ -214,6 +214,10 @@ The response separates nationwide `items` from reference-store `branches`, with 
 
 A pending lookup may return 202 with `Retry-After`. The result reports `indexed`, `found`, `no_match`, `pending`, `busy`, `unsupported` or `unavailable`. There is no client-supplied source URL or forced refresh. See [the collection notes](local-beta.md) for the budgets. A verified miss says nothing about unindexed sellers.
 
+## Receipt privacy
+
+**Saved → Receipts & spending** is browser-only. No upload endpoint or MCP tool is involved. A photo import downloads the local OCR worker, WebAssembly code and Danish language data under `/receipt-ocr/`. The only persisted receipt fields are the approved store, date and item descriptions, types and signed line totals in øre. This browser also stores the optional monthly budget. Neither the catalogue nor the portable download contains the history.
+
 ## Online shopping links
 
 `POST /api/v1/baskets/quote` and the MCP tool `quote_basket` can include a `store_link` for a complete online plan from one supported retailer. `POST /api/v1/baskets/plan` and `plan_shopping` can include it on individual trips for today. This is separate from the `basket_path` preview in PriceScout. Treat the URL as private. Offer it to the shopper for review without fetching, preloading or unfurling it.

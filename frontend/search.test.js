@@ -3393,3 +3393,77 @@ test("store preview merges identical packs before applying limits, skipping boug
     );
   }
 });
+
+import {
+  receiptAmount,
+  parseReceipt,
+  reviewed,
+  editReceipt,
+  duplicate,
+  monthReport,
+  validHistory,
+} from "./src/receipts.js";
+
+test("receipt parser counts Danish line totals once and discards payment and tax details", () => {
+  const draft = parseReceipt(
+    "REMA 1000\nDato 31-12-26\nBananer\n2 x 4,00     8,00\nPant A   1,00\nRABAT  2,00-\nI alt: 7,00\nHeraf moms 1,40\nBetalt med kort 7,00\nKundenr 88888888 7,00",
+    "2000-01-01",
+  );
+  assert.equal(draft.day, "2026-12-31");
+  assert.equal(draft.store, "REMA 1000");
+  const entry = reviewed(draft);
+  assert.deepEqual(
+    entry.lines.map((l) => [l.kind, l.amount]),
+    [
+      ["goods", 800],
+      ["deposit", 100],
+      ["discount", -200],
+    ],
+  );
+  assert.ok(entry.lines[0].name.startsWith("Bananer"));
+  assert.deepEqual(reviewed(editReceipt(entry)), entry);
+  const report = monthReport(
+    [entry, { ...entry, day: "2027-01-01" }],
+    "2026-12",
+  );
+  assert.deepEqual([report.spent, report.pant, report.paid], [600, 100, 700]);
+  assert.equal(report.rows.length, 1);
+  assert.ok(duplicate([entry], entry));
+  assert.ok(!duplicate([entry], entry, 0));
+  assert.ok(validHistory({ receipts: [entry], budget: 10000 }));
+  assert.ok(
+    !validHistory({ receipts: [{ ...entry, lines: null }], budget: 10000 }),
+  );
+  assert.equal(reviewed({ ...draft, paid: "7,01" }), null);
+  assert.equal(reviewed({ ...draft, day: "2026-02-29" }), null);
+  assert.equal(reviewed({ ...draft, store: "Card 1234 1234 1234 1234" }), null);
+});
+
+test("receipt money and delimited rows reject partial amounts and keep refunds signed", () => {
+  for (const bad of [
+    "",
+    "1.234",
+    "0,100",
+    "--2",
+    "-1|2",
+    "1 2",
+    "2e1",
+    "NaN",
+    "-12-",
+  ])
+    assert.equal(receiptAmount(bad), null, bad);
+  assert.equal(receiptAmount("1.234,56 kr."), 123456);
+  assert.equal(receiptAmount("20,-"), 2000);
+  assert.equal(receiptAmount("3.45-"), -345);
+  const draft = parseReceipt(
+    'Netto\n2026-12-30\nMælk;"12,50"\nBrød,8.00\nReturpant -3,00\nTOTAL DKK;17,50',
+  );
+  const result = reviewed(draft);
+  const report = monthReport([result], "2026-12");
+  assert.deepEqual(
+    [report.spent, report.pant, report.paid],
+    [2050, -300, 1750],
+  );
+  assert.equal(receiptAmount("1 200,01"), 120001);
+  assert.equal(reviewed({ ...draft, paid: "" }), null);
+});
