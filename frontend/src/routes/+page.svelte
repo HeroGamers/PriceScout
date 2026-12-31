@@ -57,8 +57,14 @@
   import CheckLog from "../CheckLog.svelte";
   import { cleanChecks } from "../shelf.js";
   import { marketDay, onDay } from "../calendar.js";
-  import { prepare, readSnapshot } from "../snapshot.js";
+  import { prepare } from "../snapshot.js";
   import { downloadOffline } from "../offline.js";
+  import {
+    forgetPrices,
+    prices,
+    registerWorker,
+    supported,
+  } from "../localApp.js";
   import { numericCode } from "../barcode.js";
   import Share from "../Share.svelte";
   import Branches from "../Branches.svelte";
@@ -152,6 +158,10 @@
       return;
     }
     opening = "";
+    if (location.hash === "#saved") {
+      page = "saved";
+      return;
+    }
     if (isBasketLink(location.hash)) {
       incoming = readBasket(location.hash);
       page = "basket";
@@ -311,6 +321,35 @@
   let updating = $state(false);
   let loading = $state(0);
   let updateError = $state(false);
+  let canInstall = $state(false);
+  let keepPrices = $state(false);
+  let offlineBusy = $state(false);
+  let offlineError = $state(false);
+  let offlineSnapshot = $state(false);
+
+  async function toggleOffline() {
+    offlineBusy = true;
+    offlineError = false;
+    try {
+      if (keepPrices) {
+        await forgetPrices();
+        keepPrices = false;
+        localStorage.removeItem("ps-keep-prices");
+      } else {
+        await registerWorker();
+        keepPrices = true;
+        if (!(await load()) || !remember("keep-prices", true)) {
+          keepPrices = false;
+          await forgetPrices();
+          offlineError = true;
+        }
+      }
+    } catch {
+      offlineError = true;
+    } finally {
+      offlineBusy = false;
+    }
+  }
 
   async function checkLatest() {
     if (
@@ -328,8 +367,10 @@
       const info = await res.json();
       if (["127.0.0.1", "localhost"].includes(location.hostname))
         linkOrigin = info.shareOrigin || location.origin;
-      if (previous && previous === version && info.catalogueETag && !updating)
+      if (previous && previous === version && info.catalogueETag && !updating) {
         pending = info.catalogueETag !== version;
+        if (keepPrices && (pending || offlineSnapshot)) await load();
+      }
     } catch {
       // The phone may have left home. Keep the loaded prices and the basket.
     }
@@ -481,6 +522,9 @@
     q = new URLSearchParams(location.search).get("q") || "";
     linkOrigin = location.origin;
     if (!portable) {
+      canInstall = supported();
+      keepPrices = canInstall && restore("keep-prices", false) === true;
+      if (keepPrices) registerWorker().catch(() => (offlineError = true));
       window.addEventListener("popstate", restoreLink);
       window.addEventListener("hashchange", restoreLink);
       followLink();
@@ -644,36 +688,48 @@
         : fetch("/api/v1/discoveries")
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null);
-      let res;
       let release = "";
-      if (portable) {
-        const bytes = Uint8Array.from(atob(window.portableCatalogue), (c) =>
-          c.charCodeAt(0),
-        );
-        res = new Response(
-          new Blob([bytes])
-            .stream()
-            .pipeThrough(new DecompressionStream("gzip")),
-        );
-      } else if (published) {
-        const manifest = await fetch("/api/v1/info");
-        if (!manifest.ok) throw Error();
-        const info = await manifest.json();
-        if (
-          info.catalog !== "/api/v1/catalog?compact=true" &&
-          !/^\/catalog\/dk\/[a-f0-9]{64}\.json$/.test(info.catalog)
-        )
-          throw Error();
-        release = info.catalogueETag;
-        checked = Date.now();
-        res = await fetch(info.catalog);
-      } else res = await fetch("/api/v1/catalog?compact=true");
-      if (!res.ok) throw Error();
-      const { data: d, ready } = await readSnapshot(res, day, (value) => {
-        if (first) loading = value;
-      });
-      if (!Array.isArray(d.items) || !d.items.length || !d.stores || !d.day)
-        throw Error();
+      const current = async () => {
+        if (portable) {
+          const bytes = Uint8Array.from(atob(window.portableCatalogue), (c) =>
+            c.charCodeAt(0),
+          );
+          return new Response(
+            new Blob([bytes])
+              .stream()
+              .pipeThrough(new DecompressionStream("gzip")),
+          );
+        } else if (published) {
+          const manifest = await fetch("/api/v1/info");
+          if (!manifest.ok) throw Error();
+          const info = await manifest.json();
+          if (
+            info.catalog !== "/api/v1/catalog?compact=true" &&
+            !/^\/catalog\/dk\/[a-f0-9]{64}\.json$/.test(info.catalog)
+          )
+            throw Error();
+          release = info.catalogueETag;
+          checked = Date.now();
+          return fetch(info.catalog);
+        } else return fetch("/api/v1/catalog?compact=true");
+      };
+      const {
+        data: d,
+        ready,
+        offline,
+        stored,
+        version: tag,
+      } = await prices(
+        current,
+        day,
+        (value) => {
+          if (first) loading = value;
+        },
+        keepPrices,
+        first,
+      );
+      offlineSnapshot = offline;
+      if (keepPrices) offlineError = !stored;
       install(d, portable ? prefs?.values.extra : await discoveries, ready);
       fees = validFees(first ? restore("fees", {}) : fees, d.stores);
       const legacy = saved.filter((id) => !bookmarks[id] && index[id]);
@@ -686,8 +742,9 @@
         };
         remember("bookmarks", bookmarks);
       }
-      version = release || res.headers.get("etag") || "";
-      pending = false;
+      version = (offline ? "" : release) || tag;
+      pending = offline;
+      updateError = offline;
       if (!d.areas?.[settings.area]) settings.area = "";
       stores = restore("stores", Object.keys(d.stores)).filter(
         (s) => d.stores[s],
@@ -708,6 +765,7 @@
           .then((value) => (community = value))
           .catch(() => {});
       }
+      return stored;
     } catch {
       if (first) error = "Could not load prices. Check your connection.";
       else updateError = true;
@@ -1320,7 +1378,7 @@
 
 <main class="wrap">
   {#if !modal}{@render updateNotice()}{/if}
-  {#if data && (portable || data.day < day)}
+  {#if data && (portable || offlineSnapshot || data.day < day)}
     <p class="notice">
       {translate("Prices from")}
       {date(data.day)}
@@ -2497,6 +2555,43 @@
             ? translate("Hide QR code")
             : translate("Open PriceScout on your phone")}
         </button>
+      {/if}
+      {#if canInstall}
+        <details class="store-sources offline-app">
+          <summary>{translate("Install and use offline")}</summary>
+          <p>
+            {translate(
+              "Choose Install app or Add to Home Screen in your browser. On iPhone, open the Share menu first.",
+            )}
+          </p>
+          <p>
+            {translate(
+              "Save public prices on this device. PriceScout updates them when open and connected. Live tools need a connection.",
+            )}
+          </p>
+          <button
+            class="pill"
+            disabled={offlineBusy || updating}
+            onclick={toggleOffline}
+          >
+            {translate(
+              offlineBusy
+                ? "Loading…"
+                : keepPrices
+                  ? "Remove offline prices"
+                  : "Keep prices offline",
+            )}
+          </button>
+          {#if offlineError}
+            <p role="status">
+              {translate(
+                "Could not save offline prices. Check storage and use the public catalogue.",
+              )}
+            </p>
+          {:else if keepPrices && !offlineBusy}
+            <p role="status">{translate("Prices saved for offline use.")}</p>
+          {/if}
+        </details>
       {/if}
       <button class="pill offline" disabled={downloading} onclick={offlineCopy}>
         {downloading

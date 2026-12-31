@@ -127,11 +127,13 @@ def test_access_partition(site, tmp_path):
     assert "cloudflare-cdn-cache-control" not in manifest.headers
     private = manifest.json()
     assert private["catalog"] == url + "?compact=true"
+    assert site.get(public["catalog"]).headers["X-PriceScout-Catalogue"] == "public"
     for path in [url, private["catalog"], "/api/v1/search?q=milk", "/api/v1/stores"]:
         response = site.get(path, headers=headers)
         assert response.status_code == 200
         assert "secret" in response.text and "friend" not in response.text
         assert "no-store" in response.headers["cache-control"]
+        assert "X-PriceScout-Catalogue" not in response.headers
         assert "secret" not in site.get(path).text
     assert "secret" not in site.get(public["catalog"], headers=headers).text
     assert site.get("/api/v1/items/secret").status_code == 404

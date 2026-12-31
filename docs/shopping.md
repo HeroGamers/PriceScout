@@ -124,7 +124,9 @@ For multipacks, **Singles or packs?** compares individual drinks. Try [nine Whit
 
 Use **Basket → Share** for a shopping list. The link or QR contains only the product IDs and counts still to buy. On the other phone, review the current prices and any unavailable lines before adding them. Scanning twice keeps the larger of the two counts. Checked purchases stay checked. The link is a snapshot, so later edits stay on the device that made them. Anyone with the link can read the items.
 
-Once the catalogue has loaded, search, history, the basket and indexed barcode matching work in the open tab without the server. Keep that tab open outside Wi-Fi. On plain HTTP, **Scan** accepts a photo or barcode number. Live video needs a secure browser context. Pictures are decoded on the device. Missing codes can be checked explicitly when connected.
+On HTTPS or localhost, open **Stores → Install and use offline → Keep prices offline**. Wait for the confirmation before leaving Wi-Fi. You can install PriceScout from your browser menu or add it to your home screen. The installed app and a normal tab can reopen disconnected with the last complete public catalogue. When connected, PriceScout refreshes this copy on load and checks for changes every ten minutes while visible. **Remove offline prices** deletes the saved catalogue. The browser may reclaim storage when space is low.
+
+Search, history, the basket and indexed barcode matching also work in an already loaded tab without the server. On plain HTTP, **Scan** accepts a photo or barcode number. Live video needs a secure browser context. Pictures are decoded on the device. Missing codes can be checked explicitly when connected.
 
 **Check shelf price** on a product lets you compare the shelf label against prices for the same barcode and pack count. You can also save a price when a valid global barcode is missing from the catalogue. Review or delete these private observations under **Saved → My shelf prices**.
 

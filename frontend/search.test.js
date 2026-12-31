@@ -3097,3 +3097,55 @@ test("best offers account for observed daily prices and reject ambiguous competi
     0,
   );
 });
+
+test("Only complete anonymous catalogues can replace the last offline copy", async () => {
+  const { prices } = await import("./src/localApp.js");
+  const day = "2026-12-30";
+  let stored;
+  const previous = globalThis.caches;
+  globalThis.caches = {
+    open: async () => ({
+      put: async (_, response) => (stored = response),
+      match: async () => stored?.clone(),
+    }),
+  };
+  const make =
+    (name, headers = {}, invalid = false) =>
+    async () =>
+      new Response(
+        invalid
+          ? '{"items":['
+          : JSON.stringify({
+              items: [
+                { id: "milk", name, store: "shop", codes: [], price: 1800 },
+              ],
+              stores: { shop: "Shop" },
+              day,
+            }),
+        { headers },
+      );
+  const tag = { "X-PriceScout-Catalogue": "public" };
+  const read = (get, first = false) => prices(get, day, () => {}, true, first);
+  try {
+    assert.ok((await read(make("Original", tag))).stored);
+    assert.ok(!(await read(make("Restricted"))).stored);
+    assert.ok(
+      !(
+        await read(
+          make("Private", { ...tag, "Cache-Control": "private, no-store" }),
+        )
+      ).stored,
+    );
+    await assert.rejects(() => read(make("", tag, true)));
+    const copy = await read(async () => {
+      throw Error("offline");
+    }, true);
+    assert.ok(copy.offline);
+    assert.equal(copy.data.items[0].name, "Original");
+    assert.ok((await read(make("Fresh", tag))).stored);
+    assert.equal((await stored.json()).items[0].name, "Fresh");
+  } finally {
+    if (previous) globalThis.caches = previous;
+    else delete globalThis.caches;
+  }
+});

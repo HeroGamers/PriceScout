@@ -204,6 +204,8 @@ The split checks whether skipping a shop saves more in fees than it adds in merc
 
 ## Optional discovery
 
+The web app stores only complete catalogue responses with the explicit `X-PriceScout-Catalogue: public` header and without a private or no-store cache directive. Restricted exports omit the marker. Automatic offline updates require an opt-in and never cache individual API queries.
+
 `GET /api/v1/previous?q=blossa%20gl%C3%B6gg&stores=fotex,bilkatogo` searches dated barcode observations. Omit stores for all chains. Each result includes a code, store, name, price in øre and observation date. These prices cannot confirm availability. Use the separate flyer archive for expired adverts without barcodes.
 
 Only the explicit `POST /api/v1/checks` operation can start a new external price lookup from a shopper request. Supply JSON such as `{"code":"5741000123676"}`. An indexed barcode returns immediately. Use `{"code":"5712877247260","refresh":true}` to check missing sellers even when another seller is indexed. PriceScout checks Madpris and REMA 1000 by exact global barcode. The shared cache and source budgets apply to both modes. Images, personal lists and addresses stay on the device. Codes and lookup state persist locally for caching and later checks.

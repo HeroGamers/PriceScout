@@ -8,6 +8,7 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 const stage = ".svelte-kit/staged";
 // /docs must also work on the LAN without a public CDN or a validator.
 mkdirSync(stage + "/swagger", { recursive: true });
@@ -29,6 +30,29 @@ writeFileSync(
     "<head>",
     '<head><link rel="preload" href="/api/v1/catalog?compact=true" as="fetch" crossorigin="anonymous">',
   ),
+);
+const shell = [
+  "/index.html",
+  "/icon.svg",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/manifest.webmanifest",
+  ...readdirSync(stage + "/_app/immutable", { recursive: true })
+    .filter((name) => /\.(js|css|woff2|svg)$/.test(name))
+    .sort()
+    .map((name) => "/_app/immutable/" + name.replaceAll("\\", "/")),
+];
+const hash = createHash("sha256");
+for (const path of shell) hash.update(path).update(readFileSync(stage + path));
+writeFileSync(
+  stage + "/worker.js",
+  "self.release=" +
+    JSON.stringify(hash.digest("hex")) +
+    ";\n" +
+    "self.shell=" +
+    JSON.stringify(shell) +
+    ";\n" +
+    readFileSync("src/worker.js", "utf8"),
 );
 mkdirSync("build", { recursive: true });
 for (const name of readdirSync(stage)) {

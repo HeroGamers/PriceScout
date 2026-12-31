@@ -287,7 +287,11 @@ if public:
         return FileResponse(
             path,
             media_type="application/json",
-            headers={"Content-Encoding": "gzip", "ETag": f'"{version}"'},
+            headers={
+                "Content-Encoding": "gzip",
+                "ETag": f'"{version}"',
+                "X-PriceScout-Catalogue": "public",
+            },
         )
 
 
@@ -335,7 +339,12 @@ def catalog(request: Request, compact: bool = False):
     return FileResponse(
         path,
         media_type="application/json",
-        headers={"Content-Encoding": "gzip", "Cache-Control": "no-cache", "ETag": etag},
+        headers={
+            "Content-Encoding": "gzip",
+            "ETag": etag,
+            "Cache-Control": "no-cache",
+            "X-PriceScout-Catalogue": "public",
+        },
     )
 
 

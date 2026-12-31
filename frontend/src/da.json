@@ -1,6 +1,13 @@
 {
   "PriceScout · Compare groceries": "PriceScout · Sammenlign dagligvarer",
   "Denmark": "Danmark",
+  "Install and use offline": "Installér og brug offline",
+  "Choose Install app or Add to Home Screen in your browser. On iPhone, open the Share menu first.": "Vælg Installér app eller Føj til hjemmeskærm i din browser. På iPhone skal du først åbne Del-menuen.",
+  "Save public prices on this device. PriceScout updates them when open and connected. Live tools need a connection.": "Gem offentlige priser på denne enhed. PriceScout opdaterer dem, når appen er åben og har internetforbindelse. Onlineværktøjer kræver forbindelse.",
+  "Remove offline prices": "Fjern offlinepriser",
+  "Keep prices offline": "Gem priser offline",
+  "Could not save offline prices. Check storage and use the public catalogue.": "Kunne ikke gemme priser offline. Tjek lagerpladsen og brug det offentlige katalog.",
+  "Prices saved for offline use.": "Priserne er gemt til brug offline.",
   "Shop from": "Køb fra",
   "Flyer price · check the pack": "Avispris · tjek pakken",
   "Offline. Showing previous prices.": "Ingen forbindelse. Tidligere priser vises stadig.",
