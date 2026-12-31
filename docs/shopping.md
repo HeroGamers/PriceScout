@@ -92,7 +92,9 @@ Use `minced meat` if you are open to different meats, including pork and blends.
 
 ### Plan shopping across dates
 
-With a list or basket, open **Basket → Plan shopping**. Choose a deadline, budget, trip limit and minimum worthwhile saving. Click **Compare trips** to send the selected list, store filters and fee estimates to your local PriceScout API. It does not save the plan. This calculation needs the connected site.
+With a list or basket, open **Basket → Plan shopping**. Set **Shop from** and **Shop by** to the same date for one shopping day or choose a range. Add a budget, trip limit and minimum worthwhile saving. Click **Compare trips** to send the selected list, store filters and fee estimates to your local PriceScout API. It does not save the plan. This calculation needs the connected site.
+
+A typed list can use a dated flyer price for one clearly specified pack. Look for **Flyer price · check the pack** and confirm the size and terms at the store. A basket line stays tied to the selected listing or its confirmed barcode matches.
 
 Compare buying today with the recommended, cheapest and fewest-trip options. Each shop visit counts separately. The dated calculation excludes unconfirmed flyer variants, so it can differ from the offline estimate. Copy the dated plan or open each trip’s basket link. Prices refresh when the link opens.
 

@@ -49,6 +49,84 @@ def chosen(data):
     return data["plans"][data["recommended"]]
 
 
+def flyer(**overrides):
+    return row(
+        "a-avis-51",
+        500,
+        **{
+            "name": "Gulerødder · Danske 1 kg",
+            "kind": "carrot",
+            "source": "etilbudsavis",
+            "qty": 1000,
+            "starts": NEXT,
+            "ends": END,
+            "groupOffer": True,
+            "flyer": True,
+            "sale": True,
+            **overrides,
+        },
+    )
+
+
+@pytest.mark.parametrize("query", ["carrots", "gulerødder"])
+def test_dated_single_product_ad_can_beat_a_shelf_price_without_claiming_a_barcode(
+    query,
+):
+    shelf = row(
+        "a-root",
+        1200,
+        name="Gulerødder",
+        kind="carrot",
+        qty=1000,
+        codes=[CODE],
+        ends=END,
+    )
+    index = market(shelf, flyer())
+    need = [{"query": query, "amount": 1, "unit": "kg"}]
+    data = schedule(index, need)
+    trip = chosen(data)["trips"][0]
+    assert data["complete"] and data["saving_vs_today"] == 700
+    assert (trip["day"], trip["total"]) == (NEXT, 500)
+    line = trip["lines"][0]
+    assert line["confidence"] == "flyer" and line["starts"] == NEXT
+    assert line["source"] == "etilbudsavis" and line["ends"] == END
+    assert chosen(schedule(index, need, deadline=DAY))["total"] == 1200
+    assert chosen(schedule(index, [{"item_id": "a-root"}]))["total"] == 1200
+    assert chosen(schedule(index, [{"query": CODE}]))["total"] == 1200
+    assert chosen(schedule(index, [{"item_id": "a-avis-51"}]))["total"] == 500
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"variants": True},
+        {"name": "Gulerødder eller løg · 1 kg"},
+        {"name": "Gulerødder · Vælg mellem 3 slags"},
+        {"name": "Gulerødder/æbler · 1 kg"},
+        {"qty": None},
+        {"sizeConflict": True},
+        {"variableWeight": True},
+        {"machineRead": True},
+        {"fromPrice": True},
+        {"starts": None},
+        {"ends": None},
+        {"source": "unverified"},
+        {"flyer": False},
+    ],
+)
+def test_ambiguous_promotions_stay_out_of_dated_plans(change):
+    assert not schedule(market(flyer(**change)), [{"item_id": "a-avis-51"}])["plans"]
+
+
+def test_single_ad_respects_membership_and_pack_limits():
+    index = market(flyer(member=True, memberProgram="Test Plus", limit=1))
+    line = {"query": "carrots", "unit": "kg", "amount": 1}
+    assert not schedule(index, [line])["plans"]
+    assert not schedule(index, [{**line, "amount": 1.1}], member=True)["plans"]
+    selected = chosen(schedule(index, [line], member=True))["trips"][0]["lines"][0]
+    assert selected["limit"] == 1 and selected["memberProgram"] == "Test Plus"
+
+
 def test_shopping_plan_uses_other_onion_varieties_only_when_requested():
     index = market(
         row("a-onions", 1200, kind="onion", name="Danske løg"),

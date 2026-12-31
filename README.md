@@ -20,7 +20,7 @@ Free to use, with no paid rankings or account required for public prices. The in
 | Are singles cheaper than a multipack? | Try [8 Monster Original](https://pricescout.herogamers.dev/?q=8%20Monster%20Original). Compare whole packs and loose cans, with refundable deposits shown separately. |
 | Should I wait for a sale? | Check [upcoming offers and historical lows](docs/shopping.md#best-offers-right-now), or [watch a search](docs/shopping.md#watch-a-price-across-stores) for your target price. |
 | Is a second stop worth it? | [Compare stores in your basket](docs/shopping.md#compare-stores) to see how much two stops or the cheapest combination would save against your preferred shop. Review missing items and approve any substitutes. |
-| Where should I buy the whole list? | [Paste a shopping list](docs/shopping.md#from-a-shopping-list-to-a-basket) in English or Danish. Compare the cost by store count or plan across several days. |
+| Where should I buy the whole list? | [Paste a shopping list](docs/shopping.md#from-a-shopping-list-to-a-basket) in English or Danish. Compare store totals or [plan trips](docs/shopping.md#plan-shopping-across-dates) for a date range including published single-pack offers. |
 
 Prices come from retailer catalogues, flyers and other published sources. Coverage and update times vary by store. Check the [source dates](https://pricescout.herogamers.dev/api/v1/sources), membership requirements and purchase limits before travelling. A listed price does not guarantee local stock.
 

@@ -13,7 +13,8 @@
       day: "numeric",
       month: "short",
     });
-  let until = $state(""),
+  let start = $state(""),
+    until = $state(""),
     trips = $state(2),
     shops = $state(2),
     minimum = $state(0),
@@ -29,8 +30,8 @@
   const parsed = $derived(byQuery ? readList(draft) : null);
   const payload = $derived(
     JSON.stringify({
-      from: day,
-      deadline: until || shift(day, 6),
+      from: start || day,
+      deadline: until || (start > shift(day, 6) ? start : shift(day, 6)),
       max_stores: shops,
       max_trips: trips,
       minimum_trip_saving: Math.round(minimum * 100),
@@ -78,7 +79,12 @@
                 " · " +
                 money(line.total) +
                 " kr." +
-                (line.member ? " · " + t("Member price") : ""),
+                (line.member
+                  ? " · " + (line.memberProgram || t("Member price"))
+                  : "") +
+                (line.confidence === "flyer"
+                  ? " · " + t("Flyer price · check the pack")
+                  : ""),
             ),
             t("Fees") +
               " " +
@@ -162,11 +168,24 @@
       }}
     >
       <label>
-        {t("Shop by")}<input
+        {t("Shop from")}<input
           type="date"
           min={day}
           max={shift(day, 13)}
-          value={until || shift(day, 6)}
+          value={start || day}
+          onchange={(e) => {
+            start = e.currentTarget.value;
+            if (until && until < start) until = start;
+          }}
+          required
+        />
+      </label>
+      <label>
+        {t("Shop by")}<input
+          type="date"
+          min={start || day}
+          max={shift(day, 13)}
+          value={until || (start > shift(day, 6) ? start : shift(day, 6))}
           onchange={(e) => (until = e.currentTarget.value)}
           required
         />
@@ -310,7 +329,12 @@
                     {[
                       amount(line),
                       t(decision[line.decision]),
-                      line.member ? t("Member price") : "",
+                      line.member
+                        ? line.memberProgram || t("Member price")
+                        : "",
+                      line.confidence === "flyer"
+                        ? t("Flyer price · check the pack")
+                        : "",
                       line.frozen ? t("Frozen") : "",
                       line.limited
                         ? t(" · Selected stores").replace(" · ", "")

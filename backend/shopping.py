@@ -1,5 +1,6 @@
 """Plan purchases from observed shelf prices and explicitly dated offers."""
 
+import re
 from collections import defaultdict
 from datetime import date, timedelta
 from itertools import combinations
@@ -10,9 +11,36 @@ from pydantic import Field, model_validator
 from market import Market, Scope
 from planner import Fee, Filters, Line, StoreID, price_line
 from pricing import MEASURES, active_on, calendar_status, same_code, unrestricted
+from query import key as query_key
 from query import parse
 from references import basket_path
 from timing import specific
+
+CHOICE = re.compile(
+    r"\b(?:eller|varianter|vælg|sortiment|assortere[td]e?|frit valg|flere slags|"
+    r"bland selv|priser fra|hhv)\b",
+    re.IGNORECASE,
+)
+
+
+def single_ad(row):
+    """A dated pack may be priced without assuming a barcode or a shelf identity."""
+    title = row["name"].split("·", 1)[0].strip()
+    return (
+        row.get("source") == "etilbudsavis"
+        and row.get("flyer")
+        and row.get("sale")
+        and row.get("starts")
+        and row.get("ends")
+        and not row.get("codes")
+        and not row.get("bundle")
+        and not row.get("minimumUnits")
+        and ((row.get("qty") and row["unit"] in ("g", "ml")) or row.get("packCount"))
+        and title
+        and "/" not in title
+        and not CHOICE.search(row["name"])
+        and specific({**row, "groupOffer": False})
+    )
 
 
 class Need(Line):
@@ -86,6 +114,14 @@ def matches(index, line, scope):
                     collapse=False,
                     for_list=True,
                 ):
+                    if row.get("flyer") and not spec.kinds:
+                        # A product mentioned only in serving suggestions or
+                        # purchase conditions isn't the advertised product.
+                        title = query_key(
+                            {"name": row["name"].split("·", 1)[0]}, search=True
+                        )
+                        if not all(word in title.split() for word in spec.words):
+                            continue
                     yield row, q
 
 
@@ -127,7 +163,8 @@ def collect(index, request, days):
             if index.stale(base):
                 reasons.add("stale")
                 continue
-            if not specific(base) or base.get("preorder"):
+            eligible = single_ad(base) if base.get("flyer") else specific(base)
+            if not eligible or base.get("preorder"):
                 reasons.add("ambiguous")
                 continue
             if not line.allow_frozen and (
@@ -173,7 +210,11 @@ def collect(index, request, days):
                     continue
                 found = True
                 trip = slots[day, row["store"]]
-                if line.id not in trip or choice["total"] < trip[line.id]["total"]:
+                old = trip.get(line.id)
+                if not old or (choice["total"], bool(row.get("flyer"))) < (
+                    old["total"],
+                    bool(old["row"].get("flyer")),
+                ):
                     trip[line.id] = {**choice, "query": q, "day": day, "line": line}
         if not found:
             missing.append(
@@ -230,6 +271,8 @@ def optimise(slots, request, today, limit=60000):
                 tokens = {
                     (row["store"], code) for code in unrestricted(row) | {row["id"]}
                 }
+                if row.get("publicOffer"):
+                    tokens.add((row["store"], row["publicOffer"]["id"]))
                 if used & tokens:
                     limited = True
                     break
@@ -281,6 +324,9 @@ def render(index, request, plan, slots):
                             "packCount",
                             "flavour",
                             "listedVariant",
+                            "memberProgram",
+                            "starts",
+                            "source",
                         )
                         if row.get(k)
                     },
@@ -302,7 +348,9 @@ def render(index, request, plan, slots):
                     "saving_vs_store_today": current["total"] - c["total"]
                     if current
                     else None,
-                    "confidence": "query"
+                    "confidence": "flyer"
+                    if row.get("flyer")
+                    else "query"
                     if c["query"]
                     else "listing"
                     if row["id"] == c["line"].item_id
