@@ -293,6 +293,14 @@ def parse(ad, book, day):
     terms = conditions(ad, desc, price)
     if not pack or terms is None or not 0 < price <= 1_000_000:
         return []
+    # A mix-and-match total may appear next to a single-item price.
+    # Only use a bundle when size() confirmed the entire pack and rate.
+    choice = re.search(r"\bvælg\s+([2-9]|\d{2,})\b", text, re.IGNORECASE)
+    if choice and int(choice[1]) != ad["pieceCountFrom"]:
+        return []
+    bundle = choice or re.search(r"\bmer\s*køb(?:et)?\b", text, re.IGNORECASE)
+    if bundle and (ad["pieceCountFrom"] < 2 or not pack.get("packCount")):
+        return []
     store = book["store"]
     row = {
         "id": listing_id(store, ad["publicId"]),

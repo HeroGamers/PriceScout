@@ -296,6 +296,8 @@ The next REMA 1000 weekly edition returned 145 records. The [direct importer](..
 
 An offline replay combined the 26 normalized weekly editions with earlier retailer caches. It produced 1,223 upcoming listings across 11 chains, including 50 app or member prices. Removing the overlapping Hverdag, Tilbudsugen, MineTilbud and shopping MCP caches left all 1,223 upcoming listings unchanged. Current listings fell from 80,382 to 73,897. The difference includes overlapping ads, specific variants and special campaigns. These counts describe the saved sample and cannot establish how many distinct products a fresh collection would lose.
 
+The first replay included some ambiguous mix-and-match totals. One Bilka ad priced a choice of 80–250 g snacks at 36 kr. and printed a maximum rate for multiple purchases. The label alone gave no reliable count. The importer now excludes such deals unless it can check the count and price for the whole bundle. A føtex offer of two 230 ml sauces for 35 kr. matched the printed 76.09 kr. per litre.
+
 The [local trial](../docs/etilbudsavis.md) reuses the index and completed editions for 12 hours. The interface can change, and the sample does not establish access to every campaign, a particular branch's stock or permission to redistribute the data.
 
 ### Matching retailer dates without an interactive feed

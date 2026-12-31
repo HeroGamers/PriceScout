@@ -138,6 +138,40 @@ def test_unsupported_offers(fields):
     assert not tjek.parse(AD | fields, BOOK, DAY)
 
 
+@pytest.mark.parametrize(
+    "label",
+    [
+        "80-250 g. Flere varianter. Pr. kg max. v/merkøb 112.50",
+        "Vælg 5 ingredienser. 50-550 g.",
+        "380-500 g. Kan kombineres med merkøbet på frokostmarkedet.",
+        "1 kg. Pr. kg v/ merkøb 5,00. 4 poser. Pr. pose 5,-",
+    ],
+)
+def test_unconfirmed_bundle_price_is_not_a_single_item(label):
+    assert not tjek.parse(dict(AD, description=label), BOOK, DAY)
+
+
+def test_multi_buy_with_confirmed_total_and_pack_count():
+    ad = dict(
+        AD,
+        description="A 230 ml. Flere varianter. Pr. liter v/ merkøb 76,09 2 stk.",
+        unitSymbol="ml",
+        baseUnit="liter",
+        unitSizeFrom=230,
+        unitSizeTo=230,
+        pieceCountFrom=2,
+        pieceCountTo=2,
+        price=35,
+        unitPrice=76.09,
+    )
+    (row,) = tjek.parse(ad, BOOK, DAY)
+    assert (row["price"], row["qty"], row["packCount"]) == (3500, 460, 2)
+    assert not tjek.parse(dict(ad, unitSizeTo=250), BOOK, DAY)
+    assert not tjek.parse(
+        dict(ad, description="Vælg 3 saucer. 230 ml. 2 stk."), BOOK, DAY
+    )
+
+
 def test_fixed_multipack_range_and_limits():
     ad = dict(
         AD,

@@ -38,7 +38,9 @@ Each anonymous request for the index or a page of offers specifies the same fixe
 
 The importer stores a reduced index and parsed offers in `data/etilbudsavis/direct/`, reuses files for 12 hours and waits at least 1.5 seconds between requests. It honours server retry delays and replaces an edition only after its pages pass validation. An empty or foreign index leaves the previous Danish index intact.
 
-The importer checks prices in DKK and saves integer øre. Individual start and end dates use Danish local time. Where available, public and app or member prices have separate linked listings. Check the original offer for limits, participating shops and refundable deposits. A choice of pack sizes can have one price with no comparable metric quantity. Offers with only a starting price, unsupported multi-buy terms or a minimum spend are excluded. Flyer coverage does not establish a barcode, a particular flavour or stock at a branch.
+The importer checks prices in DKK and saves integer øre. Individual start and end dates use Danish local time. Where available, public and app or member prices have separate linked listings. Check the original offer for limits, participating shops and refundable deposits.
+
+A choice of pack sizes can have one price with no comparable metric quantity. For a multi-buy deal marked `v/merkøb`, PriceScout requires a confirmed count and a unit price consistent with the whole bundle. A verified offer of two 230 ml bottles for 35 kr. represents 460 ml. Offers with an unclear bundle size, only a starting price or a minimum spend are excluded. Flyer coverage does not establish a barcode, a particular flavour or stock at a branch.
 
 Direct editions take precedence over Hverdag and shopping MCP records for the same chain and publication. Equivalent print and interactive offers can share a listing when the descriptions, dates, quantities and pricing conditions agree. If one edition includes a linked regular price or a verified pack size, PriceScout keeps that version. Other feeds can still carry overlapping offers.
 
