@@ -144,6 +144,9 @@ def test_no_metadata_for_a_different_variant_or_an_ineligible_price(tmp_path):
     assert not read(tmp_path, hit(cpOffer=True), hit(storeData={}))
     for name, qty, codes in (
         ("Pepsi Max Lime", 1500, []),
+        ("Pepsi Max · Pepsi Max Lime 1.5 l · Pepsi Max Lime", 1500, []),
+        ("Pepsi Max · Lime 1.5 l", 1500, []),
+        ("Pepsi Max · Limited edition 1.5 l", 1500, []),
         ("Pepsi Max", 500, []),
         ("Pepsi Max", 1500, [OTHER]),
     ):
@@ -156,6 +159,25 @@ def test_no_metadata_for_a_different_variant_or_an_ineligible_price(tmp_path):
     assert not bilkatogo.matches_product(
         hit(brand="Brand B", name="Saltet smør"), butter, GTIN
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "details", "expected"),
+    [
+        ("Coca Cola", "Original Taste 7.92 liter", True),
+        ("Coca Cola Zero", "Sugar 24-pak 7.92 liter", True),
+        ("Coca Cola Zero", "Coca Cola Zero 7.92 liter", True),
+        ("Coca Cola Zero", "12 x 66 cl", False),
+        ("Coca Cola Zero", "Zero Lime 7.92 liter", False),
+        ("Coca Cola", "Zero Sugar 7.92 liter", False),
+        ("Coca Cola", "Limited edition 7.92 liter", False),
+        ("Coca Cola", "Classic 0.5 liter", False),
+    ],
+)
+def test_leading_name_needs_compatible_pack_details(name, details, expected):
+    row = food("bilkatogo-123", f"{name} · {details}", 8000, 7920, store="bilkatogo")
+    card = hit(name=name, brand="Coca Cola", netcontent="24 x 0.33 liter")
+    assert bilkatogo.matches_product(card, row, None) is expected
 
 
 def test_secondary_details_can_still_fill_independent_gaps(tmp_path):

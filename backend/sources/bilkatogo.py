@@ -9,9 +9,11 @@ import time
 from datetime import date
 from pathlib import Path
 
+from classification import labelled_count, pack_size
 from paths import DATA
 from photos import image_host
-from products import fold, global_code, measure
+from products import PACK, fold, global_code, measure
+from softdrinks import soft_drink
 from sources.cache import save
 
 CACHE = DATA / "bilkatogo-live.json"
@@ -134,6 +136,18 @@ def product_ean(hit):
     return None
 
 
+def drink_variant(label, row, netcontent):
+    """Check a drink qualifier using the same recognised flavours as the catalogue."""
+    candidate = {
+        "name": f"{label} · {netcontent}",
+        "qty": row["qty"],
+        "unit": row["unit"],
+    }
+    pack_size(candidate)
+    soft_drink(candidate, fold(candidate["name"]))
+    return candidate.get("drinkName")
+
+
 def matches_product(hit, row, code):
     if (
         code
@@ -144,11 +158,30 @@ def matches_product(hit, row, code):
     brand = fold(hit.get("brand") or "")
     if brand and f" {brand} " not in f" {fold(row['name'])} ":
         return False
-    # The historical importer splits comma-separated labels into components.
-    # A shorter name like "Pepsi Max" must not match "Pepsi Max Lime".
-    parts = [fold(part) for part in row["name"].split(" · ")]
+    _, count = labelled_count(row)
+    if count:
+        _, reported = labelled_count({"name": hit["name"] + " · " + hit["netcontent"]})
+        if reported and count != reported:
+            return False
+    # Historical labels normally end with the card's comma-separated title.
+    parts = row["name"].split(" · ")
+    names = [fold(part) for part in parts]
     label = [fold(part) for part in hit["name"].split(", ")]
-    return any(parts[i : i + len(label)] == label for i in range(len(parts)))
+    if names[-len(label) :] == label:
+        return True
+    # Some start with the title. A matching brand alone cannot resolve a
+    # qualifier such as Lime. Require the size and account for all extra text.
+    if names[: len(label)] != label:
+        return False
+    detail = " · ".join(parts[len(label) :])
+    if measure(detail) != (row["qty"], row["unit"]):
+        return False
+    if fold(PACK.sub(" ", detail)) in {"", fold(hit["name"])}:
+        return True
+    variant = drink_variant(hit["name"], row, hit["netcontent"])
+    return bool(variant) and variant == drink_variant(
+        row["name"], row, hit["netcontent"]
+    )
 
 
 def attach(items, chains, dates, day, path=CACHE):
