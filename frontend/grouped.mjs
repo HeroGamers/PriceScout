@@ -42,7 +42,11 @@ try {
   const search = await api(terms + "&limit=100");
   const original = search.items.find((r) => r.id === id);
   assert.equal(original.qty, 1500);
-  assert.equal(original.product_group.stores.length, 7);
+  const activeStores = new Set([
+    original.store,
+    ...offers.same_code.filter((row) => !row.stale).map((row) => row.store),
+  ]);
+  assert.deepEqual(new Set(original.product_group.stores), activeStores);
   assert.equal(original.product_group.listing_ids[0], id);
   assert.equal(original.product_group.stores[0], "rema1000");
   assert.ok(original.product_group.path.startsWith("/?product="));
@@ -74,7 +78,10 @@ try {
   const link = page.locator(
     'article a[href="' + original.product_group.path + '"]',
   );
-  assert.match(await link.innerText(), /7 butikker/);
+  assert.match(
+    await link.innerText(),
+    new RegExp(activeStores.size + " butikker"),
+  );
   const checkWidth = async (w) => {
     await page.setViewportSize({ width: w, height: 844 });
     assert.ok(
@@ -91,7 +98,9 @@ try {
   await link.click();
   const dialog = page.locator("dialog[open]");
   await dialog.locator('a[href="/?item=' + id + '"]').click();
-  const exact = dialog.getByRole("button", { name: /^Samme stregkode 6/ });
+  const exact = dialog.getByRole("button", {
+    name: new RegExp("^Samme stregkode " + offers.same_code.length),
+  });
   assert.equal(await exact.getAttribute("aria-pressed"), "true");
   await dialog
     .getByLabel("Sammenlign priser")

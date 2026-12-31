@@ -113,7 +113,7 @@ try {
   for (const [id, note] of [
     ["fotex-72937", /24 stk\. i pakken · 7,92 l i alt/],
     ["bilkatogo-110466", /tjekket på butikkens billede/],
-    ["bilkatogo-40085", /Pant for både kasse og flasker/],
+    ["bilkatogo-64802", /Pant for både kasse og flasker/],
     ["fotex-19737", /3 stk\. i pakken · 105 g i alt/],
     ["mxevent-pepsi-max-24x33cl-pant", /Bestil på forhånd/],
     ["bodyman-FP8765-4", /sælges uden dansk pant/],

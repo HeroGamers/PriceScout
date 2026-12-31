@@ -38,7 +38,7 @@ try {
   assert.equal(Math.round(item.unit_price), 9979);
   await p.goto(base + "/?item=nemlig-5024577");
   const dialog = p.locator("dialog");
-  await dialog.getByText(/430 g i alt · 240 g drænet/).waitFor();
+  await dialog.getByText("430 g i alt · 240 g drænet").waitFor();
   assert.equal(
     await dialog
       .getByRole("link", { name: /Se hos butikken/ })
@@ -64,7 +64,12 @@ try {
   await p.waitForURL(/q=Aspargessnitter/);
   await search.fill("hakket oksekød");
   await p.getByLabel("Fedt", { exact: true }).selectOption("12");
-  await p.locator("article .product").first().click();
+  // A grouped barcode overview has no link back to the product category.
+  const all = p
+    .getByRole("group", { name: "Søgeresultater" })
+    .getByRole("button", { name: /^Alle/ });
+  if (await all.isVisible()) await all.click();
+  await p.locator('article .product[href*="item="]').first().click();
   await dialog
     .getByRole("button", { name: /Alle varer · Hakket oksekød/ })
     .click();
@@ -77,7 +82,7 @@ try {
   assert.equal(tuna.weightBasis, "drained");
   assert.equal(tuna.unit_price, Math.round((tuna.price * 100000) / 105) / 100);
   await p.goto(base + tuna.product_path);
-  await dialog.getByText(/150 g i alt · 105 g drænet/).waitFor();
+  await dialog.getByText("150 g i alt · 105 g drænet").waitFor();
   const local = (await api("barcodes/5741000235782?area=kobenhavn")).items.find(
     (r) => r.store === "wolt-kobenhavn",
   );
@@ -85,7 +90,7 @@ try {
     assert.equal(local.qty, 1980);
     assert.equal(local.pieces, 6);
     await p.goto(base + local.product_path);
-    const note = dialog.getByText(/Wolt oplyser 330 ml/);
+    const note = dialog.getByText("Wolt oplyser 330 ml");
     await note.waitFor();
     assert.match(
       (await note.innerText()).replace(/\s+/g, " "),

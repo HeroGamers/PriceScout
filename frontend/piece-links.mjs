@@ -1,6 +1,7 @@
 import { skipImages } from "./test-local.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { money } from "./src/search.js";
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || "/run/current-system/sw/bin/chromium",
@@ -42,7 +43,9 @@ try {
   const count = detail.getByLabel("Antal dåser");
   await count.waitFor();
   assert.equal(await count.inputValue(), "9");
-  assert.match(await detail.innerText(), /103,95/);
+  assert.ok(
+    (await detail.innerText()).includes(money(nine.plans[0].total) + " kr."),
+  );
   assert.match(await detail.innerText(), /1 løs/);
   assert.match(await detail.innerText(), /8-pak/);
   assert.equal(await share.inputValue(), origin + nine.product_path);

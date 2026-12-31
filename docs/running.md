@@ -41,7 +41,7 @@ uv run --locked --extra agents python catalog.py --cached --preview
 uv run --locked --extra agents python catalog.py --cached
 ```
 
-The preview writes `data/preview.gz`. A successful normal build replaces `data/dk.gz` and its compact companion. While visible, the app checks the local catalogue version about every ten minutes. Press **Opdatér priser** to get new prices in place. If you have left Wi-Fi and the request fails, previously loaded prices remain available. Calendar changes hide known expired offers even without a new import.
+The preview writes `data/preview.gz`. A successful normal build replaces `data/dk.gz` and its compact companion. While visible, the app checks the local catalogue version about every ten minutes. Press **Update prices** to get new prices in place. If you have left Wi-Fi and the request fails, previously loaded prices remain available. Calendar changes hide known expired offers even without a new import.
 
 ## Verification
 
@@ -63,5 +63,7 @@ With the local service running and Chromium installed, run the shopping scenario
 (cd frontend && CHROMIUM="$(command -v chromium)" npm run test:browser)
 (cd backend && uv run --locked --extra agents python verify_agent.py)
 ```
+
+For a dated replay, set `TEST_URL` to the address of a test service using the snapshot’s observation date and set `TEST_DAY` to the same date, such as `2026-12-29`. This sets the browser clock only. The default run uses the current date. Scenarios that check Danish labels opt into Danish. The language and privacy scenarios also cover a first visit in English.
 
 Pass `TEST_URL=file:///path/to/PriceScout.html` to `node check.mjs` to exercise a generic downloaded copy with networking disabled. The personalised offline test downloads and checks its own file.
