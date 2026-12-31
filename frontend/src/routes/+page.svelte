@@ -67,6 +67,8 @@
   } from "../localApp.js";
   import { numericCode } from "../barcode.js";
   import Share from "../Share.svelte";
+  import LiveBasket from "../LiveBasket.svelte";
+  import { inviteToken } from "../liveBasket.js";
   import Branches from "../Branches.svelte";
   import { thumbnail } from "../photo.js";
   import Stores from "../Stores.svelte";
@@ -159,6 +161,15 @@
       return;
     }
     opening = "";
+    const invitation = inviteToken(location.hash);
+    if (invitation) {
+      liveInvite = invitation;
+      page = "basket";
+      q = "";
+      missingProduct = "";
+      navigation.replaceState("/", {});
+      return;
+    }
     if (location.hash === "#saved") {
       page = "saved";
       return;
@@ -291,6 +302,15 @@
     settings.member = settings.member && rule.member;
   }
   let cart = $state({});
+  let liveInvite = $state("");
+  let liveMode = $state(false);
+  function showLive(value) {
+    liveMode = !!value;
+    undoCart = null;
+    cart = value?.cart ?? restore("cart", {});
+    done = value?.done ?? restore("done", []);
+    cartLabels = value ? {} : restore("cartLabels", {});
+  }
   let fees = $state.raw({});
   let draft = $state("");
   let cartLabels = $state.raw({});
@@ -474,6 +494,7 @@
     ? "ps-offline-" + (prefs?.stamp || "base") + "-"
     : "ps-";
   const remember = (key, value) => {
+    if (liveMode && ["cart", "cartLabels", "done"].includes(key)) return true;
     try {
       localStorage.setItem(prefix + key, JSON.stringify(value));
       return true;
@@ -747,7 +768,7 @@
         remember("bookmarks", bookmarks);
       }
       version = (offline ? "" : release) || tag;
-      publicPrices = !!isPublic;
+      publicPrices = !!isPublic || !!offline;
       pending = offline;
       updateError = offline;
       if (!d.areas?.[settings.area]) settings.area = "";
@@ -1519,6 +1540,20 @@
           </button>
         {/if}
       </div>
+    {/if}
+    {#if !portable}
+      <LiveBasket
+        visible={page === "basket"}
+        {publicPrices}
+        invite={liveInvite}
+        {cart}
+        {done}
+        {index}
+        onactive={showLive}
+        ondismiss={() => (liveInvite = "")}
+      />
+    {/if}
+    {#if page === "basket"}
       {#if missing.length}<p>
           {translate("These items are excluded from the total.")}
         </p>

@@ -3251,3 +3251,56 @@ test("push uses saved matches, deduplicates hits and re-arms after a gap", async
     );
   }
 });
+
+import {
+  listItems,
+  cartState,
+  inviteToken,
+  mergeLists,
+  validSession,
+  unchanged,
+} from "./src/liveBasket.js";
+
+test("live invitations and locally resumed lists validate without interpreting other link formats", () => {
+  const token = "ef".repeat(32);
+  assert.equal(inviteToken("#live=" + token), token);
+  assert.equal(inviteToken("?live=" + token), "");
+  assert.equal(inviteToken("#live=" + token + "&extra=1"), "");
+  const pending = listItems({ "rema-1": 1, "netto-3": 2 }, ["netto-3"]);
+  const record = {
+    token,
+    revision: 2,
+    base: pending,
+    pending,
+    conflicts: ["rema-1"],
+  };
+  assert.equal(validSession(record), true);
+  assert.equal(validSession({ ...record, conflicts: ["invalid"] }), false);
+  assert.equal(
+    validSession({
+      ...record,
+      pending: { constructor: { count: 2, done: false } },
+    }),
+    false,
+  );
+  assert.equal(validSession({ ...record, owner: "missing" }), false);
+  assert.deepEqual(cartState(pending), {
+    cart: { "rema-1": 1, "netto-3": 2 },
+    done: ["netto-3"],
+  });
+});
+
+test("independent live edits merge and competing removal or quantity changes require a decision", () => {
+  const base = listItems({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 }, []);
+  const mine = listItems({ a: 2, b: 2, c: 3, d: 3, f: 7, g: 1 }, ["a"]);
+  const theirs = listItems({ a: 1, b: 2, d: 5, e: 2, f: 7, h: 1 }, ["b"]);
+  const result = mergeLists(base, mine, theirs);
+  assert.deepEqual(result.conflicts, ["d", "e"]);
+  assert.ok(
+    unchanged(
+      result.items,
+      listItems({ b: 2, a: 2, d: 3, f: 7, g: 1, h: 1 }, ["a", "b"]),
+    ),
+  );
+  assert.ok(!unchanged(result.items, mine));
+});

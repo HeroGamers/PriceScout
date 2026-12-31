@@ -62,6 +62,8 @@ def manifest(path: Path, origin: str):
 def budget(path: str) -> tuple[str, int, int]:
     if path == "/mcp":
         return "mcp", 60, 60
+    if path == "/api/v1/baskets/live":
+        return "shopping", 60, 60
     if path == "/api/v1/alerts":
         return "alerts", 20, 60
     if path == "/api/v1/checks":

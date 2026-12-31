@@ -32,6 +32,7 @@ import edge
 import flyer_history
 import insights
 import labels
+import live_basket
 import notifications
 import packs
 import photos
@@ -132,9 +133,9 @@ access.register(app, users_file, public)
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
     # Avoid reflecting a push endpoint, subscription key or device data.
-    if request.url.path.rstrip("/") == "/api/v1/alerts":
+    if request.url.path.rstrip("/") in {"/api/v1/alerts", "/api/v1/baskets/live"}:
         return JSONResponse(
-            {"detail": "Invalid notification request"},
+            {"detail": "Invalid shopping request"},
             status_code=422,
             headers={"Cache-Control": "no-store"},
         )
@@ -962,6 +963,18 @@ def check_barcode(payload: BarcodeRequest, request: Request, response: Response)
         response.status_code = 202
         response.headers["Retry-After"] = "2"
     return {**result, "stores": checks.stores()}
+
+
+@app.post("/api/v1/baskets/live", operation_id="live_basket")
+def sync_basket(request: Request, response: Response, payload: live_basket.Operation):
+    """Create, read, conditionally replace, or delete an expiring shared basket."""
+    response.headers["Cache-Control"] = "private, no-store"
+    identity = sync_store.identity(request, public)
+    if isinstance(payload, (live_basket.Create, live_basket.Change)):
+        if visibility.scope.get():
+            raise HTTPException(403, "Sharing requires the public catalogue")
+        return live_basket.operate(identity, payload, current())
+    return live_basket.operate(identity, payload)
 
 
 @app.get("/api/v1/alerts", operation_id="notification_settings")

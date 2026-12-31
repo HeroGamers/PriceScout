@@ -26,7 +26,7 @@ Prices come from retailer catalogues, flyers and other published sources. Covera
 
 For selected BilkaToGo products, PriceScout reads the barcode and photo from the retailer’s own product card. The price applies to online shopping. [See how barcode matches are checked](docs/local-api.md#stores-and-flyer-matches).
 
-Searches against the loaded catalogue, saved items and baskets work on your device. Enable [price notifications](docs/shopping.md#watch-a-price-across-stores) under **Saved** to hear about matches after a refresh, even when the app is closed. You can [install PriceScout, keep public prices up to date offline or download a standalone copy](docs/shopping.md#take-it-shopping). PriceScout uses no advertising or visitor analytics. See [privacy and external lookups](docs/shopping.md#privacy).
+Searches against the loaded catalogue, saved items and baskets work on your device. Choose [Shop together](docs/shopping.md#shop-together) in your basket to share a live copy with another shopper. Enable [price notifications](docs/shopping.md#watch-a-price-across-stores) under **Saved** to hear about matches after a refresh, even when the app is closed. You can [install PriceScout, keep public prices up to date offline or download a standalone copy](docs/shopping.md#take-it-shopping). PriceScout uses no advertising or visitor analytics. See [privacy and external lookups](docs/shopping.md#privacy).
 
 ## Connect an AI assistant
 

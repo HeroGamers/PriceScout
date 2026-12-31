@@ -66,6 +66,14 @@ If a shop shows **3 / 4 items**, select it to see which price is missing. PriceS
 
 Select a row to check products, quantities and costs by store. Fees count once per shop and known deposits appear separately. Checked purchases stay in your basket and only the remaining items need stops. **Use this basket** applies your choice. **Undo** restores the previous basket. The comparison works on your device, including in an offline copy.
 
+## Shop together
+
+Choose **Basket → Shop together → Start live basket** on the public catalogue. Use **Share link** in the live section to invite someone. The person opening the link must choose **Join live basket** before loading the list. Keep the link private. Anyone with the link can see and edit quantities and check marks. **Share** in the basket heading still sends a one-time copy.
+
+While the live basket is active, adding a product from Search updates it too. Open tabs check every six seconds while visible. Edits retry when you reconnect. If you both change the same line differently, choose **Mine** or **Shared** to continue. Each shopper sees prices for their own selected stores.
+
+**Leave live basket** restores your personal basket. **Stop sharing** on the creator’s device deletes the server copy and disables the link for everyone. PriceScout stores only public item IDs, counts, check marks and access metadata for up to 100 lines. Access expires 30 days after the last edit. The link, edits and creator control stay in your browser until you leave. Clearing site data removes those controls on that device.
+
 ## From a shopping list to a basket
 
 Try **Basket → Price a list**. Enter up to 30 lines or try the sample list. For example, paste the following.

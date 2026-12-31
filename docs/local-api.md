@@ -214,6 +214,15 @@ The response separates nationwide `items` from reference-store `branches`, with 
 
 A pending lookup may return 202 with `Retry-After`. The result reports `indexed`, `found`, `no_match`, `pending`, `busy`, `unsupported` or `unavailable`. There is no client-supplied source URL or forced refresh. See [the collection notes](local-beta.md) for the budgets. A verified miss says nothing about unindexed sellers.
 
+## Live baskets
+
+`POST /api/v1/baskets/live` accepts a JSON request and the `X-PriceScout-Token` header. Create the invitation token locally with 32 random bytes encoded as lowercase hex. Share the token only via a private invitation fragment `/#live=…`. All participants can edit. Keep the separate creator key off the link. Responses use private, no-store caching.
+
+- `{"action":"create","items":{"rema1000-211240":{"count":2,"done":false}}}` returns the complete map, `revision` 1, an expiry timestamp in Unix seconds and a one-time `owner` key.
+- `{"action":"read"}` returns the map, revision and expiry. A missing, expired or deleted basket returns 404.
+- `{"action":"change","revision":1,"items":{}}` replaces the map conditionally. On 409, read again and reconcile before retrying. Up to 100 lines with integer counts from 1 to 999 are allowed. Additions and increases use the public catalogue and respect purchase limits.
+- `{"action":"delete","owner":"…"}` revokes the link immediately. A basket expires 30 days after its last write. Neither the invitation nor the creator key is stored in clear text on the server.
+
 ## Optional price notifications
 
 `GET /api/v1/alerts` reports availability and, when enabled, the public application key for PushManager. A user gesture and permission are required. The site sends `POST /api/v1/alerts` with a random device secret in `X-PriceScout-Token` (64 lowercase hexadecimal characters). Keep it out of query strings and logs. A registration contains the browser's `subscription` (endpoint and keys), and `preferences` (language, selected stores, area, channel, membership, up to 100 target listing prices in øre and 20 watched searches). To revoke, send `{"enabled":false}` with the same header. This is separate from bearer-token and cookie authentication.
