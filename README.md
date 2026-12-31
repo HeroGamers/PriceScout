@@ -15,7 +15,7 @@ Free to use, with no paid rankings or account required for public prices. The in
 
 | Shopping question | Where to start |
 | --- | --- |
-| Who sells this exact pack? | Search [Pepsi Max](https://pricescout.herogamers.dev/?q=Pepsi%20Max) or scan a barcode. Open a grouped result to compare stores and price history. |
+| Who sells this exact pack? | Search [Pepsi Max](https://pricescout.herogamers.dev/?q=Pepsi%20Max) or scan a barcode. Choose **Check missing stores** to look up selected sellers, including branch prices for Bilka and Netto. Open a grouped result to compare stores and price history. |
 | Which brand gives me the most for my money? | Search [minced beef](https://pricescout.herogamers.dev/?q=minced%20beef) or [hakket oksekød](https://pricescout.herogamers.dev/?q=hakket%20oksek%C3%B8d), set a maximum fat percentage and sort by price per kg. |
 | Are singles cheaper than a multipack? | Try [8 Monster Original](https://pricescout.herogamers.dev/?q=8%20Monster%20Original). Compare whole packs and loose cans, with refundable deposits shown separately. |
 | Should I wait for a sale? | Check [upcoming offers and historical lows](docs/shopping.md#best-offers-right-now), or [watch a search](docs/shopping.md#watch-a-price-across-stores) for your target price. |

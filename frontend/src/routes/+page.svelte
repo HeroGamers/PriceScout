@@ -508,6 +508,7 @@
     loadCommunity(portable)
       .then((data) => (community = data))
       .catch(() => {});
+    autoCheck = !portable && restore("auto-check", false) === true;
     photos = restore("photos", true) !== false;
     saved = restore("saved", []);
     checks = cleanChecks(restore("checks", []));
@@ -1153,6 +1154,19 @@
     q = text;
     if (!portable) navigation.replaceState(searchPath(), {});
   }
+  let autoCheck = $state(false);
+  let scanCount = $state(0);
+  let pendingScan = "";
+  function scanSearch(text) {
+    pendingScan = autoCheck && !portable ? text : "";
+    scanCount++;
+    search(text);
+  }
+  function takeScan(code) {
+    const run = !!pendingScan && code === pendingScan;
+    pendingScan = "";
+    return run;
+  }
   async function camera() {
     scanError = "";
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -1168,7 +1182,7 @@
         (r, e, c) => {
           if (r && numericCode(r.getText())) {
             c.stop();
-            search(r.getText());
+            scanSearch(r.getText());
           }
         },
       );
@@ -1185,7 +1199,7 @@
       const { BrowserMultiFormatReader } = await import("@zxing/browser");
       const r = await new BrowserMultiFormatReader().decodeFromImageUrl(url);
       if (!numericCode(r.getText())) throw Error();
-      search(r.getText());
+      scanSearch(r.getText());
     } catch {
       scanError = "Could not read the code. Try moving closer.";
     } finally {
@@ -1941,10 +1955,13 @@
           {date(data.day)}
         </p>{/if}
       {#if scanned && page === "search" && !showUpcoming}
-        {#key scanned}
+        {#key scanned + "-" + scanCount}
           <BarcodeLookup
             code={scanned}
-            found={!!byCode.get(codeKey(scanned))?.length}
+            indexed={byCode.get(codeKey(scanned)) || []}
+            {stores}
+            {takeScan}
+            channel={settings.channel}
             locations={Object.entries(data.areas || {}).filter(
               ([key]) =>
                 key !== settings.area &&
@@ -2686,7 +2703,7 @@
           scanError = "Enter 8, 12, 13 or 14 digits.";
           return;
         }
-        search(manual.trim());
+        scanSearch(manual.trim());
       }}
     >
       <input
@@ -2703,6 +2720,24 @@
         "Searching indexed barcodes. Some stores omit barcodes. Photos stay on your device. You can request an external lookup for missing items.",
       )}
     </p>
+    {#if !portable}
+      <label class="auto-check">
+        <input
+          type="checkbox"
+          checked={autoCheck}
+          onchange={(e) => {
+            autoCheck = e.currentTarget.checked;
+            remember("auto-check", autoCheck);
+          }}
+        />
+        {translate("Check missing stores after a scan")}
+      </label>
+      <p>
+        {translate(
+          "After a scan or manual entry here, PriceScout can send the barcode to Madpris, REMA 1000 and Salling. Search stays local.",
+        )}
+      </p>
+    {/if}
   {:else if selected && overview && products.get(overview)}
     <ProductOverview
       rows={products.get(overview)}

@@ -889,6 +889,19 @@ def previous_prices(
 class BarcodeRequest(planner.Request):
     refresh: bool = False
     code: str = Field(min_length=8, max_length=14)
+    stores: list[planner.StoreID] | None = Field(
+        default=None, min_length=1, max_length=128
+    )
+
+
+@app.get("/api/v1/checks/sources", operation_id="barcode_sources")
+def barcode_sources():
+    """Public seller coverage for voluntary live lookups. Does not contact a retailer."""
+    return {
+        "stores": checks.stores(),
+        "branches": checks.salling_scan.BRANCHES,
+        "sources": {k: sorted(v) for k, v in checks.providers().items()},
+    }
 
 
 @app.get("/api/v1/discoveries", operation_id="recent_discoveries")
@@ -904,7 +917,7 @@ def discoveries():
 
 @app.post("/api/v1/checks", operation_id="check_missing_barcode")
 def check_barcode(payload: BarcodeRequest, request: Request, response: Response):
-    """Check an exact barcode via Madpris and REMA. Refresh includes missing sellers and respects the shared cache."""
+    """Check uncovered sellers for an exact barcode. A store selection or refresh includes partial hits."""
     origin = request.headers.get("origin")
     if origin and origin != (public or f"{request.url.scheme}://{request.url.netloc}"):
         raise HTTPException(403, "Cross-origin checks disabled")
@@ -915,7 +928,7 @@ def check_barcode(payload: BarcodeRequest, request: Request, response: Response)
     known = [
         r for r in index.codes.get(payload.code.zfill(14), ()) if not r.get("upcoming")
     ]
-    if known and not payload.refresh:
+    if known and not payload.refresh and payload.stores is None:
         return {
             "status": "indexed",
             "items": [index.render(row, history=True) for row in known],
@@ -926,7 +939,9 @@ def check_barcode(payload: BarcodeRequest, request: Request, response: Response)
     if not global_code(payload.code):
         raise HTTPException(422, "Retailer-local code cannot be checked across sellers")
     with httpx.Client(timeout=10) as client:
-        result = checks.lookup(payload.code, client)
+        result = checks.missing(
+            index, payload.code, payload.stores or checks.stores(), client
+        )
     if result["status"] == "pending":
         response.status_code = 202
         response.headers["Retry-After"] = "2"

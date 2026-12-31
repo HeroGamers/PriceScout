@@ -15,6 +15,7 @@ GTIN = "5060337502290"
 @pytest.fixture(autouse=True)
 def offline_rema(monkeypatch):
     monkeypatch.setattr(checks.rema, "by_barcode", lambda *args: None)
+    monkeypatch.setattr(checks.salling_scan, "by_barcode", lambda *args: None)
 
 
 def product(code=GTIN, **overrides):
@@ -158,3 +159,173 @@ def test_lookup_accepted_while_export_is_being_written(tmp_path, monkeypatch):
     after = main.snapshot(export.stat().st_mtime_ns, day, marker)
     assert len(after.barcode(GTIN)) == 1
     main.snapshot.cache_clear()
+
+
+def test_scanner_checks_only_uncovered_selected_sellers(monkeypatch, tmp_path):
+    from market import Market
+
+    day = "2026-12-27"
+    index = Market(
+        {
+            "stores": {
+                "rema1000": "REMA 1000",
+                "netto": "Netto",
+                "bilkatogo": "BilkaToGo",
+            },
+            "day": day,
+            "dates": {"rema1000": day, "netto": "2026-12-18"},
+            "items": [
+                {
+                    "id": name,
+                    "store": name,
+                    "codes": [GTIN],
+                    "price": 1100,
+                    "name": "Water",
+                    "unit": "ml",
+                    "qty": 500,
+                }
+                for name in ("rema1000", "netto")
+            ],
+        }
+    )
+    calls = []
+
+    def find(*args, **kwargs):
+        calls.append("madpris")
+        return {"stores": [product(store="Netto"), product()]}
+
+    monkeypatch.setattr(madpris, "get", find)
+    monkeypatch.setattr(checks.rema, "by_barcode", lambda *a: calls.append("rema1000"))
+    for _ in range(10):
+        result = checks.missing(
+            index, GTIN, ["rema1000"], None, cache=tmp_path, now=NOW
+        )
+        assert result["status"] == "indexed"
+    assert not calls
+    result = checks.missing(
+        index, GTIN, ["rema1000", "netto", "other"], None, cache=tmp_path, now=NOW
+    )
+    assert calls == ["madpris"]
+    assert result["coverage"] == {
+        "rema1000": "indexed",
+        "netto": "found",
+        "other": "unsupported",
+    }
+    assert [r["store"] for r in result["items"]] == ["netto"]
+    result = checks.missing(index, GTIN, ["bilkatogo"], None, cache=tmp_path, now=NOW)
+    assert result["cached"] and calls == ["madpris"]
+    assert result["coverage"] == {"bilkatogo": "found"}
+
+
+def test_per_source_lease_retries_only_the_failed_source(tmp_path, monkeypatch):
+    calls = []
+
+    def find(*args, **kwargs):
+        calls.append("madpris")
+        return {"stores": [product()]}
+
+    def direct(*args):
+        calls.append("rema")
+        raise httpx.ReadTimeout("too slow")
+
+    monkeypatch.setattr(madpris, "get", find)
+    monkeypatch.setattr(checks.rema, "by_barcode", direct)
+    result = checks.lookup(GTIN, None, cache=tmp_path, now=NOW)
+    assert result["status"] == "found"
+    assert result["sources"]["rema1000"]["status"] == "unavailable"
+    assert result["sources"]["madpris"]["status"] == "found"
+    checks.lookup(GTIN, None, cache=tmp_path, now=NOW + 901)
+    assert calls.count("rema") == 2 and calls.count("madpris") == 1
+    assert len(checks.additions("2026-12-27", tmp_path)) == 1
+
+
+def test_http_date_backoff_never_shortens_an_existing_pause(tmp_path, monkeypatch):
+    from email.utils import formatdate
+
+    monkeypatch.setattr(madpris.time, "time", lambda: NOW)
+    madpris.reserve(tmp_path, "barcode", NOW, 1)
+    madpris.pause(
+        tmp_path,
+        httpx.Response(
+            429, headers={"Retry-After": formatdate(NOW + 7200, usegmt=True)}
+        ),
+    )
+    madpris.pause(tmp_path, httpx.Response(429, headers={"Retry-After": "60"}))
+    with pytest.raises(madpris.QuotaReached):
+        madpris.reserve(tmp_path, "barcode", NOW + 7000, 1)
+
+
+def test_checks_api_handles_missing_selected_stores_without_contacting_others(
+    tmp_path, monkeypatch
+):
+    from fastapi.testclient import TestClient
+
+    import main
+    from market import Market
+
+    day = "2026-12-27"
+    index = Market(
+        {
+            "stores": {"rema1000": "REMA 1000"},
+            "dates": {"rema1000": day},
+            "day": day,
+            "items": [
+                {
+                    "id": "test",
+                    "store": "rema1000",
+                    "name": "Test",
+                    "codes": [GTIN],
+                    "price": 1100,
+                    "qty": 500,
+                    "unit": "ml",
+                    "h": [["20261227", 1100]],
+                }
+            ],
+        }
+    )
+    monkeypatch.setattr(main, "current", lambda: index)
+    original = checks.missing
+    monkeypatch.setattr(
+        checks, "missing", lambda *a: original(*a, cache=tmp_path, now=NOW)
+    )
+    requested = []
+
+    def scanner(client, code, day, cache, source):
+        requested.append(source)
+        return checks.salling_scan.parse(
+            {"instore": {"ean": code, "name": "Demo", "price": 3}}, code, source, day
+        )
+
+    monkeypatch.setattr(checks.salling_scan, "by_barcode", scanner)
+
+    def no_other(*args, **kwargs):
+        pytest.fail("Unexpected external request")
+
+    monkeypatch.setattr(madpris, "get", no_other)
+    monkeypatch.setattr(checks.rema, "by_barcode", no_other)
+    client = TestClient(main.app)
+    assert client.get("/api/v1/checks/sources").json()["stores"]["bilka"] == "Bilka"
+    url = "/api/v1/checks"
+    assert client.post(url, json={"code": GTIN}).json()["status"] == "indexed"
+    assert client.post(url, json={"code": GTIN, "stores": []}).status_code == 422
+    assert (
+        client.post(
+            url, json={"code": GTIN, "stores": ["bilka"], "storeId": 7339}
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            url,
+            json={"code": GTIN, "stores": ["bilka"]},
+            headers={"Origin": "https://other.invalid"},
+        ).status_code
+        == 403
+    )
+    result = client.post(url, json={"code": GTIN, "stores": ["bilka", "rema1000"]})
+    assert result.status_code == 200 and result.json()["coverage"] == {
+        "bilka": "found",
+        "rema1000": "indexed",
+    }
+    assert not result.json()["items"] and result.json()["branches"][0]["price"] == 300
+    assert requested == ["salling-5253"]

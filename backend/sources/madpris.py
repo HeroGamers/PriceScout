@@ -9,6 +9,7 @@ import sqlite3
 import time
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import httpx
@@ -101,12 +102,21 @@ def pause(cache, response):
     now = time.time()
     reset = response.headers.get("X-RateLimit-Reset", "")
     retry = response.headers.get("Retry-After", "")
-    until = max(
-        float(reset) if reset.isdigit() else 0,
-        now + (int(retry) if retry.isdigit() else 900),
-    )
+    try:
+        retry_at = (
+            now + int(retry)
+            if retry.isdigit()
+            else parsedate_to_datetime(retry).timestamp()
+        )
+    except (ValueError, TypeError, OverflowError, OSError):
+        retry_at = now + 900
+    until = max(float(reset) if reset.isdigit() else 0, retry_at)
     with closing(sqlite3.connect(cache / "budget.sqlite")) as db, db:
-        db.execute("INSERT OR REPLACE INTO throttle VALUES('madpris',?)", (until,))
+        db.execute(
+            """INSERT INTO throttle VALUES('madpris',?) ON CONFLICT(source)
+               DO UPDATE SET until=MAX(throttle.until,excluded.until)""",
+            (until,),
+        )
 
 
 def get(client: httpx.Client, resource: str, params: dict, *, cache: Path = CACHE):

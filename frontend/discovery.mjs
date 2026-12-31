@@ -13,7 +13,7 @@ try {
   });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
-  p.setDefaultTimeout(14000);
+  p.setDefaultTimeout(40000);
   await skipImages(p);
   let calls = 0;
   const code = "5701234567899";
@@ -38,7 +38,10 @@ try {
   await p.route("**/api/v1/checks", async (route) => {
     calls++;
     assert.equal(route.request().method(), "POST");
-    assert.deepEqual(route.request().postDataJSON(), { code });
+    const body = route.request().postDataJSON();
+    assert.equal(body.code, code);
+    assert.ok(body.stores.includes("netto") && body.stores.includes("bilka"));
+    assert.deepEqual(Object.keys(body).sort(), ["code", "stores"]);
     await route.fulfill({ json: data });
   });
   await p.route("**/api/v1/discoveries", (route) =>
@@ -73,6 +76,87 @@ try {
   assert.deepEqual(errors, []);
   console.log(
     "Explicit barcode discovery, invalid and local codes, shared discovered item passed",
+  );
+  const other = await browser.newPage({
+    viewport: { width: 1280, height: 840 },
+    colorScheme: "dark",
+  });
+  await skipImages(other, "en");
+  other.on("pageerror", (e) => errors.push(e.message));
+  await other.addInitScript(() => {
+    localStorage.setItem("ps-stores", JSON.stringify(["bilka", "netto"]));
+    localStorage.setItem("ps-all-stores", "false");
+  });
+  const scans = [];
+  await other.route("**/api/v1/discoveries", (r) =>
+    r.fulfill({
+      json: {
+        stores: { rema1000: "REMA 1000" },
+        items: [
+          {
+            ...data.items[0],
+            sourceDay: new Date().toISOString().slice(0, 10),
+            store: "rema1000",
+            id: "rema1000-demo",
+          },
+        ],
+      },
+    }),
+  );
+  await other.route("**/api/v1/checks", async (route) => {
+    const body = route.request().postDataJSON();
+    scans.push(body);
+    await route.fulfill({
+      json: {
+        status: "found",
+        coverage: { netto: "found", bilka: "no_match" },
+        branches: [
+          {
+            branch: "Netto · 7339",
+            name: "Testvare",
+            price: 689,
+            qty: 330,
+            unit: "ml",
+            sourceDay: "2026-12-31",
+            depositRequired: true,
+          },
+        ],
+        items: [],
+        scheduled: false,
+      },
+    });
+  });
+  await other.goto(base + "/?q=" + code);
+  await other.getByText("Item found outside your filters.").waitFor();
+  await other.getByRole("button", { name: "Check missing stores" }).waitFor();
+  assert.equal(scans.length, 0);
+  await other
+    .getByRole("button", { name: "Scan", exact: true })
+    .first()
+    .click();
+  await other.getByLabel("Check missing stores after a scan").check();
+  await other.locator("dialog input[inputmode]").fill(code);
+  await other.locator("dialog input[inputmode]").press("Enter");
+  await other.getByText("Netto · 7339").first().waitFor();
+  assert.deepEqual(scans, [
+    { code, refresh: true, stores: ["bilka", "netto"] },
+  ]);
+  await other.getByText("Plus deposit", { exact: true }).first().waitFor();
+  assert.equal(await other.locator("article").count(), 0);
+  assert.equal(
+    await other.evaluate(() => document.body.scrollWidth <= innerWidth),
+    true,
+  );
+  if (process.env.SHOTS)
+    await other.screenshot({
+      path: process.env.SHOTS + "/barcode-desktop.png",
+    });
+  await other.reload();
+  await other.getByRole("button", { name: "Check missing stores" }).waitFor();
+  assert.equal(scans.length, 1);
+  assert.deepEqual(errors, []);
+  console.log(
+    "Hidden matches, manual scans, branch scope and no lookups on deep links passed",
   );
 } finally {
   await browser.close();

@@ -6,6 +6,9 @@ PriceScout opens in English. Use the language selector beside **DK** to choose *
 
 ## Search and compare
 
+- **Scan** works with the camera, a photo or a typed number. PriceScout checks the catalogue first. Choose **Check missing stores** to try selected shops without a fresh exact barcode. You can turn on **Check missing stores after a scan** inside the scanner. Ordinary search, shared links and invalid or store-local numbers never start a retailer request.
+- **Store results** distinguishes a missing price from a failed lookup. The Bilka and Netto reference shops are labelled by branch number. Their prices appear only in the scan result. A deposit flag without an amount is shown separately. Confirm the price and availability at your own branch.
+
 - Search **Pepsi Max**, choose **Original** and **1,5 l**, then open a bottle. Choose **Same barcode** under **Other prices** to filter both current and upcoming comparisons. Choose **All** to bring back name and size suggestions. A flyer may cover several variants. **Show all** expands the list.
 - Choose **Grouped** in search to group the same pack across stores. Open the cheapest result to compare prices for that barcode. **All** brings back individual listings. The browser remembers the choice.
 - Search **sukkerfri cola** or **energidrikke** and sort by **Kg / litre** to compare brands. Be more specific for a pack calculation. Try **24 dåser Coke Zero**, **6 Faxe Kondi 0 kalorier**, **8 Monster Original** or **9 Red Bull**. **Share pack prices** shares the individual drink count, size and optional packaging choice.

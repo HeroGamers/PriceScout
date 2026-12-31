@@ -11,6 +11,7 @@ import {
 } from "./src/basket.js";
 import { compareBasket } from "./src/basketComparison.js";
 import test from "node:test";
+import { missingStores } from "./src/barcode.js";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import danish from "./src/da.json" with { type: "json" };
@@ -3148,4 +3149,33 @@ test("Only complete anonymous catalogues can replace the last offline copy", asy
     if (previous) globalThis.caches = previous;
     else delete globalThis.caches;
   }
+});
+test("scans check missing active sellers and keep online and branch offers separate", () => {
+  const sources = {
+    bilka: "Bilka",
+    bilkatogo: "BilkaToGo",
+    netto: "Netto",
+    rema1000: "REMA",
+    lidl: "Lidl",
+    fotex: "Føtex",
+  };
+  const selected = [...Object.keys(sources), "unsupported"];
+  const indexed = [
+    { store: "bilkatogo" },
+    { store: "netto", stale: true },
+    { store: "rema1000", member: true },
+    { store: "lidl", area: "aarhus" },
+    { store: "fotex", upcoming: true },
+  ];
+  const check = (channel) =>
+    missingStores(sources, indexed, selected, ["bilkatogo"], channel);
+  assert.deepEqual(check("online"), []);
+  assert.deepEqual(check("store"), [
+    "bilka",
+    "netto",
+    "rema1000",
+    "lidl",
+    "fotex",
+  ]);
+  assert.deepEqual(check("all"), check("store"));
 });

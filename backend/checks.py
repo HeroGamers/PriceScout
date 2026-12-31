@@ -3,6 +3,7 @@
 import json
 import sqlite3
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -13,7 +14,7 @@ import httpx
 
 from products import enrich, global_code
 from snapshot import changes
-from sources import madpris, rema, supplement
+from sources import madpris, rema, salling_scan, supplement
 
 CACHE = madpris.CACHE
 ZONE = ZoneInfo("Europe/Copenhagen")
@@ -65,6 +66,7 @@ def eligible(rows, day):
 
 def stores():
     return {v: k for k, v in madpris.STORES.items()} | {
+        "bilka": "Bilka",
         "bilkatogo": "BilkaToGo",
         "rema1000": "REMA 1000",
         "spar": "SPAR",
@@ -116,26 +118,52 @@ def parse_response(payload, code, day):
     return rows
 
 
-def claim(code, now, cache):
-    key = global_code(code)
-    if not key:
+def providers():
+    """Only enable adapters that can verify an individual seller's exact GTIN."""
+    return {
+        "madpris": set(madpris.STORES.values()),
+        "rema1000": {"rema1000"},
+        **{key: {info["store"]} for key, info in salling_scan.BRANCHES.items()},
+    }
+
+
+def claim(code, now, cache, sources):
+    gtin = global_code(code)
+    if not gtin:
         raise ValueError("A valid unrestricted GTIN is required")
+    claims = {}
     with closing(database(cache)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         db.execute(
-            "DELETE FROM lookups WHERE attempted<? AND payload='[]' AND (misses=0 OR misses>=3)",
+            """DELETE FROM lookups WHERE attempted<? AND
+               (key LIKE 'salling-%' OR (payload='[]' AND (misses=0 OR misses>=3)))""",
             (now - 86400,),
         )
-        old = db.execute("SELECT * FROM lookups WHERE key=?", (key,)).fetchone()
-        if old and old["until"] > now:
-            return "", old
-        token = uuid4().hex
-        db.execute(
-            """INSERT INTO lookups(key,code,state,until,token,attempted) VALUES(?,?,'pending',?,?,?)
-        ON CONFLICT(key) DO UPDATE SET state='pending',until=excluded.until,token=excluded.token,attempted=excluded.attempted""",
-            (key, code, now + LEASE, token, now),
-        )
-    return token, old
+        for source in sources:
+            # Preserve the old shared cache as a Madpris observation. Independent
+            # retailer checks can now succeed or back off without hiding each other.
+            key = gtin if source == "madpris" else f"{source}:{gtin}"
+            old = db.execute("SELECT * FROM lookups WHERE key=?", (key,)).fetchone()
+            if (
+                old
+                and old["until"] > now
+                and not (
+                    source in salling_scan.BRANCHES
+                    and old["state"] == "found"
+                    and datetime.fromtimestamp(old["attempted"], ZONE).date()
+                    != datetime.fromtimestamp(now, ZONE).date()
+                )
+            ):
+                claims[source] = (key, "", old)
+                continue
+            token = uuid4().hex
+            db.execute(
+                """INSERT INTO lookups(key,code,state,until,token,attempted) VALUES(?,?,'pending',?,?,?)
+                ON CONFLICT(key) DO UPDATE SET state='pending',until=excluded.until,token=excluded.token,attempted=excluded.attempted""",
+                (key, code, now + LEASE, token, now),
+            )
+            claims[source] = (key, token, old)
+    return claims
 
 
 def response(state, raw, day, reuse):
@@ -147,51 +175,57 @@ def response(state, raw, day, reuse):
     }
 
 
-def lookup(code, client, *, cache=CACHE, now=None):
-    """Only the lease owner may call the source or publish its result."""
-    start = time.time() if now is None else now
-    day = datetime.fromtimestamp(start, ZONE).date().isoformat()
-    token, previous = claim(code, start, cache)
+def fetch_source(source, code, client, day, cache):
+    if source == "madpris":
+        payload = madpris.get(client, "product-by-ean", {"ean": code}, cache=cache)
+        return parse_response(payload, code, day), bool(payload)
+    if source == "rema1000":
+        row = rema.by_barcode(client, code, day, cache)
+        if (
+            row
+            and row["store"] == source
+            and {global_code(c) for c in row["codes"]} == {global_code(code)}
+        ):
+            enrich([row])
+            return [row], True
+        return [], False
+    if source in salling_scan.BRANCHES:
+        row = salling_scan.by_barcode(client, code, day, cache, source)
+        return ([row], True) if row else ([], False)
+    raise ValueError("Unsupported source")
+
+
+def check_source(source, code, client, day, cache, now, lease):
+    key, token, previous = lease
     old = json.loads(previous["payload"]) if previous else []
+    if source in salling_scan.BRANCHES and token:
+        # Never pass off a cached branch price after a timeout or day change.
+        old = []
     if not token:
         return response(previous["state"], old, day, True)
     misses = previous["misses"] if previous else 0
-    result = []
-    failures = (
+    try:
+        result, related = fetch_source(source, code, client, day, cache)
+    except madpris.QuotaReached:
+        state, ttl, result = "busy", MISS, old
+    except (
         httpx.HTTPError,
         KeyError,
         ValueError,
         TypeError,
         AttributeError,
         ArithmeticError,
-    )
-    error = ""
-    payload = None
-    try:
-        payload = madpris.get(client, "product-by-ean", {"ean": code}, cache=cache)
-        result = parse_response(payload, code, day)
-    except madpris.QuotaReached:
-        error = "busy"
-    except failures:
-        error = "unavailable"
-    try:
-        direct = rema.by_barcode(client, code, day, cache)
-        if direct:
-            enrich([direct])
-            result = [row for row in result if row["store"] != "rema1000"] + [direct]
-    except madpris.QuotaReached:
-        error = "busy"
-    except failures:
-        error = "unavailable"
-    if result:
-        state, ttl, misses = "found", HOUR, 0
-    elif error:
-        state, ttl, result = error, MISS, old
+        OSError,
+    ):
+        state, ttl, result = "unavailable", MISS, old
     else:
-        state = "no_match"
-        ttl = GAP if payload or old or misses else UNKNOWN
-        if old or misses:
-            misses += 1
+        if result:
+            state, ttl, misses = "found", HOUR, 0
+        else:
+            state = "no_match"
+            ttl = GAP if related or old or misses else UNKNOWN
+            if old or misses:
+                misses += 1
     finished = time.time() if now is None else now
     with closing(database(cache)) as db, db:
         update = db.execute(
@@ -201,15 +235,138 @@ def lookup(code, client, *, cache=CACHE, now=None):
                 finished + ttl,
                 json.dumps(result, ensure_ascii=False),
                 misses,
-                global_code(code),
+                key,
                 token,
             ),
         )
         if not update.rowcount:
             return response("pending", [], day, True)
-    if result != old:
+    if result != old and source not in salling_scan.BRANCHES:
         (cache / "checks.version").touch()
     return response(state, result, day, False)
+
+
+def merged(rows):
+    # For equal dates use a direct observation ahead of the aggregated one.
+    best = {}
+    for row in rows:
+        key = row["store"], row["codes"][0].zfill(14)
+        old = best.get(key)
+        if not old or (row["sourceDay"], row.get("source") != "madpris") > (
+            old["sourceDay"],
+            old.get("source") != "madpris",
+        ):
+            best[key] = row
+    return list(best.values())
+
+
+def lookup(code, client, *, cache=CACHE, now=None, wanted=None, sources=None):
+    """Claim one lease per provider and GTIN, independently of the shopper's store list."""
+    start = time.time() if now is None else now
+    day = datetime.fromtimestamp(start, ZONE).date().isoformat()
+    wanted = set(stores()) if wanted is None else set(wanted)
+    relevant = {
+        name: shops & wanted
+        for name, shops in providers().items()
+        if shops & wanted and (sources is None or name in sources)
+    }
+    if not relevant:
+        return {
+            **response("unsupported", [], day, True),
+            "sources": {},
+            "coverage": dict.fromkeys(wanted, "unsupported"),
+        }
+    claims = claim(code, start, cache, relevant)
+
+    def check(name):
+        return check_source(name, code, client, day, cache, now, claims[name])
+
+    if len(claims) > 1 and any(token for _, token, _ in claims.values()):
+        with ThreadPoolExecutor(max_workers=min(4, len(claims))) as pool:
+            results = dict(zip(claims, pool.map(check, claims)))
+    else:
+        results = {name: check(name) for name in claims}
+    rows = merged(
+        row
+        for s, r in results.items()
+        if s not in salling_scan.BRANCHES
+        for row in r["items"]
+        if row["store"] in wanted
+    )
+    branches = [
+        row
+        for s, r in results.items()
+        if s in salling_scan.BRANCHES
+        for row in r["items"]
+        if row["store"] in wanted and row["sourceDay"] == day
+    ]
+    coverage = {}
+    for store in sorted(wanted):
+        matched = []
+        for source, shops in relevant.items():
+            if store not in shops:
+                continue
+            result = results[source]
+            state = result["status"]
+            if state == "found" and not any(
+                r["store"] == store for r in result["items"]
+            ):
+                state = "no_match"
+            matched.append(state)
+        coverage[store] = priority(matched)
+    return {
+        "status": priority(coverage.values()),
+        "items": rows,
+        "branches": branches,
+        "cached": all(r["cached"] for r in results.values()),
+        "scheduled": bool(rows),
+        "sources": {
+            s: {"status": r["status"], "cached": r["cached"]}
+            for s, r in results.items()
+        },
+        "coverage": coverage,
+    }
+
+
+def priority(states):
+    for status in ("pending", "found", "busy", "unavailable", "no_match"):
+        if status in states:
+            return status
+    return "unsupported"
+
+
+def missing(index, code, selected, client, *, cache=CACHE, now=None):
+    """A fresh hit at another shop never prevents a requested lookup."""
+    selected = set(selected)
+    covered = {
+        row["store"]
+        for row in index.barcode(code)
+        if row["store"] in selected
+        and not index.stale(row)
+        and not row.get("area")
+        and not row.get("member")
+    }
+    result: dict
+    if covered == selected:
+        result = {
+            **response("indexed", [], index.day, True),
+            "sources": {},
+            "coverage": {},
+        }
+    else:
+        result = lookup(code, client, cache=cache, now=now, wanted=selected - covered)
+    # Another scanner may have completed the request while this client
+    # polled. Return its now-indexed match to clients with an older snapshot.
+    result["items"].extend(
+        index.render(r, history=True)
+        for r in index.barcode(code)
+        if r["store"] in covered
+        and r.get("codeSource") == "checked"
+        and not index.stale(r)
+    )
+    result["scheduled"] = bool(result["items"])
+    result["coverage"].update(dict.fromkeys(sorted(covered), "indexed"))
+    return result
 
 
 def pending_codes(cache=CACHE, now=None):
@@ -221,8 +378,8 @@ def pending_codes(cache=CACHE, now=None):
             r["code"]
             for r in db.execute(
                 """SELECT code FROM lookups
-            WHERE (payload!='[]' OR misses BETWEEN 1 AND 2) AND until<=? AND attempted<=?
-            ORDER BY attempted LIMIT ?""",
+            WHERE key NOT LIKE 'salling-%' AND (payload!='[]' OR misses BETWEEN 1 AND 2) AND until<=? AND attempted<=?
+            GROUP BY code ORDER BY MIN(attempted) LIMIT ?""",
                 (now, now - 6 * HOUR, DAILY_RECHECKS),
             )
         ]
@@ -230,7 +387,16 @@ def pending_codes(cache=CACHE, now=None):
 
 def refresh(client, cache=CACHE):
     for code in pending_codes(cache):
-        state = lookup(code, client, cache=cache)["status"]
+        with closing(database(cache)) as db:
+            due = {
+                row["key"].partition(":")[0] if ":" in row["key"] else "madpris"
+                for row in db.execute(
+                    """SELECT key FROM lookups WHERE key NOT LIKE 'salling-%' AND code=? AND until<=? AND attempted<=?
+                    AND (payload!='[]' OR misses BETWEEN 1 AND 2)""",
+                    (code, time.time(), time.time() - GAP),
+                )
+            }
+        state = lookup(code, client, cache=cache, sources=due)["status"]
         if state in ("busy", "unavailable"):
             break
 
@@ -239,11 +405,13 @@ def additions(day, cache=CACHE):
     if not (cache / "checks.sqlite").exists():
         return []
     with closing(database(cache)) as db:
-        return [
+        return merged(
             row
-            for result in db.execute("SELECT payload FROM lookups WHERE payload!='[]'")
+            for result in db.execute(
+                "SELECT payload FROM lookups WHERE key NOT LIKE 'salling-%' AND payload!='[]'"
+            )
             for row in eligible(json.loads(result["payload"]), day)
-        ]
+        )
 
 
 def extend(items, chains, dates, day, cache=CACHE):
