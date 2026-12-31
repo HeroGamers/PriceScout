@@ -77,6 +77,7 @@
   import { savedPrices, bookmark } from "../watch.js";
   import OfferReport from "../OfferReport.svelte";
   import SearchWatch from "../SearchWatch.svelte";
+  import BackgroundAlerts from "../BackgroundAlerts.svelte";
   import WatchedSearches from "../WatchedSearches.svelte";
   import { evaluateWatches, ruleKey, validRules } from "../searchWatches.js";
   import Saved from "../Saved.svelte";
@@ -226,6 +227,7 @@
   import { amount, unit, lineDetail } from "../display.js";
   import "./style.css";
   let data = $state.raw();
+  let publicPrices = $state(false);
   let items = $state.raw([]);
   let later = $state.raw([]);
   let mode = $state("now");
@@ -720,6 +722,7 @@
         offline,
         stored,
         version: tag,
+        publicPrices: isPublic,
       } = await prices(
         current,
         day,
@@ -744,6 +747,7 @@
         remember("bookmarks", bookmarks);
       }
       version = (offline ? "" : release) || tag;
+      publicPrices = !!isPublic;
       pending = offline;
       updateError = offline;
       if (!d.areas?.[settings.area]) settings.area = "";
@@ -2025,6 +2029,17 @@
             />
           {/if}
         {/key}
+      {/if}
+      {#if !portable}
+        <BackgroundAlerts
+          visible={page === "saved"}
+          {publicPrices}
+          {stores}
+          {settings}
+          {targets}
+          {rules}
+          {saved}
+        />
       {/if}
       {#if watchError}<p class="notice" role="alert">
           {translate("This search could only be saved in this tab.")}

@@ -1,5 +1,7 @@
 {
-  "scarfSettings": { "enabled": false },
+  "scarfSettings": {
+    "enabled": false
+  },
   "devDependencies": {
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
@@ -17,14 +19,15 @@
     "@zxing/library": "^0.23.0",
     "svelte": "^5.63.0",
     "swagger-ui-dist": "^5.36.0",
-    "vite": "^7.3.8"
+    "vite": "^7.3.8",
+    "web-push": "4.0.0"
   },
   "type": "module",
   "scripts": {
     "build": "vite build && node portable.mjs && node publish.mjs",
     "dev": "vite dev",
     "test": "node search.test.js",
-    "test:browser": "node source-health.mjs && node links.mjs && node grouped.mjs && node products.mjs && node language.mjs && node theme.mjs && node preview.mjs && node quantity.mjs && node piece-links.mjs && node handoff.mjs && node phone.mjs && node stores.mjs && node area.mjs && node markets.mjs && node drinks.mjs && node containers.mjs && node softdrinks.mjs && node flyer-choices.mjs && node weekly.mjs && node trend.mjs && node basket.mjs && node basket-stores.mjs && node basket-history.mjs && node fees.mjs && node list.mjs && node trips.mjs && node packs.mjs && node discovery.mjs && node shelf.mjs && node community.mjs && node freshness.mjs && node saved.mjs && node alerts.mjs && node best-offers.mjs && node weights.mjs && node offline.mjs && node privacy.mjs && node check.mjs",
+    "test:browser": "node source-health.mjs && node links.mjs && node grouped.mjs && node products.mjs && node language.mjs && node theme.mjs && node preview.mjs && node quantity.mjs && node piece-links.mjs && node handoff.mjs && node phone.mjs && node stores.mjs && node area.mjs && node markets.mjs && node drinks.mjs && node containers.mjs && node softdrinks.mjs && node flyer-choices.mjs && node weekly.mjs && node trend.mjs && node basket.mjs && node basket-stores.mjs && node basket-history.mjs && node fees.mjs && node list.mjs && node trips.mjs && node packs.mjs && node discovery.mjs && node shelf.mjs && node community.mjs && node freshness.mjs && node saved.mjs && node alerts.mjs && node notifications.mjs && node best-offers.mjs && node weights.mjs && node offline.mjs && node install.mjs && node privacy.mjs && node check.mjs",
     "check": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json --fail-on-warnings"
   }
 }

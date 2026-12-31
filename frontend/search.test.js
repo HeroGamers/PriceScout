@@ -3179,3 +3179,75 @@ test("scans check missing active sellers and keep online and branch offers separ
   ]);
   assert.deepEqual(check("all"), check("store"));
 });
+
+import { alertMatches, alertDevice } from "./src/alertEngine.js";
+
+test("push uses saved matches, deduplicates hits and re-arms after a gap", async () => {
+  const day = "2026-12-31";
+  const listing = {
+    id: "netto-a",
+    name: "Blå mælk",
+    kind: "milk",
+    store: "netto",
+    codes: ["5701234567899"],
+    qty: 500,
+    unit: "ml",
+    sourceDay: day,
+    price: 750,
+  };
+  const device = {
+    references: { "netto-a": bookmark(listing, { netto: "Netto" }, day) },
+    preferences: {
+      language: "da",
+      stores: ["netto"],
+      area: "",
+      member: false,
+      channel: "all",
+      targets: { "netto-a": 750 },
+      rules: [
+        { q: "mælk", fat: 0, flavour: "", size: "", unit: "l", target: 1500 },
+      ],
+    },
+    previous: {},
+  };
+  const data = (change = {}) =>
+    prepare({ items: [{ ...listing, ...change }] }, day);
+  const deliveries = [];
+  async function run(change = {}) {
+    const result = await alertDevice(
+      device,
+      data(change),
+      {},
+      async (_, text, options) => deliveries.push([JSON.parse(text), options]),
+    );
+    device.previous = result.matches;
+  }
+  await run();
+  assert.equal(Object.keys(device.previous).length, 2);
+  assert.deepEqual(deliveries[0][0], { language: "da" });
+  await run();
+  assert.equal(deliveries.length, 1);
+  await run({ price: 700 });
+  assert.equal(deliveries.length, 2);
+  await run({ price: 800 });
+  assert.equal(Object.keys(device.previous).length, 0);
+  await run();
+  assert.equal(deliveries.length, 3);
+  for (const invalid of [
+    { stale: true },
+    { member: true },
+    { area: "aarhus" },
+    { sourceDay: "2026-12-01" },
+  ])
+    assert.equal(Object.keys(alertMatches(device, data(invalid))).length, 0);
+  device.previous = {};
+  for (const statusCode of [404, 410, 429, 503]) {
+    const sent = await alertDevice(device, data(), {}, async () => {
+      throw { statusCode };
+    });
+    assert.deepEqual(
+      sent,
+      statusCode < 420 ? { expired: true } : { retry: true },
+    );
+  }
+});

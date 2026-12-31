@@ -45,6 +45,8 @@ The supplied proxies preserve the public Host and overwrite `CF-Connecting-IP` w
 
 ## Optional settings
 
+Public installations with scheduled collection offer opt-in Web Push. To hide it set `services.pricescout.notifications.enable = false;`. The packaged Node worker runs only after a successful live publication with active subscriptions. It skips cached builds and previews. VAPID keys are generated locally on first use. Protect `private/shopping.sqlite` inside the service data directory and exclude it from public exports, logs and support bundles. Restoring the same key preserves active registrations. No application secrets belong in Nix expressions or the store.
+
 ```nix
 services.pricescout = {
   port = 8765;

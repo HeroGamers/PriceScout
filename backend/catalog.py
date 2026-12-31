@@ -643,6 +643,14 @@ def run():
         if "--cached" not in sys.argv:
             download(sources)
         build(sources, rules)
+        if (
+            "--cached" not in sys.argv
+            and "--preview" not in sys.argv
+            and os.environ.get("PRICESCOUT_PUSH_ORIGIN")
+        ):
+            from notifications import after_publish
+
+            after_publish(DATA / "dk.gz", today().isoformat())
 
 
 if __name__ == "__main__":

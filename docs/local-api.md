@@ -214,6 +214,12 @@ The response separates nationwide `items` from reference-store `branches`, with 
 
 A pending lookup may return 202 with `Retry-After`. The result reports `indexed`, `found`, `no_match`, `pending`, `busy`, `unsupported` or `unavailable`. There is no client-supplied source URL or forced refresh. See [the collection notes](local-beta.md) for the budgets. A verified miss says nothing about unindexed sellers.
 
+## Optional price notifications
+
+`GET /api/v1/alerts` reports availability and, when enabled, the public application key for PushManager. A user gesture and permission are required. The site sends `POST /api/v1/alerts` with a random device secret in `X-PriceScout-Token` (64 lowercase hexadecimal characters). Keep it out of query strings and logs. A registration contains the browser's `subscription` (endpoint and keys), and `preferences` (language, selected stores, area, channel, membership, up to 100 target listing prices in øre and 20 watched searches). To revoke, send `{"enabled":false}` with the same header. This is separate from bearer-token and cookie authentication.
+
+The public refresh worker applies the same current-price logic as **Saved**. Delivery uses Web Push for supported Google, Apple and Mozilla browser endpoints. A generic message links to `/#saved`. PriceScout forgets registrations on revocation, on an expired push endpoint or after 90 days without a sync. No receipt, basket, account identity or private catalogue enters the worker.
+
 ## Plan a week of shopping
 
 Send `POST /api/v1/baskets/plan` or call `plan_shopping` with the same object under `plan`. For example, the following request covers seven days starting today. Adapt queries to the conversation and combine repeated amounts before planning.

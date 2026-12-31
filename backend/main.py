@@ -19,6 +19,8 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -30,6 +32,7 @@ import edge
 import flyer_history
 import insights
 import labels
+import notifications
 import packs
 import photos
 import planner
@@ -39,6 +42,7 @@ import references
 import shopping
 import social
 import source_health
+import sync_store
 import timing
 import visibility
 from catalog import DATA, today
@@ -123,6 +127,18 @@ app = FastAPI(
 file = DATA / "dk.gz"
 users_file = Path(os.environ.get("PRICESCOUT_USERS_FILE", DATA / "users.toml"))
 access.register(app, users_file, public)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    # Avoid reflecting a push endpoint, subscription key or device data.
+    if request.url.path.rstrip("/") == "/api/v1/alerts":
+        return JSONResponse(
+            {"detail": "Invalid notification request"},
+            status_code=422,
+            headers={"Cache-Control": "no-store"},
+        )
+    return await request_validation_exception_handler(request, exc)
 
 
 @app.middleware("http")
@@ -946,6 +962,31 @@ def check_barcode(payload: BarcodeRequest, request: Request, response: Response)
         response.status_code = 202
         response.headers["Retry-After"] = "2"
     return {**result, "stores": checks.stores()}
+
+
+@app.get("/api/v1/alerts", operation_id="notification_settings")
+def alerts(response: Response):
+    """Report support and a public Web Push application key."""
+    response.headers["Cache-Control"] = "no-store"
+    if visibility.scope.get() or not notifications.origin():
+        return {"available": False}
+    return {"available": True, "key": notifications.public_key()}
+
+
+@app.post("/api/v1/alerts", operation_id="configure_notifications")
+def configure_alerts(
+    request: Request,
+    response: Response,
+    payload: notifications.Registration | notifications.Revoke,
+):
+    """Opt a device into public price notifications. Set enabled to false to revoke."""
+    response.headers["Cache-Control"] = "no-store"
+    device = sync_store.identity(request, public)
+    if isinstance(payload, notifications.Revoke):
+        return notifications.revoke(device)
+    if not notifications.origin() or visibility.scope.get():
+        raise HTTPException(403, "Notifications unavailable for this catalogue")
+    return notifications.register(device, payload, current())
 
 
 mcp_app = None

@@ -28,13 +28,16 @@ let
         ../frontend/svelte.config.js
         ../frontend/portable.mjs
         ../frontend/publish.mjs
+        ../frontend/push.mjs
       ];
     };
-    npmDepsHash = "sha256-075zUqHxce5kOnw1jZ5GqvdtCcIHXgpcpCd/8fjlx1Y=";
+    npmDepsHash = "sha256-dmxDIZmaG0nkogv+ImaoebMVIf7+bLlqueLGaSH9d5U=";
     preBuild = "cp -r ${../shared} ../shared";
     installPhase = ''
       mkdir -p $out/node_modules
       cp -r build package.json $out/
+      node_modules/.bin/esbuild push.mjs --platform=node --target=node24 --format=cjs --bundle --outfile=$out/push.cjs
+      node $out/push.cjs keys >/dev/null
       cp -r node_modules/{playwright,playwright-core} $out/node_modules/
     '';
   };

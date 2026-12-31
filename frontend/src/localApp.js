@@ -59,6 +59,7 @@ export async function prices(fetchCurrent, day, progress, keep, first) {
       ...parsed,
       version: response.headers.get("etag") || "",
       stored,
+      publicPrices: response.headers.get("X-PriceScout-Catalogue") === "public",
       offline: false,
     };
   } catch (error) {

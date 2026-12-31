@@ -37,6 +37,9 @@ let
     PRICESCOUT_MANAGED = "1";
     HOME = "/var/cache/pricescout";
   }
+  // lib.optionalAttrs (public && collectors.enable && cfg.notifications.enable) {
+    PRICESCOUT_PUSH_ORIGIN = cfg.url;
+  }
   // lib.optionalAttrs (rules != { }) { PRICESCOUT_POLICY_FILE = toString policy; };
   common = {
     User = "pricescout";
@@ -57,6 +60,11 @@ let
 in
 {
   options.services.pricescout = {
+    notifications.enable = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Offer opt-in Web Push on public installations with scheduled collection.";
+    };
     enable = mkEnableOption "PriceScout grocery price comparison";
     mcp.enable = mkEnableOption "read-only Streamable HTTP MCP at /mcp on the public URL";
     package = mkOption {
@@ -172,6 +180,7 @@ in
     );
     systemd.tmpfiles.rules = [ "d ${cfg.dataDir} 0700 pricescout pricescout -" ];
     systemd.services.pricescout = {
+      path = lib.optional (public && collectors.enable && cfg.notifications.enable) pkgs.nodejs_24;
       description = "PriceScout API and website";
       wantedBy = [ "multi-user.target" ];
       environment =
@@ -199,8 +208,8 @@ in
       path = [
         pkgs.poppler-utils
       ]
+      ++ lib.optional (collectors.browser || (public && cfg.notifications.enable)) pkgs.nodejs_24
       ++ lib.optionals collectors.browser [
-        pkgs.nodejs_24
         pkgs.chromium
       ]
       ++ lib.optional (collectors.extraPaths != [ ]) pkgs.uv;
