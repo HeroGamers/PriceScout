@@ -1,3 +1,6 @@
+import { lines } from "./snapshot.js";
+import { hasCode } from "./search.js";
+
 export const numericCode = (code) => /^(?:\d{8}|\d{12,14})$/.test(code);
 export function validCode(code) {
   if (!numericCode(code) || /^0+$/.test(code)) return false;
@@ -27,21 +30,100 @@ export function missingStores(shops, indexed, selected, online, channel) {
   );
 }
 
-export async function checkCode(code, signal, refresh = false, stores) {
+// Cache the supported shop list, never the shopper's barcode. Restoring a page
+// or typing a normal search cannot start a scan.
+let sources;
+export function checkSources() {
+  return (sources ??= fetch("/api/v1/checks/sources")
+    .then(async (response) => {
+      if (!response.ok) throw Error();
+      const { stores } = await response.json();
+      if (!stores || typeof stores !== "object") throw Error();
+      return stores;
+    })
+    .catch((error) => {
+      sources = undefined;
+      throw error;
+    }));
+}
+
+export function scanPrices(code, indexed, batch, day) {
+  const rows = new Map();
+  for (const row of [
+    ...indexed,
+    ...(batch?.items || []),
+    ...(batch?.branches || []),
+  ]) {
+    if (
+      !hasCode(row.codes || [], code) ||
+      row.stale ||
+      row.upcoming ||
+      row.area ||
+      row.starts > day ||
+      row.ends < day ||
+      (row.branchId && row.sourceDay !== day) ||
+      row.groupOffer ||
+      row.variants ||
+      row.variantConflict ||
+      row.sizeConflict ||
+      !Number.isSafeInteger(row.price) ||
+      row.price <= 0
+    )
+      continue;
+    const key = [
+      row.store,
+      row.branchId || "",
+      row.member ? "member" : "public",
+    ].join("/");
+    const old = rows.get(key);
+    if (!old || row.price < old.price) rows.set(key, row);
+  }
+  return Array.from(rows.values()).sort(
+    (a, b) => a.price - b.price || a.store.localeCompare(b.store),
+  );
+}
+
+export async function readCheck(response, onprogress) {
+  if (!response.headers.get("content-type")?.includes("application/x-ndjson"))
+    return response.json();
+  const chunks = response.body?.getReader
+    ? lines(response.body)
+    : (await response.text()).split("\n");
+  let latest;
+  for await (const line of chunks) {
+    if (!line) continue;
+    latest = JSON.parse(line);
+    if (latest.partial || latest.status === "pending") onprogress?.(latest);
+  }
+  if (!latest || latest.partial) throw Error("Incomplete price check");
+  return latest;
+}
+
+export async function checkCode(
+  code,
+  signal,
+  refresh = false,
+  stores,
+  onprogress,
+) {
   if (!validCode(code) || localCode(code)) throw Error("Invalid barcode.");
   let latest;
   for (let n = 0; n < 6; n++) {
     const r = await fetch("/api/v1/checks", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(onprogress ? { Accept: "application/x-ndjson" } : {}),
+      },
       body: JSON.stringify({ code, refresh: refresh || undefined, stores }),
       signal,
     });
     if (!r.ok) throw Error("Opslaget mislykkedes.");
-    const result = await r.json();
+    const result = await readCheck(r, onprogress);
     if (result.status !== "pending") return result;
     latest = result;
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    if (n < 5) await new Promise((resolve) => setTimeout(resolve, 2000));
+    signal?.throwIfAborted();
   }
   return latest;
 }

@@ -1,6 +1,7 @@
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from threading import Lock
+from threading import Event, Lock
 
 import httpx
 import pytest
@@ -329,3 +330,60 @@ def test_checks_api_handles_missing_selected_stores_without_contacting_others(
     }
     assert not result.json()["items"] and result.json()["branches"][0]["price"] == 300
     assert requested == ["salling-5253"]
+
+    original_updates = checks.missing_updates
+    monkeypatch.setattr(
+        checks,
+        "missing_updates",
+        lambda *a: original_updates(*a, cache=tmp_path, now=NOW),
+    )
+    progress = client.post(
+        url,
+        json={"code": GTIN, "stores": ["bilka", "rema1000"]},
+        headers={"Accept": "application/x-ndjson"},
+    )
+    assert progress.status_code == 200
+    assert progress.headers["content-type"] == "application/x-ndjson"
+    assert progress.headers["cache-control"] == "no-store"
+    updates = [json.loads(line) for line in progress.iter_lines()]
+    assert len(updates) == 1
+    assert updates[0]["coverage"] == result.json()["coverage"]
+    assert updates[0]["cached"]
+    assert requested == ["salling-5253"]
+
+
+def test_scanner_streams_each_branch_without_waiting_for_other_providers(
+    monkeypatch, tmp_path
+):
+    slow = Event()
+
+    def scanner(client, code, day, cache, source):
+        if source == "salling-7339":
+            assert slow.wait(5)
+        return checks.salling_scan.parse(
+            {"instore": {"ean": code, "name": "Danskvand", "price": 6.89}},
+            code,
+            source,
+            day,
+        )
+
+    monkeypatch.setattr(checks.salling_scan, "by_barcode", scanner)
+    stream = checks.lookup_updates(
+        GTIN,
+        None,
+        cache=tmp_path,
+        now=NOW,
+        wanted={"netto", "bilka"},
+        sources={"salling-7339", "salling-5253"},
+    )
+    try:
+        first = next(stream)
+        assert first["partial"]
+        assert first["coverage"] == {"bilka": "found", "netto": "pending"}
+        assert [r["branchId"] for r in first["branches"]] == ["5253"]
+    finally:
+        slow.set()
+    (last,) = stream
+    assert "partial" not in last and last["status"] == "found"
+    assert {r["branchId"] for r in last["branches"]} == {"5253", "7339"}
+    assert not last["items"] and not checks.additions("2026-12-27", tmp_path)

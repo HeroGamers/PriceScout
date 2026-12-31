@@ -22,7 +22,12 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
@@ -961,6 +966,20 @@ def check_barcode(payload: BarcodeRequest, request: Request, response: Response)
         }
     if not global_code(payload.code):
         raise HTTPException(422, "Retailer-local code cannot be checked across sellers")
+    if "application/x-ndjson" in request.headers.get("accept", "").lower():
+
+        def updates():
+            with httpx.Client(timeout=10) as client:
+                for result in checks.missing_updates(
+                    index, payload.code, payload.stores or checks.stores(), client
+                ):
+                    yield json.dumps({**result, "stores": checks.stores()}) + "\n"
+
+        return StreamingResponse(
+            updates(),
+            media_type="application/x-ndjson",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        )
     with httpx.Client(timeout=10) as client:
         result = checks.missing(
             index, payload.code, payload.stores or checks.stores(), client

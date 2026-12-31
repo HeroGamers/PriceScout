@@ -11,7 +11,7 @@ import {
 } from "./src/basket.js";
 import { compareBasket } from "./src/basketComparison.js";
 import test from "node:test";
-import { missingStores } from "./src/barcode.js";
+import { missingStores, scanPrices, readCheck } from "./src/barcode.js";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import danish from "./src/da.json" with { type: "json" };
@@ -3178,6 +3178,81 @@ test("scans check missing active sellers and keep online and branch offers separ
     "fotex",
   ]);
   assert.deepEqual(check("all"), check("store"));
+});
+
+test("scan compares exact fresh packs across stores and keeps branch prices distinct", () => {
+  const code = "5741000119020",
+    day = "2026-12-31";
+  const row = { store: "bilkatogo", codes: [code], price: 990, sourceDay: day };
+  const indexed = [
+    row,
+    { ...row, member: true, price: 890 },
+    { ...row, stale: true, price: 100 },
+    { ...row, codes: ["5741000123676"], price: 120 },
+    { ...row, groupOffer: true, price: 150 },
+    { ...row, variantConflict: true, price: 200 },
+    { ...row, area: "aalborg", price: 250 },
+    { ...row, upcoming: true, price: 250 },
+  ];
+  const branch = { ...row, store: "bilka", branchId: "5253", price: 689 };
+  const result = scanPrices(
+    "0" + code,
+    indexed,
+    {
+      items: [row, { ...row, store: "rema1000", price: 850 }],
+      branches: [
+        branch,
+        {
+          ...branch,
+          store: "netto",
+          branchId: "7339",
+          sourceDay: "2026-12-30",
+        },
+      ],
+    },
+    day,
+  );
+  assert.deepEqual(
+    result.map((r) => [r.store, r.price]),
+    [
+      ["bilka", 689],
+      ["rema1000", 850],
+      ["bilkatogo", 890],
+      ["bilkatogo", 990],
+    ],
+  );
+});
+
+test("streamed store checks handle split Danish characters and reject unfinished results", async () => {
+  const headers = { "Content-Type": "application/x-ndjson" };
+  const partial = {
+    status: "pending",
+    partial: true,
+    stores: { fotex: "føtex" },
+  };
+  const complete = { status: "found", coverage: { fotex: "found" } };
+  const bytes = new TextEncoder().encode(
+    JSON.stringify(partial) + "\n" + JSON.stringify(complete),
+  );
+  const body = new ReadableStream({
+    start(controller) {
+      for (const byte of bytes) controller.enqueue(new Uint8Array([byte]));
+      controller.close();
+    },
+  });
+  const updates = [];
+  assert.deepEqual(
+    await readCheck(new Response(body, { headers }), (row) =>
+      updates.push(row),
+    ),
+    complete,
+  );
+  assert.deepEqual(updates, [partial]);
+  await assert.rejects(
+    readCheck(new Response(JSON.stringify(partial), { headers })),
+    /Incomplete/,
+  );
+  assert.deepEqual(await readCheck(Response.json(complete)), complete);
 });
 
 import { alertMatches, alertDevice } from "./src/alertEngine.js";

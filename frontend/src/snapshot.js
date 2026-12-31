@@ -30,7 +30,7 @@ export function prepare(data, day) {
 
 // Split at real LF only. Labels, URLs and histories are JSON-escaped. Decode
 // across byte boundaries so a Danish letter may span two network packets.
-async function* lines(stream) {
+export async function* lines(stream) {
   const decoder = new TextDecoder("utf-8", { fatal: true });
   const reader = stream.getReader();
   let carry = "";

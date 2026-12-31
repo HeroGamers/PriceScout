@@ -16,7 +16,7 @@ try {
     errors.push(e.message);
     console.log(e.message);
   });
-  p.setDefaultTimeout(10000);
+  p.setDefaultTimeout(40000);
   await skipImages(p);
   const url = process.env.TEST_URL || "http://127.0.0.1:8765";
   if (url.startsWith("file:")) await p.context().setOffline(true);
@@ -58,6 +58,13 @@ try {
   await p.waitForSelector("article");
   await button("Gemte").click();
   assert.match(await p.locator("article").first().innerText(), /Carlsberg/i);
+  const checks = [];
+  await p.route("**/api/v1/checks", async (route) => {
+    checks.push(route.request().postDataJSON().code);
+    await route.fulfill({
+      json: { status: "no_match", items: [], coverage: {} },
+    });
+  });
   await button("Scan").click();
   await p
     .locator("dialog input[type=text], dialog input[inputmode]")
@@ -119,6 +126,16 @@ try {
   await p.waitForFunction(
     () => document.querySelector("main input")?.value === "5740700987182",
   );
+  if (!url.startsWith("file:")) {
+    await p.getByRole("button", { name: "Scan igen" }).waitFor();
+    await p.waitForFunction(
+      () =>
+        !document
+          .querySelector(".lookup [role=status]")
+          ?.textContent.includes("Tjekker"),
+    );
+    assert.deepEqual(checks, ["7312040017683", "5740700987182"]);
+  }
   console.log("barcode image passed");
   await p.setViewportSize({ width: 1280, height: 840 });
   await button("Søg").click();

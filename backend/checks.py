@@ -3,7 +3,7 @@
 import json
 import sqlite3
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -261,6 +261,22 @@ def merged(rows):
 
 
 def lookup(code, client, *, cache=CACHE, now=None, wanted=None, sources=None):
+    return next(
+        lookup_updates(
+            code,
+            client,
+            cache=cache,
+            now=now,
+            wanted=wanted,
+            sources=sources,
+            live=False,
+        )
+    )
+
+
+def lookup_updates(
+    code, client, *, cache=CACHE, now=None, wanted=None, sources=None, live=True
+):
     """Claim one lease per provider and GTIN, independently of the shopper's store list."""
     start = time.time() if now is None else now
     day = datetime.fromtimestamp(start, ZONE).date().isoformat()
@@ -271,21 +287,48 @@ def lookup(code, client, *, cache=CACHE, now=None, wanted=None, sources=None):
         if shops & wanted and (sources is None or name in sources)
     }
     if not relevant:
-        return {
+        yield {
             **response("unsupported", [], day, True),
             "sources": {},
             "coverage": dict.fromkeys(wanted, "unsupported"),
         }
+        return
     claims = claim(code, start, cache, relevant)
 
     def check(name):
         return check_source(name, code, client, day, cache, now, claims[name])
 
-    if len(claims) > 1 and any(token for _, token, _ in claims.values()):
-        with ThreadPoolExecutor(max_workers=min(4, len(claims))) as pool:
-            results = dict(zip(claims, pool.map(check, claims)))
+    results = {}
+    pending = []
+    for name, (_, token, _) in claims.items():
+        if token:
+            pending.append(name)
+        else:
+            results[name] = check(name)
+    if not pending:
+        yield summarize(day, wanted, relevant, results)
+        return
+    if len(pending) == 1 and not live:
+        results[pending[0]] = check(pending[0])
     else:
-        results = {name: check(name) for name in claims}
+        with ThreadPoolExecutor(max_workers=min(4, len(claims))) as pool:
+            tasks = {pool.submit(check, name): name for name in pending}
+            if results and live:
+                yield summarize(day, wanted, relevant, results)
+            for task in as_completed(tasks):
+                results[tasks[task]] = task.result()
+                if live and len(results) < len(claims):
+                    yield summarize(day, wanted, relevant, results)
+    yield summarize(day, wanted, relevant, results)
+
+
+def summarize(day, wanted, relevant, completed):
+    # Each update is a complete replacement. An aggregate and a direct lookup
+    # can finish in either order and report the same seller.
+    results = {
+        name: completed.get(name) or response("pending", [], day, False)
+        for name in relevant
+    }
     rows = merged(
         row
         for s, r in results.items()
@@ -315,6 +358,7 @@ def lookup(code, client, *, cache=CACHE, now=None, wanted=None, sources=None):
             matched.append(state)
         coverage[store] = priority(matched)
     return {
+        **({"partial": True} if len(completed) < len(relevant) else {}),
         "status": priority(coverage.values()),
         "items": rows,
         "branches": branches,
@@ -336,6 +380,12 @@ def priority(states):
 
 
 def missing(index, code, selected, client, *, cache=CACHE, now=None):
+    return next(
+        missing_updates(index, code, selected, client, cache=cache, now=now, live=False)
+    )
+
+
+def missing_updates(index, code, selected, client, *, cache=CACHE, now=None, live=True):
     """A fresh hit at another shop never prevents a requested lookup."""
     selected = set(selected)
     covered = {
@@ -346,27 +396,32 @@ def missing(index, code, selected, client, *, cache=CACHE, now=None):
         and not row.get("area")
         and not row.get("member")
     }
-    result: dict
-    if covered == selected:
-        result = {
-            **response("indexed", [], index.day, True),
-            "sources": {},
-            "coverage": {},
-        }
-    else:
-        result = lookup(code, client, cache=cache, now=now, wanted=selected - covered)
     # Another scanner may have completed the request while this client
     # polled. Return its now-indexed match to clients with an older snapshot.
-    result["items"].extend(
+    existing = [
         index.render(r, history=True)
         for r in index.barcode(code)
         if r["store"] in covered
         and r.get("codeSource") == "checked"
         and not index.stale(r)
-    )
-    result["scheduled"] = bool(result["items"])
-    result["coverage"].update(dict.fromkeys(sorted(covered), "indexed"))
-    return result
+    ]
+    indexed = dict.fromkeys(sorted(covered), "indexed")
+    if covered == selected:
+        yield {
+            **response("indexed", [], index.day, True),
+            "items": existing,
+            "scheduled": bool(existing),
+            "sources": {},
+            "coverage": indexed,
+        }
+        return
+    for result in lookup_updates(
+        code, client, cache=cache, now=now, wanted=selected - covered, live=live
+    ):
+        result["items"].extend(existing)
+        result["scheduled"] = bool(result["items"])
+        result["coverage"].update(indexed)
+        yield result
 
 
 def pending_codes(cache=CACHE, now=None):

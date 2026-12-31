@@ -1,15 +1,28 @@
 <script>
   import { translate, dateLocale } from "./language.svelte.js";
   import { onMount } from "svelte";
-  import { validCode, localCode, checkCode, missingStores } from "./barcode.js";
-  import { onlineStores } from "./filters.js";
-  import { money } from "./search.js";
+  import {
+    validCode,
+    localCode,
+    checkCode,
+    checkSources,
+    missingStores,
+    scanPrices,
+  } from "./barcode.js";
+  import { channel as rowChannel, onlineStores } from "./filters.js";
+  import { amount, money } from "./search.js";
+  import ScanBarcode from "@lucide/svelte/icons/scan-barcode";
   import Search from "@lucide/svelte/icons/search";
   let {
     code,
     indexed,
     stores,
     channel,
+    day,
+    retailers,
+    dates,
+    onopen,
+    onscan,
     takeScan,
     visible,
     portable,
@@ -24,25 +37,45 @@
   let status = $state("");
   let shops = $state.raw({});
   let result = $state.raw(null);
+  let acrossStores = $state(false);
+  const prices = $derived(
+    acrossStores
+      ? scanPrices(code, indexed, result, day)
+      : result?.branches || [],
+  );
+  const differentSizes = $derived(
+    new Set(
+      prices
+        .filter((r) => r.qty && r.unit)
+        .map((r) => [r.qty, r.unit, r.minimumUnits || 1].join("/")),
+    ).size > 1,
+  );
+  const coverage = $derived.by(() => {
+    const list = { ...result?.coverage };
+    if (acrossStores) {
+      for (const row of prices) list[row.store] ??= "indexed";
+    }
+    return Object.entries(list);
+  });
   const missing = $derived(
-    missingStores(shops, indexed, stores, onlineStores, channel),
+    acrossStores
+      ? missingStores(shops, indexed, Object.keys(shops), onlineStores, "all")
+      : missingStores(shops, indexed, stores, onlineStores, channel),
   );
   const controller = new AbortController();
   onMount(() => {
-    const scan = takeScan(code);
-    if (external) loadSources(scan);
+    acrossStores = takeScan(code) && external;
+    if (external) loadSources();
     return () => controller.abort();
   });
-  async function loadSources(scan) {
+  async function loadSources() {
     try {
-      const response = await fetch("/api/v1/checks/sources", {
-        signal: controller.signal,
-      });
-      if (!response.ok) throw Error();
-      const info = await response.json();
+      if (acrossStores) status = "loading";
+      const info = await checkSources();
       if (controller.signal.aborted) return;
-      shops = info.stores;
-      if (scan && missing.length) await check();
+      shops = info;
+      status = "";
+      if (acrossStores && missing.length) await check();
     } catch {
       if (!controller.signal.aborted) status = "unavailable";
     }
@@ -70,7 +103,15 @@
     if (!missing.length || status === "loading") return;
     status = "loading";
     try {
-      const batch = await checkCode(code, controller.signal, found, missing);
+      const batch = await checkCode(
+        code,
+        controller.signal,
+        found,
+        missing,
+        (update) => {
+          if (!controller.signal.aborted) result = update;
+        },
+      );
       if (controller.signal.aborted) return;
       result = batch;
       status = batch.status;
@@ -81,12 +122,23 @@
   }
 </script>
 
-{#if !found || !visible || status || (external && missing.length)}
+{#if acrossStores || !found || !visible || status || (external && missing.length)}
   <section class="lookup" aria-label={translate("Price check")}>
+    {#if acrossStores}
+      <div class="scan-heading">
+        <h2>
+          {translate("All stores")}
+          <small>{new Set(prices.map((row) => row.store)).size}</small>
+        </h2>
+        <button class="pill" onclick={onscan}>
+          <ScanBarcode size={16} />{translate("Scan again")}
+        </button>
+      </div>
+    {/if}
     {#if !validCode(code)}
       <p>{translate("Check the barcode digits. Incorrect check digit.")}</p>
     {:else}
-      {#if found && !visible}
+      {#if found && !visible && !prices.length}
         <p>{translate("Item found outside your filters.")}</p>
         {#if here}<button class="pill" onclick={onreset}>
             {translate("Show all stores and prices")}
@@ -105,12 +157,16 @@
           {translate("No verified barcode offline. Try searching by name.")}
         </p>
       {:else if external}
-        {#if !found && !result?.branches?.length}
+        {#if !found && !prices.length && !acrossStores}
           <p>
             <strong>{translate("No verified barcode in catalogue")}</strong>
           </p>
         {/if}
-        {#if missing.length && (!status || ["pending", "unavailable", "busy"].includes(status))}
+        {#if status === "unavailable" && !Object.keys(shops).length}
+          <button class="pill" onclick={loadSources}>
+            {translate("Retry")}
+          </button>
+        {:else if missing.length && (!status || ["pending", "unavailable", "busy"].includes(status))}
           <p>
             {translate(
               "Only missing stores are checked. Providers receive the barcode. Bilka and Netto use reference branches.",
@@ -130,14 +186,81 @@
         {/if}
       {/if}
     {/if}
-    {#if status}
+    {#if status && !(acrossStores && prices.length && ["found", "indexed", "no_match"].includes(status))}
       <p role="status">
         {translate(
           status === "found" && !result?.scheduled
             ? "Price found"
             : messages[status],
         )}
+        {#if status === "loading" && coverage.length}
+          {coverage.filter(([, state]) => state !== "pending").length} / {coverage.length}
+        {/if}
       </p>
+    {/if}
+    {#if prices.length}
+      {#if differentSizes}
+        <p>
+          {translate(
+            "Stores report different sizes for this barcode. Check the pack before comparing.",
+          )}
+        </p>
+      {/if}
+      {#each prices as row}
+        {const entry = $derived(indexed.find((i) => i.id === row.id))}
+        {const observed = $derived(row.sourceDay || dates[row.store])}
+        <div class="branch">
+          <div>
+            {#if entry}
+              <button class="store" onclick={() => onopen(entry)}>
+                {retailers[row.store] || row.store}
+              </button>
+            {:else}
+              <strong>{row.branch || shops[row.store] || row.store}</strong>
+            {/if}
+            <small>
+              {row.name}
+              {amount(row, translate) ? "· " + amount(row, translate) : ""}
+            </small>
+            <small>
+              {row.branchId
+                ? translate("Branch price")
+                : rowChannel(row) === "online"
+                  ? translate("Online · delivery excluded")
+                  : translate("In store")}
+              {#if observed}
+                · {new Date(observed + "T12:00:00").toLocaleDateString(
+                  dateLocale(),
+                )}{/if}
+            </small>
+            {#if row.limit}<small>{translate("Max.")} {row.limit}</small>{/if}
+            {#if row.minimumUnits}<small>
+                {translate("Minimum purchase of")}
+                {row.minimumUnits}
+              </small>{/if}
+            {#if row.bundle}<small>
+                {row.bundle.count}
+                {translate("for")}
+                {money(row.bundle.price)} kr.
+              </small>{/if}
+            {#if row.limited}<small>
+                {translate("Limited availability")}
+              </small>{/if}
+          </div>
+          <div>
+            {#if row.member}<small>
+                {row.memberProgram || translate("Member price")}
+              </small>{/if}
+            <strong>
+              {row.fromPrice ? translate("From ") : ""}{money(row.price)} kr.
+            </strong>
+            {#if row.deposit || row.depositRequired}<small>
+                {translate("Plus deposit")}
+                {row.deposit ? money(row.deposit) + " kr." : ""}
+              </small>{/if}
+          </div>
+        </div>
+      {/each}
     {/if}
     {#if result?.branches?.length}
       <p>
@@ -145,35 +268,13 @@
           "In-store prices at these branches only. Check availability locally.",
         )}
       </p>
-      {#each result.branches as row}
-        <div class="branch">
-          <div>
-            <strong>{row.branch}</strong>
-            <small>
-              {row.name}
-              {row.qty ? "· " + row.qty + " " + row.unit : ""}
-            </small>
-            <small>
-              {new Date(row.sourceDay + "T12:00:00").toLocaleDateString(
-                dateLocale(),
-              )}
-            </small>
-          </div>
-          <div>
-            <strong>{money(row.price)} kr.</strong>
-            {#if row.depositRequired}<small>
-                {translate("Plus deposit")}
-              </small>{/if}
-          </div>
-        </div>
-      {/each}
     {/if}
-    {#if result?.coverage}
+    {#if coverage.length}
       <details>
-        <summary>{translate("Store results")}</summary>
-        {#each Object.entries(result.coverage) as [key, state]}
+        <summary>{translate("Store results")} · {coverage.length}</summary>
+        {#each coverage as [key, state]}
           <div class="branch">
-            <span>{shops[key] || key}</span><span>
+            <span>{shops[key] || retailers[key] || key}</span><span>
               {translate(labels[state])}
             </span>
           </div>
@@ -199,9 +300,29 @@
   .lookup p:last-child {
     margin: 0;
   }
-  .lookup button {
+  .lookup > button {
     margin: 8px 0;
     width: 100%;
+  }
+  .scan-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .scan-heading h2 {
+    font-size: 18px;
+  }
+  button.store {
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    min-height: 28px;
+    text-align: left;
+    padding: 0;
   }
   .lookup details {
     font-size: 14px;
@@ -223,7 +344,9 @@
   }
   .branch > :last-child {
     text-align: right;
+    max-width: 46%;
     flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
   }
   .branch small {
     display: block;

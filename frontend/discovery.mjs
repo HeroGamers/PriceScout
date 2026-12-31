@@ -88,6 +88,15 @@ try {
     localStorage.setItem("ps-all-stores", "false");
   });
   const scans = [];
+  const sourcesResponse = await other.request.get(
+    base + "/api/v1/checks/sources",
+  );
+  const supported = Object.keys((await sourcesResponse.json()).stores);
+  const today =
+    process.env.TEST_DAY ||
+    new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Copenhagen" }).format(
+      new Date(),
+    );
   await other.route("**/api/v1/discoveries", (r) =>
     r.fulfill({
       json: {
@@ -95,9 +104,11 @@ try {
         items: [
           {
             ...data.items[0],
-            sourceDay: new Date().toISOString().slice(0, 10),
+            sourceDay: today,
             store: "rema1000",
             id: "rema1000-demo",
+            qty: 330,
+            unit: "ml",
           },
         ],
       },
@@ -105,25 +116,41 @@ try {
   );
   await other.route("**/api/v1/checks", async (route) => {
     const body = route.request().postDataJSON();
+    assert.equal(route.request().headers().accept, "application/x-ndjson");
     scans.push(body);
+    const reply = {
+      status: "found",
+      coverage: { netto: "found", bilka: "no_match" },
+      branches: [
+        {
+          codes: [code],
+          store: "netto",
+          branchId: "7339",
+          branch: "Netto · 7339",
+          name: "Testvare",
+          price: 689,
+          qty: 330,
+          unit: "ml",
+          sourceDay: today,
+          depositRequired: true,
+        },
+      ],
+      items: [],
+      scheduled: false,
+    };
     await route.fulfill({
-      json: {
-        status: "found",
-        coverage: { netto: "found", bilka: "no_match" },
-        branches: [
-          {
-            branch: "Netto · 7339",
-            name: "Testvare",
-            price: 689,
-            qty: 330,
-            unit: "ml",
-            sourceDay: "2026-12-31",
-            depositRequired: true,
-          },
-        ],
-        items: [],
-        scheduled: false,
-      },
+      contentType: "application/x-ndjson",
+      body: [
+        {
+          ...reply,
+          partial: true,
+          status: "pending",
+          coverage: { netto: "found", bilka: "pending" },
+        },
+        reply,
+      ]
+        .map((row) => JSON.stringify(row) + "\n")
+        .join(""),
     });
   });
   await other.goto(base + "/?q=" + code);
@@ -134,13 +161,18 @@ try {
     .getByRole("button", { name: "Scan", exact: true })
     .first()
     .click();
-  await other.getByLabel("Check missing stores after a scan").check();
+  assert.equal(
+    await other.getByLabel("Check all stores when I scan").isChecked(),
+    true,
+  );
   await other.locator("dialog input[inputmode]").fill(code);
   await other.locator("dialog input[inputmode]").press("Enter");
   await other.getByText("Netto · 7339").first().waitFor();
   assert.deepEqual(scans, [
-    { code, refresh: true, stores: ["bilka", "netto"] },
+    { code, refresh: true, stores: supported.filter((k) => k !== "rema1000") },
   ]);
+  const summary = other.getByRole("region", { name: "Price check" });
+  assert.match(await summary.innerText(), /Netto · 7339[\s\S]*REMA 1000/);
   await other.getByText("Plus deposit", { exact: true }).first().waitFor();
   assert.equal(await other.locator("article").count(), 0);
   assert.equal(
@@ -151,9 +183,27 @@ try {
     await other.screenshot({
       path: process.env.SHOTS + "/barcode-desktop.png",
     });
+  await other.setViewportSize({ width: 375, height: 812 });
+  assert.equal(
+    await other.evaluate(() => document.body.scrollWidth <= innerWidth),
+    true,
+  );
+  if (process.env.SHOTS)
+    await other.screenshot({ path: process.env.SHOTS + "/barcode-mobile.png" });
+  await other.getByRole("button", { name: "Scan again" }).click();
+  await other.getByLabel("Check all stores when I scan").uncheck();
+  await other.locator("dialog input[inputmode]").fill(code);
+  await other.locator("dialog input[inputmode]").press("Enter");
+  await other.getByRole("button", { name: "Check missing stores" }).waitFor();
+  assert.equal(scans.length, 1);
   await other.reload();
   await other.getByRole("button", { name: "Check missing stores" }).waitFor();
   assert.equal(scans.length, 1);
+  await other.getByRole("button", { name: "Scan barcode" }).first().click();
+  assert.equal(
+    await other.getByLabel("Check all stores when I scan").isChecked(),
+    false,
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Hidden matches, manual scans, branch scope and no lookups on deep links passed",

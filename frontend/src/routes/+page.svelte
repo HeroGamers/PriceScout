@@ -65,7 +65,7 @@
     registerWorker,
     supported,
   } from "../localApp.js";
-  import { numericCode } from "../barcode.js";
+  import { checkSources, numericCode } from "../barcode.js";
   import Share from "../Share.svelte";
   import LiveBasket from "../LiveBasket.svelte";
   import RetailerLinks from "../RetailerLinks.svelte";
@@ -533,7 +533,7 @@
     loadCommunity(portable)
       .then((data) => (community = data))
       .catch(() => {});
-    autoCheck = !portable && restore("auto-check", false) === true;
+    autoCheck = !portable && restore("auto-check", true) === true;
     photos = restore("photos", true) !== false;
     saved = restore("saved", []);
     checks = cleanChecks(restore("checks", []));
@@ -1079,8 +1079,11 @@
     remember("saved", saved);
     remember("bookmarks", bookmarks);
   }
+  let scanSession = 0;
   function stop() {
+    scanSession++;
     controls?.stop();
+    controls = null;
     video?.srcObject?.getTracks().forEach((x) => x.stop());
   }
   function dismiss() {
@@ -1150,6 +1153,7 @@
     overview = key;
     productView = detail?.productView ?? "mine";
     selected = i;
+    if (dialogName === "scan" && autoCheck) checkSources().catch(() => {});
     modal = dialogName;
     manual = "";
     scanError = "";
@@ -1196,6 +1200,8 @@
   }
   async function camera() {
     scanError = "";
+    stop();
+    const session = scanSession;
     if (!navigator.mediaDevices?.getUserMedia) {
       scanError =
         "Live scanning requires HTTPS. Take a photo or enter the barcode.";
@@ -1203,32 +1209,43 @@
     }
     try {
       const { BrowserMultiFormatReader } = await import("@zxing/browser");
-      controls = await new BrowserMultiFormatReader().decodeFromConstraints(
+      if (session !== scanSession || modal !== "scan") return;
+      const active = await new BrowserMultiFormatReader().decodeFromConstraints(
         { video: { facingMode: { ideal: "environment" } } },
         video,
         (r, e, c) => {
-          if (r && numericCode(r.getText())) {
+          if (
+            r &&
+            numericCode(r.getText()) &&
+            session === scanSession &&
+            modal === "scan"
+          ) {
             c.stop();
             scanSearch(r.getText());
           }
         },
       );
-      if (modal !== "scan") stop();
+      if (session !== scanSession || modal !== "scan") active.stop();
+      else controls = active;
     } catch {
-      scanError = "Camera unavailable. Use a photo or enter the barcode.";
+      if (session === scanSession)
+        scanError = "Camera unavailable. Use a photo or enter the barcode.";
     }
   }
   async function photo(e) {
     const f = e.target.files[0];
     if (!f) return;
+    stop();
+    const session = scanSession;
     const url = URL.createObjectURL(f);
     try {
       const { BrowserMultiFormatReader } = await import("@zxing/browser");
       const r = await new BrowserMultiFormatReader().decodeFromImageUrl(url);
       if (!numericCode(r.getText())) throw Error();
-      scanSearch(r.getText());
+      if (session === scanSession && modal === "scan") scanSearch(r.getText());
     } catch {
-      scanError = "Could not read the code. Try moving closer.";
+      if (session === scanSession)
+        scanError = "Could not read the code. Try moving closer.";
     } finally {
       URL.revokeObjectURL(url);
       e.target.value = "";
@@ -1777,6 +1794,38 @@
           {translate("Find products")}
         </button>{/if}
     {:else}
+      {#if scanned && page === "search" && !showUpcoming}
+        {#key scanned + "-" + scanCount}
+          <BarcodeLookup
+            code={scanned}
+            indexed={byCode.get(codeKey(scanned)) || []}
+            {stores}
+            {takeScan}
+            {day}
+            retailers={data.stores}
+            dates={data.dates}
+            onopen={(row) => show("details", row)}
+            onscan={() => show("scan")}
+            channel={settings.channel}
+            locations={Object.entries(data.areas || {}).filter(
+              ([key]) =>
+                key !== settings.area &&
+                byCode.get(codeKey(scanned))?.some((r) => r.area === key),
+            )}
+            here={byCode
+              .get(codeKey(scanned))
+              ?.some((r) => !r.area || r.area === settings.area)}
+            onarea={(key) => {
+              chooseArea(key);
+              resetFilters();
+            }}
+            visible={results.some((i) => hasCode(i.codes, scanned))}
+            {portable}
+            onfound={found}
+            onreset={resetFilters}
+          />
+        {/key}
+      {/if}
       <div class="row">
         {#if canGroup}
           <div
@@ -1799,11 +1848,13 @@
                 ? translate("Upcoming offers")
                 : pack?.alternative
                   ? translate("Combinations")
-                  : q.trim()
-                    ? translate("Search results")
-                    : showBest
-                      ? translate("Best offers right now")
-                      : translate("Current offers")}
+                  : scanned
+                    ? translate("Filtered catalogue")
+                    : q.trim()
+                      ? translate("Search results")
+                      : showBest
+                        ? translate("Best offers right now")
+                        : translate("Current offers")}
             {#if !pack?.alternative}<small>
                 {page === "saved"
                   ? saved.length + rules.length
@@ -2009,29 +2060,6 @@
         </p>{/if}
       {#if scanned && page === "search" && !showUpcoming}
         {#key scanned + "-" + scanCount}
-          <BarcodeLookup
-            code={scanned}
-            indexed={byCode.get(codeKey(scanned)) || []}
-            {stores}
-            {takeScan}
-            channel={settings.channel}
-            locations={Object.entries(data.areas || {}).filter(
-              ([key]) =>
-                key !== settings.area &&
-                byCode.get(codeKey(scanned))?.some((r) => r.area === key),
-            )}
-            here={byCode
-              .get(codeKey(scanned))
-              ?.some((r) => !r.area || r.area === settings.area)}
-            onarea={(key) => {
-              chooseArea(key);
-              resetFilters();
-            }}
-            visible={results.some((i) => hasCode(i.codes, scanned))}
-            {portable}
-            onfound={found}
-            onreset={resetFilters}
-          />
           {#if advertised.length}
             <section
               class="ad-matches"
@@ -2703,7 +2731,7 @@
       </p>
       <p>
         {translate(
-          "Barcode and receipt photos are read on your device. Optional missing-store checks can send the barcode to Madpris, REMA 1000 or Salling (Bilka and Netto).",
+          "Barcode and receipt photos stay on your device. By default, Scan checks missing prices with Madpris, REMA 1000 and Salling (Bilka and Netto). Turn this off in Scan.",
         )}
       </p>
       {#if !portable}
@@ -2743,6 +2771,24 @@
       </button>
     </div>
   {:else if modal === "scan"}
+    {#if !portable}
+      <label class="auto-check">
+        <input
+          type="checkbox"
+          checked={autoCheck}
+          onchange={(e) => {
+            autoCheck = e.currentTarget.checked;
+            remember("auto-check", autoCheck);
+          }}
+        />
+        {translate("Check all stores when I scan")}
+      </label>
+      <p>
+        {translate(
+          "For missing prices, scans and numbers entered here send the barcode to Madpris, REMA 1000 or Salling. Photos stay on this device.",
+        )}
+      </p>
+    {/if}
     {#if liveCamera}<video bind:this={video} autoplay muted playsinline></video>
       <button class="solid" onclick={camera}>
         <ScanBarcode />{translate("Start camera")}
@@ -2780,29 +2826,6 @@
         bind:value={manual}
       /><button><Search /></button>
     </form>
-    <p>
-      {translate(
-        "Searching indexed barcodes. Some stores omit barcodes. Photos stay on your device. You can request an external lookup for missing items.",
-      )}
-    </p>
-    {#if !portable}
-      <label class="auto-check">
-        <input
-          type="checkbox"
-          checked={autoCheck}
-          onchange={(e) => {
-            autoCheck = e.currentTarget.checked;
-            remember("auto-check", autoCheck);
-          }}
-        />
-        {translate("Check missing stores after a scan")}
-      </label>
-      <p>
-        {translate(
-          "After a scan or manual entry here, PriceScout can send the barcode to Madpris, REMA 1000 and Salling. Search stays local.",
-        )}
-      </p>
-    {/if}
   {:else if selected && overview && products.get(overview)}
     <ProductOverview
       rows={products.get(overview)}
