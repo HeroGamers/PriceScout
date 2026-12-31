@@ -2237,8 +2237,18 @@ test("drink containers are distinct even at the same volume", () => {
   );
 });
 
-import { comparisonPreview } from "./src/comparison.js";
+import { comparisonPreview, upcomingComparisons } from "./src/comparison.js";
 import { packTotals } from "./src/packs.js";
+test("same barcode hides upcoming flyer matches until all prices are selected", () => {
+  const offer = { starts: "2027-01-02", price: 600, codes: ["5741000123676"] };
+  const later = { ...offer, starts: "2027-01-07", price: 400 };
+  const flyer = { ...offer, price: 500, flyer: true, codes: [] };
+  const future = { same: [later, offer], related: [flyer] };
+  assert.deepEqual(upcomingComparisons(future, true), [offer, later]);
+  assert.deepEqual(upcomingComparisons(future, false), [flyer, offer, later]);
+  assert.deepEqual(future.same, [later, offer]);
+});
+
 test("no retailer or exact offer is hidden behind repeated cheaper listings", () => {
   const cheap = [1, 2, 3, 4, 5].map((price) => ({ store: "Netto", price }));
   const costly = Array.from("ABCDEFG").map((store, k) => ({

@@ -6,7 +6,7 @@ PriceScout opens in English. Use the language selector beside **DK** to choose *
 
 ## Search and compare
 
-- Search **Pepsi Max**, choose **Original** and **1,5 l**, then open a bottle. **Other prices** distinguishes barcode matches from name and size suggestions. Choose **Same barcode** to see verified code matches only. A flyer may cover several variants. **Show all** expands the list.
+- Search **Pepsi Max**, choose **Original** and **1,5 l**, then open a bottle. Choose **Same barcode** under **Other prices** to filter both current and upcoming comparisons. Choose **All** to bring back name and size suggestions. A flyer may cover several variants. **Show all** expands the list.
 - Choose **Grouped** in search to group the same pack across stores. Open the cheapest result to compare prices for that barcode. **All** brings back individual listings. The browser remembers the choice.
 - Search **sukkerfri cola** or **energidrikke** and sort by **Kg / litre** to compare brands. Be more specific for a pack calculation. Try **24 dåser Coke Zero**, **6 Faxe Kondi 0 kalorier**, **8 Monster Original** or **9 Red Bull**. **Share pack prices** shares the individual drink count, size and optional packaging choice.
 - Try **øl**, **IPA**, **øl 6 x 33 cl**, **gin** or **whiskey** with **Kg / litre**. In the beer results, **Alcohol-free** includes products marked 0.5%. **Only 0.0%** requires an explicit zero percentage on that seller's listing.

@@ -6,7 +6,11 @@
   import { containerName, money } from "./search.js";
   import { amount, unit } from "./display.js";
   import { channel, sourceName } from "./filters.js";
-  import { comparisonPreview, lowerPriceLeads } from "./comparison.js";
+  import {
+    comparisonPreview,
+    lowerPriceLeads,
+    upcomingComparisons,
+  } from "./comparison.js";
   let {
     item,
     matches,
@@ -38,11 +42,7 @@
     exact && canFilter ? all.filter((row) => matches.same.includes(row)) : all,
   );
   const preview = $derived(comparisonPreview(comparisons, matches.same));
-  const upcoming = $derived(
-    [...future.same, ...future.related].sort(
-      (a, b) => a.starts.localeCompare(b.starts) || a.price - b.price,
-    ),
-  );
+  const upcoming = $derived(upcomingComparisons(future, exact && canFilter));
   const conflicts = $derived([...matches.conflicts, ...future.conflicts]);
   const conflictingVariant = $derived(
     item.variantConflict || conflicts.some((r) => r.variantConflict),

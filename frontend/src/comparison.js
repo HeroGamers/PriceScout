@@ -62,6 +62,14 @@ export function groupPacks(rows) {
       : rows,
   };
 }
+
+export function upcomingComparisons({ same, related }, exact) {
+  const rows = exact ? [...same] : [...same, ...related];
+  return rows.sort(
+    (a, b) => a.starts.localeCompare(b.starts) || a.price - b.price,
+  );
+}
+
 // The list is already ordered by freshness and price. Keep the best lead
 // at every shop, plus every confirmed match, even in the collapsed view.
 export function comparisonPreview(rows, confirmed) {
