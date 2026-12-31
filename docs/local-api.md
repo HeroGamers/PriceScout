@@ -198,7 +198,7 @@ curl -fsS --json '{
 
 In each plan, `subtotal` is the merchandise cost. `store_fees` contains only the nonzero amounts applied once for the sellers actually used. `total` is `subtotal + fee_total`. `with_known_deposit` adds `known_deposit`. Links contain only listing IDs and counts. A browser opening one applies its local settings. With no supplied costs, `total` retains its original meaning.
 
-The split checks whether skipping a shop saves more in fees than it adds in merchandise. The search stops after 256 allocations. If `split_limited` is true, the cap or an overlap prevented a full comparison. Report the result as the best plan found among the options evaluated.
+The split checks whether skipping a shop saves more in fees than it adds in merchandise. When totals tie, PriceScout favours fewer shops, including for trips to three or more stores. The search checks potential savings first and stops after 256 allocations. If `split_limited` is true, the cap or an overlap prevented a full comparison. Report the result as the best plan found among the options evaluated.
 
 ## Optional discovery
 

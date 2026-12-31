@@ -167,7 +167,7 @@ async def search_prices(
     group_by_pack: bool = False,
     group_by_product: bool = False,
 ) -> dict[str, Any]:
-    """Search Danish names or a barcode. hidden_member_count gives extra offers behind the optional member filter. Only include member prices on request. Use flavour Original for Pepsi Max. Use group_by_product for one result per product including reviewed ads. Use compare_product with productKey for prices and history. With group_by_pack the cheapest single pack represents verified duplicates. See pack_group.stores and listing_ids in ascending price order. For quantity discounts use compare_prices."""
+    """Search common English grocery terms, Danish product names or a barcode. hidden_member_count gives extra offers behind the optional member filter. Only include member prices on request. Use flavour Original for Pepsi Max. Use group_by_product for one result per product including reviewed ads. Use compare_product with productKey for prices and history. With group_by_pack the cheapest single pack represents verified duplicates. See pack_group.stores and listing_ids in ascending price order. For quantity discounts use compare_prices."""
     return await request(
         "search",
         filters,
@@ -307,7 +307,7 @@ async def price_ingredients(ingredients: Batch) -> dict[str, Any]:
 
 @server.tool(annotations=READ_ONLY, structured_output=True)
 async def quote_basket(basket: Basket) -> dict[str, Any]:
-    """Quote up to 50 lines. Supply store_fees only for user-provided estimates in øre. Total includes these once per shop, before pant. With split_limited, comparisons are partial. A query allows alternatives. An item_id requires that listing or the same barcode. Links open a basket preview without estimates or automatic purchases. Optional history_days compares the best plan with independent lows and common observation dates. Historical sums omit fees, pant, limits and bundles. Never present them as available checkout prices."""
+    """Quote up to 50 lines. Omit max_stores to compare two_stores and best against a complete single_store total. Prefer fewer stops on ties. Use store_coverage for gaps. Supply store_fees only for user-provided estimates in øre. Total includes these once per shop, before pant. With split_limited, comparisons are partial. A query allows alternatives. An item_id requires that listing or the same barcode. Links open a basket preview without estimates or automatic purchases. Optional history_days compares the best plan with independent lows and common observation dates. Historical sums omit fees, pant, limits and bundles. Never present them as available checkout prices."""
     data = await request("baskets/quote", body=basket)
     for group in data["single_store"]:
         group.pop("assignments", None)
@@ -319,7 +319,7 @@ async def quote_basket(basket: Basket) -> dict[str, Any]:
 
 @server.tool(annotations=READ_ONLY, structured_output=True)
 async def plan_shopping(plan: Shopping) -> dict[str, Any]:
-    """Turn agreed meals or a shopping list into dated trips. Use Danish queries, merge repeated quantities, pin item_id for exact packs. Only use approved alternatives. Dates are inclusive within 14 days of local day. Fees apply per shop visit. Budget and minimum_trip_saving are øre before pant. recommended, cheapest, today and fewest_trips index plans. Report missing lines, search_limited, membership, unknown storage, partial budgets and query matches. Never promise stock. Basket links reprice when opened. No price predictions enter totals."""
+    """Turn agreed meals or a shopping list into dated trips. Use common English grocery terms or Danish product names, merge repeated quantities and pin item_id for exact packs. Only use approved alternatives. Dates are inclusive within 14 days of local day. Fees apply per shop visit. Budget and minimum_trip_saving are øre before pant. recommended, cheapest, today and fewest_trips index plans. Report missing lines, search_limited, membership, unknown storage, partial budgets and query matches. Never promise stock. Basket links reprice when opened. No price predictions enter totals."""
     return await request("baskets/plan", body=plan)
 
 

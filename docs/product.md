@@ -34,11 +34,11 @@ Design the first screen for a phone, then use extra width for side-by-side compa
 | Results | Product, brand, size, seller, pack price and comparable unit price | Category filters, pack alternatives, eligibility and source |
 | Product | Exact item, quantity selector, best eligible offer, [price gauge](price-gauge.md) and next confirmed deal | Store table, history, calculation, barcode and corrections |
 | Scanner | Camera frame, manual entry and a compact result | Store checks in progress, package alternatives and full comparison |
-| Basket | Complete one-store total, cheapest allowed split and savings for the extra stop | Missing items, substitutions, fees, deposits and historical comparisons |
+| Basket | One-store total, two-store total and cheapest combination with savings against the selected store | Other useful store counts, missing items, substitutions, fees, deposits and historical comparisons |
 
-Use Danish navigation labels such as **Søg**, **Gemte**, **Scan** and **Kurv**. Retain the query, filters and scroll position when returning from a product. Shareable links should preserve public search intent without exposing a precise location or private list.
+Write navigation labels in English, such as **Search**, **Saved**, **Scan** and **Basket**. Provide Danish translations and keep retailer names and product labels as supplied. Retain the query, filters and scroll position when returning from a product. Shareable links should preserve public search intent without exposing a precise location or private list.
 
-Market, language and location are independent. Default to Denmark, DKK and Danish. A compact market picker should support later expansion. Allow a postcode, a radius or selected stores. Request geolocation only when the shopper chooses it. Without a location, label prices at the scope supplied by the source.
+Market, language and location are independent. Default to Denmark, DKK and English. Honour a saved language preference and follow browser languages when the shopper selects **Automatic**. A compact market picker should support later expansion. Allow a postcode, a radius or selected stores. Request geolocation only when the shopper chooses it. Without a location, label prices at the scope supplied by the source.
 
 ## Search by what the shopper means
 
@@ -71,7 +71,7 @@ Lead with a confirmed future price, start date, eligible quantity and potential 
 
 ### Compare a basket
 
-Keep each line's quantity, allowed substitutions and pack preferences. Show one complete store and the best complete split within the chosen stop limit. List incomplete stores and missing lines separately. State any limit on the search. Include minimum orders, delivery slots, membership, discounts and fees where known. Separate refundable pant from cost and checkout cash.
+Keep each line's quantity, allowed substitutions and pack preferences. Compare the chosen store with the cheapest complete two-store and unrestricted options. Favour fewer stops at the same price. List incomplete stores and missing lines separately. Wait for the shopper to approve substitutes before including them in a saved basket’s total. State any limit on the search. Include minimum orders, delivery slots, membership, discounts and fees where known. Separate refundable pant from cost and checkout cash.
 
 For 30, 60 and 120 days, distinguish the sum of each item's independent low from the cheapest complete basket attainable on a single observed day. The first is hypothetical. The second needs a date and comparable purchase terms. Explain missing evidence.
 

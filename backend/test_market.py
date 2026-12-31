@@ -293,6 +293,34 @@ def test_per_store_estimates_are_counted_once_and_can_change_the_best_plan(datab
             Basket.model_validate({**basket, "store_fees": fees})
 
 
+def test_quote_consolidates_equal_prices_beyond_two_stores(database):
+    rows = [
+        food("a1", "Pepsi Max", 1200, 1500),
+        food("b1", "Hakket oksekød", 4000, 400, unit="g"),
+        food("c1", "Saltet smør", 800, 200, unit="g"),
+        food("d1", "Løg", 1000, 1000, unit="g"),
+        food("a2", "Løg", 1000, 1000, unit="g"),
+    ]
+    enrich(rows)
+    m = Market({**database, "items": rows, "upcoming": []})
+    request = Basket.model_validate(
+        {
+            "lines": [
+                {"id": "drink", "item_id": "a1"},
+                {"id": "beef", "item_id": "b1"},
+                {"id": "butter", "item_id": "c1"},
+                {"id": "onions", "query": "onions"},
+            ]
+        }
+    )
+    result = quote_basket(m, request)
+    assert not result["single_store"] and not result["two_stores"]
+    assert not result["split_limited"]
+    assert result["best"]["total"] == 7000
+    assert result["best"]["stores"] == ["a", "b", "c"]
+    assert result["best"]["assignments"][-1]["id"] == "a2"
+
+
 def test_split_with_fixed_costs_matches_exhaustive_small_baskets():
     from itertools import product
     from random import Random
@@ -300,13 +328,13 @@ def test_split_with_fixed_costs_matches_exhaustive_small_baskets():
     from planner import split_plan
 
     rng = Random(20261227)
-    for _ in range(120):
+    for trial in range(240):
         options = {}
-        fees = {s: rng.randint(0, 7) * 100 for s in "abcde"}
+        fees = {s: rng.randint(0, 7) * 100 if trial < 180 else 0 for s in "abcde"}
         for line in "1234":
             choices: dict[str, dict] = {}
             for seller in rng.sample(list(fees), rng.randint(1, 5)):
-                p = rng.randint(1, 20) * 50
+                p = rng.randint(1, 20 if trial < 120 else 5) * 50
                 choices[seller] = {
                     "row": food(seller + line, line, p, 500),
                     "total": p,
@@ -314,17 +342,38 @@ def test_split_with_fixed_costs_matches_exhaustive_small_baskets():
                 }
             options[line] = choices
         expected = min(
-            sum(
-                choices[s]["total"]
-                for choices, s in zip(options.values(), selected, strict=True)
+            (
+                sum(
+                    choices[s]["total"]
+                    for choices, s in zip(options.values(), selected, strict=True)
+                )
+                + sum(fees[s] for s in set(selected)),
+                len(set(selected)),
             )
-            + sum(fees[s] for s in set(selected))
             for selected in product(*options.values())
         )
         plan, limited = split_plan(options, fees)
-        assert plan and plan["total"] == expected and not limited
+        assert plan and (plan["total"], len(plan["stores"])) == expected and not limited
     plan, limited = split_plan(options, dict.fromkeys(fees, 500), budget=1)
     assert plan and limited
+
+
+def test_split_skips_ties_that_cannot_reduce_the_number_of_stops():
+    from planner import split_plan
+
+    options = {
+        line: {
+            seller: {
+                "row": food(seller + line, line, 500, 500),
+                "total": 500,
+                "known_deposit": None,
+            }
+            for seller in sellers
+        }
+        for line, sellers in [("1", "ab"), ("2", "cd"), ("3", "ef")]
+    }
+    plan, limited = split_plan(options, {}, budget=1)
+    assert plan and len(plan["stores"]) == 3 and not limited
 
 
 def test_pack_prices_and_complete_basket(database):

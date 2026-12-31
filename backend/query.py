@@ -1,4 +1,4 @@
-"""Danish search grammar shared by REST, meal planning and basket quotes."""
+"""English and Danish grocery searches shared by REST, meal planning and basket quotes."""
 
 import json
 import re

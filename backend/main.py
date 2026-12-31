@@ -515,7 +515,7 @@ def find_branches(
 
 @app.get("/api/v1/search", operation_id="search_prices")
 def search(params: Annotated[SearchOptions, Query()]):
-    """Search Danish names, common synonyms and barcodes. Repeat stores for a subset of sellers."""
+    """Search common English grocery terms, Danish product names and barcodes. Repeat stores for a subset of sellers."""
     index = current()
     rows = index.search(
         params.q,
@@ -759,6 +759,10 @@ def batch(request: Batch, response: Response):
 @app.post("/api/v1/baskets/quote", operation_id="quote_basket")
 def quote(request: Basket, response: Response):
     """Compare whole-pack quotes including supplied store_fees once per shop.
+
+    Omit max_stores to compare single_store, two_stores and best. Tied
+    totals favour fewer shops. Use a complete single-store total as the
+    savings baseline. Check split_limited before claiming an optimum.
 
     Amounts are integer øre. Total excludes pant. The estimated payment
     with known pant is with_known_deposit. Stock, minimums and any extra

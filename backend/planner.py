@@ -236,21 +236,48 @@ def plan_rank(plan):
     return plan["total"], len(plan["stores"])
 
 
+def removable_stores(options, plan, excluded, stop_limit):
+    """Which shops can we drop without paying more for any line?"""
+    matches = [
+        {
+            s
+            for s, other in options[line].items()
+            if s not in excluded and other["total"] == choice["total"]
+        }
+        for line, choice in plan["picked"]
+    ]
+    removable = set(plan["stores"])
+    # Lines with disjoint sets of cheapest sellers require separate stops.
+    seen = set()
+    stops = 0
+    for shops in sorted(matches, key=len):
+        if len(shops) == 1:
+            removable.difference_update(shops)
+        if shops.isdisjoint(seen):
+            seen.update(shops)
+            stops += 1
+            if stops >= stop_limit:
+                return []
+    return sorted(removable)
+
+
 def split_plan(options, fees, budget=256):
-    """Search alternative allocations when using a seller costs extra.
+    """Minimise total cost, breaking ties in favour of fewer stops.
 
     With independent lines, a cheaper total must avoid at least one of the
-    currently charged sellers. Exclude each in turn. The cheapest merchandise
-    is a lower bound for all descendants. Bound the number of allocations
+    currently charged sellers. With the same fees, a shorter trip at the same
+    total must move every item at a dropped shop to an equal-priced offer.
+    Try price reductions before breaking ties. Bound the number of allocations
     for adversarial requests and report when comparisons were cut short.
     """
     pending = deque([frozenset()])
+    ties = deque()
     seen = set(pending)
     best = None
     limited = False
-    while pending and budget:
+    while (pending or ties) and budget:
         budget -= 1
-        excluded = pending.popleft()
+        excluded = (pending or ties).popleft()
         plan = assign(options, (), fees, excluded)
         if not plan:
             # A collision between two lines can hide other assignments.
@@ -259,14 +286,20 @@ def split_plan(options, fees, budget=256):
             continue
         if not best or plan_rank(plan) < plan_rank(best):
             best = plan
-        if plan["subtotal"] >= best["total"]:
-            continue
-        for seller in plan["store_fees"]:
-            skip = excluded | {seller}
-            if skip not in seen:
-                pending.append(skip)
-                seen.add(skip)
-    return best, bool(pending) or limited
+        if plan["subtotal"] < best["total"]:
+            for seller in plan["store_fees"]:
+                skip = excluded | {seller}
+                if skip not in seen:
+                    pending.append(skip)
+                    seen.add(skip)
+        stops = len(best["stores"])
+        if stops > 1 and best["total"] in (plan["total"], plan["subtotal"]):
+            for seller in removable_stores(options, plan, excluded, stops):
+                skip = excluded | {seller}
+                if skip not in seen:
+                    ties.append(skip)
+                    seen.add(skip)
+    return best, bool(pending or ties) or limited
 
 
 def quote_basket(index: Market, request: Basket):
