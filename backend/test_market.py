@@ -54,7 +54,7 @@ def database():
         food("a3", "Aspargessnitter", 1000, 250, unit="g"),
         food("b3", "Aspargessuppe", 750, 500),
         food("e2", "Aspargessnitter", 400, 250, unit="g", ends="2026-12-26"),
-        food("d4", "Ost", 1000, 250, unit="g", sourceDay="2026-12-19"),
+        food("d4", "Ost", 1000, 250, unit="g", sourceDay="2026-12-20"),
         food("d5", "Mælk", 1000, 1000, variants=True),
     ]
     coming = [
@@ -436,6 +436,96 @@ def test_ambiguity_and_missing_lines(database):
         Basket.model_validate({"lines": [{**lines[0], "amount": 0.5}]})
     with pytest.raises(ValidationError):
         Basket.model_validate({"lines": [{**lines[0], "item_id": "b1"}]})
+
+
+def test_price_age_uses_observations_across_a_stalled_publication(
+    database, monkeypatch
+):
+    import main
+
+    roast = food(
+        "a1",
+        "Flæskesteg",
+        1590,
+        1000,
+        unit="g",
+        codes=[GTIN],
+        sourceDay="2026-12-24",
+        h=[["20261201", 1590]],
+    )
+    database["items"] = [roast]
+    request = Basket.model_validate({"lines": [{"id": "pork", "item_id": "a1"}]})
+    for day, expected in (
+        ("2026-12-27", "matched"),
+        ("2026-12-28", "stale"),
+        ("2026-12-31", "stale"),
+        ("2027-01-01", "no_match"),
+    ):
+        # A new snapshot and a different source at this store can both be current.
+        index = Market({**database, "day": day, "dates": {"a": day}}, day)
+        assert batch(index, request)["lines"][0]["status"] == expected
+        assert quote_basket(index, request)["complete"] == (expected == "matched")
+        if expected == "no_match":
+            assert not index.search("flæskesteg") and not index.barcode(GTIN)
+            assert "a1" not in index.rows
+            monkeypatch.setattr(main, "current", lambda index=index: index)
+            link = main.last_seen("a1")
+            assert link["status"] == "retired"
+            assert link["listing"]["last_seen"] == "2026-12-24"
+            assert "price" not in link["listing"]
+        else:
+            assert index.search("flæskesteg") == [roast]
+            assert index.render(roast)["stale"] == (expected == "stale")
+            assert index.history(roast, 0)["stale"] == (expected == "stale")
+    # A new observation can confirm the identical price without a history change.
+    again = Market({**database, "items": [dict(roast, sourceDay=day)]}, day)
+    assert again.search("flæskesteg")[0]["id"] == "a1"
+    assert quote_basket(again, request)["best"]["total"] == 1590
+    assert roast["sourceDay"] == "2026-12-24" and roast["h"] == [["20261201", 1590]]
+
+
+def test_age_and_ad_windows_are_independent(database):
+    old = food("a1", "Ribbenssteg", 3990, 1000, unit="g", sourceDay="2026-12-01")
+    offer = dict(old, id="a2", starts="2026-12-21", ends=DAY, limit=2, member=True)
+    database["items"] = [
+        old,
+        offer,
+        dict(offer, id="a3", ends="2099-12-31"),
+        dict(offer, id="a4", limitEvidence={"through": "2026-12-26"}),
+        dict(
+            old,
+            id="a5",
+            future=[
+                {
+                    "day": "2026-12-28",
+                    "price": 3190,
+                    "terms": {"ends": "2026-12-29", "limit": 1},
+                }
+            ],
+        ),
+    ]
+    database["upcoming"] = [
+        dict(offer, id="a6", starts="2026-12-28", ends="2026-12-29")
+    ]
+    today = Market(database)
+    assert list(today.rows) == ["a2", "a6"]
+    assert not today.stale(offer) and today.rows["a2"]["limit"] == 2
+    assert today.upcoming[0]["id"] == "a6"
+    assert today.aged_out == {("a", "a"): 3}
+    tomorrow = Market(database, "2026-12-28")
+    assert list(tomorrow.rows) == ["a5", "a6"]
+    assert tomorrow.rows["a5"]["price"] == 3190 and tomorrow.rows["a5"]["limit"] == 1
+    assert not Market(database, "2026-12-30").rows
+
+
+def test_old_cheaper_match_cannot_displace_fresh_evidence(database):
+    old, fresh = database["items"][:2]
+    old["sourceDay"] = "2026-12-21"
+    ad = dict(old, id="ad", codes=[], groupOffer=True, flyer=True, starts=DAY, ends=DAY)
+    database["items"] = [old, fresh, ad]
+    index = Market(database)
+    assert index.barcode(GTIN) == index.exact(old) == [fresh, old]
+    assert index.search("pepsi max") == [ad, fresh, old]
 
 
 def test_same_product_cannot_double_dip(database):

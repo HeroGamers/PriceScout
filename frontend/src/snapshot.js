@@ -1,13 +1,21 @@
-import { asOf } from "./calendar.js";
+import { asOf, onDay, priceAge } from "./calendar.js";
 import { addRow, registers } from "./catalogue.js";
-import { searchKey } from "./search.js";
+import { changes } from "./history.js";
+import { codeKey, hasCode, searchKey } from "./search.js";
 
 function stage(day) {
   const table = registers();
+  table.agedOut = [];
   const available = [],
     later = [];
-  function add(rows) {
+  function add(rows, dates) {
+    // Freeze legacy store dates before a lookup can advance the date for
+    // one item. The other prices in that store haven't been checked.
+    if (dates)
+      for (const row of rows)
+        if (!row.sourceDay) row.sourceDay = dates[row.store];
     const active = asOf(rows, [], day);
+    for (const row of active.agedOut) table.agedOut.push(row);
     for (const row of active.available) {
       addRow(table, row);
       available.push(row);
@@ -23,9 +31,60 @@ function stage(day) {
 
 export function prepare(data, day) {
   const ready = stage(day);
-  ready.add(data.items);
-  ready.add(data.upcoming || []);
+  ready.add(data.items, data.dates);
+  ready.add(data.upcoming || [], data.dates);
   return ready;
+}
+
+// Keep hidden prices out of every search index, but let a verified lookup
+// recover the original listing ID and compatible history.
+export function mergeDiscoveries(data, extra, active) {
+  const { table, day } = active;
+  const ids = new Set();
+  for (const row of extra.items) {
+    if (
+      !row.id ||
+      !row.store ||
+      row.codes.length !== 1 ||
+      !onDay(row, day) ||
+      row.starts > day ||
+      priceAge(row, day) !== "fresh" ||
+      ids.has(row.id)
+    )
+      continue;
+    const code = row.codes[0];
+    const old =
+      table.byCode.get(codeKey(code))?.find((i) => i.store === row.store) ||
+      table.agedOut.find(
+        (i) => i.store === row.store && hasCode(i.codes, code),
+      );
+    if (old) {
+      if (
+        priceAge(old, day) === "fresh" ||
+        old.codes.length !== 1 ||
+        old.flyer ||
+        old.future?.length ||
+        old.starts > day
+      )
+        continue;
+      const pos = data.items.findIndex((i) => i.id === old.id);
+      if (pos === -1) continue;
+      const replacement = { ...row, id: old.id };
+      if (row.qty && old.qty === row.qty && old.unit === row.unit) {
+        replacement.h = [...changes(row), ...changes(old)];
+        replacement.dailyRuns = old.dailyRuns;
+      }
+      data.items[pos] = replacement;
+    } else {
+      if (table.byId[row.id]) continue;
+      data.items.push(row);
+    }
+    ids.add(row.id);
+    data.stores[row.store] ??= extra.stores[row.store];
+    if (!data.dates[row.store] || data.dates[row.store] < row.sourceDay)
+      data.dates[row.store] = row.sourceDay;
+  }
+  return ids.size ? prepare(data, day) : active;
 }
 
 // Split at real LF only. Labels, URLs and histories are JSON-escaped. Decode
@@ -96,7 +155,7 @@ export async function readSnapshot(response, day, onProgress = () => {}) {
     const batch = JSON.parse("[" + (more ? line.slice(0, -1) : line) + "]");
     if (!batch.length || data.items.length + batch.length > data.itemCount)
       throw Error("Invalid catalogue block");
-    ready.add(batch);
+    ready.add(batch, data.dates);
     data.items.push(...batch);
     if (performance.now() - start > 16) {
       const percent = Math.floor((100 * data.items.length) / data.itemCount);
@@ -110,6 +169,6 @@ export async function readSnapshot(response, day, onProgress = () => {}) {
   }
   if (!closed || data.items.length !== data.itemCount)
     throw Error("Incomplete catalogue");
-  ready.add(data.upcoming || []);
+  ready.add(data.upcoming || [], data.dates);
   return { data, ready };
 }

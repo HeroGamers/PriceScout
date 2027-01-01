@@ -25,6 +25,12 @@ try {
     304,
   );
   await skipImages(p);
+  const code = "5741000123676";
+  const lookups = [];
+  await p.route("**/api/v1/checks", (route) => {
+    lookups.push(route.request().postDataJSON());
+    return route.fulfill({ json: { status: "unavailable", items: [] } });
+  });
   let version = 1,
     loads = 0,
     checks = 0,
@@ -40,13 +46,14 @@ try {
   await p.route("**/api/v1/catalog?compact=true", (r) => {
     loads++;
     if (broken) return r.abort();
-    const price = version * 1000;
+    const price = Math.min(version, 2) * 1000;
+    const observed = version === 3 ? "2027-01-04" : "2026-12-27";
     return r.fulfill({
       headers: { etag: '"v' + version + '"' },
       json: {
-        day: "2026-12-27",
+        day: observed,
         stores: { rema1000: "REMA 1000" },
-        dates: { rema1000: "2026-12-27" },
+        dates: { rema1000: observed },
         areas: {},
         upcoming: [],
         items: [
@@ -54,7 +61,7 @@ try {
             id: "rema1000-test",
             name: "Testvare",
             store: "rema1000",
-            codes: [],
+            codes: [code],
             price,
             qty: 500,
             unit: "g",
@@ -92,9 +99,41 @@ try {
   assert.match(await p.locator(".total").innerText(), /20,00/);
   await p.clock.fastForward(11 * 60000);
   assert.equal(loads, 3);
+  const day = 86400000;
+  await p.clock.fastForward(3 * day);
+  assert.match(await p.locator(".total").innerText(), /20,00/);
+  await p.clock.fastForward(day);
+  await p.getByText("Ældre pris", { exact: true }).waitFor();
+  assert.equal(await p.locator(".total").count(), 0);
+  await p.locator("nav button").first().click();
+  await p.getByLabel("Søg efter varer").fill("Testvare");
+  await p.locator("article a.product").first().click();
+  const same = dialog.getByRole("button", { name: "Find samme stregkode" });
+  await same.press("Enter");
+  const check = p.getByRole("button", { name: "Tjek manglende butikker" });
+  await check.waitFor();
+  assert.deepEqual(lookups, []);
+  await check.click();
+  await p.getByText(/Kunne ikke hente priser/).waitFor();
+  assert.equal(lookups.length, 1);
+  assert.equal(lookups[0].code, code);
+  assert.ok(lookups[0].stores.includes("rema1000"));
+  await p.locator("nav button").last().click();
+  await p.clock.fastForward(3 * day);
+  await p.getByText("Ældre pris", { exact: true }).waitFor();
+  await p.clock.fastForward(day);
+  await p.getByText("Ingen aktuel pris", { exact: true }).waitFor();
+  await p.getByText(/sidst blev tjekket for over 7 dage/).waitFor();
+  assert.equal(loads, 3);
+  version = 3;
+  await p.clock.fastForward(11 * 60000);
+  await p.getByRole("button", { name: "Opdatér priser" }).click();
+  assert.match(await p.locator(".total").innerText(), /20,00/);
+  assert.equal(loads, 4);
+  assert.equal(lookups.length, 1);
   assert.deepEqual(errors, []);
   console.log(
-    "App detects a new local snapshot, preserves previous prices on failure and keeps the basket and product link.",
+    "A silent source ages out across midnight. A confirmed unchanged price restores the basket.",
   );
 } finally {
   await browser.close();

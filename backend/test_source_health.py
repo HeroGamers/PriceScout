@@ -115,6 +115,36 @@ def test_source_fallback_counts_before_collapse_and_channel_split():
     assert impact["without_dagligepriser"]["empty"] == ["other"]
 
 
+def test_source_health_distinguishes_silence_from_ended_offers():
+    shelf = food("a", "Milk", 900, 1000, store="netto", sourceDay="2026-12-19")
+    market = Market(
+        {
+            "day": DAY,
+            "items": [
+                shelf,
+                dict(shelf, id="b", source="direct", sourceDay="2026-12-20"),
+                dict(shelf, id="c", store="other", source="direct", sourceDay=None),
+                dict(shelf, id="d", ends="2026-12-26"),
+            ],
+            "stores": {"netto": "Netto", "other": "Other"},
+            "dates": {"netto": DAY, "other": "2026-12-18"},
+        }
+    )
+    report = source_health.coverage(market)
+    assert report["freshness"] == {"freshDays": 3, "visibleDays": 7}
+    assert report["totals"]["aged_out"] == 2
+    assert report["totals"]["stale"] == report["totals"]["current"] == 1
+    assert report["stores"][1]["current"] == report["stores"][1]["stale"] == 0
+    assert {r["store"]: r["aged_out"] for r in report["stores"]} == {
+        "netto": 1,
+        "other": 1,
+    }
+    assert {r["source"]: r["aged_out"] for r in report["feeds"]} == {
+        "dagligepriser": 1,
+        "direct": 1,
+    }
+
+
 def test_change_flags_do_not_mix_skus_or_sources():
     rows = [food(f"a{i}", "Cola", 1000, 1000) for i in range(55)]
     review = source_health.changes(

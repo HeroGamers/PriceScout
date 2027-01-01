@@ -181,6 +181,9 @@ export function lowerPriceLeads(item, matches) {
   return leads.sort((a, b) => a.offer.price - b.offer.price);
 }
 
+const freshness = (a, b) => Number(!!a.stale) - Number(!!b.stale);
+export const priceOrder = (a, b) => freshness(a, b) || a.price - b.price;
+
 export function alternatives(item, items, stores) {
   const same = [],
     conflicts = [],
@@ -225,9 +228,9 @@ export function alternatives(item, items, stores) {
     if (other.qty === item.qty) related.push(other);
     else packs.push(other);
   }
-  same.sort((a, b) => a.price - b.price);
-  related.sort((a, b) => a.price - b.price);
-  packs.sort((a, b) => a.price / a.qty - b.price / b.qty);
+  same.sort(priceOrder);
+  related.sort(priceOrder);
+  packs.sort((a, b) => freshness(a, b) || a.price / a.qty - b.price / b.qty);
   return {
     same,
     conflicts: conflicts.sort(

@@ -138,7 +138,9 @@ PYTHONPATH=backend backend/.venv/bin/python research/price_patterns.py
 
 Wolt, Nemlig and the pickup browser each use a separate worker during collection. They can overlap with the remaining readers. All requests to a given platform retain the same serial pacing. The current source names, elapsed time and results are recorded in `data/collection.json`.
 
-The running server attempts a collection once after 10 am Copenhagen time, checking every 15 minutes. A persisted attempt marker limits repeat launches after restarts. A network or parsing failure can leave an older source cache in place. Known validity windows control expiry. Undated observations more than three days old are labelled and excluded from automatic plans.
+The running server attempts a collection once after 10 am Copenhagen time, checking every 15 minutes. A persisted attempt marker limits repeat launches after restarts. A network or parsing failure can leave an older source cache in place. Offers with a fixed period follow their published dates. [Undated observations](local-api.md#when-a-source-stops-updating) more than three days old are labelled and excluded from automatic plans. After seven days without confirmation they disappear from normal results, even if the entire refresh process has stopped.
+
+The daily pass rechecks up to 20 due barcodes from past lookups. A busy or unavailable provider is skipped for the rest of that pass. Independent providers can still check their due barcodes. This queue excludes reference branches and ordinary catalogue searches.
 
 Madpris access is shared across importer and explicit checks using a SQLite reservation log. Current local daily budgets are 135 collection requests, 60 barcode requests and 25 historical requests per UTC day. Requests reserve at least two seconds between slots. A reported rate limit triggers backoff. Newly discovered products can be rechecked in batches of at most 20 codes per scheduled import, subject to the same barcode budget.
 

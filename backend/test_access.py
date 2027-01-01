@@ -250,6 +250,11 @@ def test_remote_mcp(mcp_enabled, site, monkeypatch):
     )
     assert "secret" in private.text and "friend" not in private.text
     assert "secret" not in rpc("tools/call", {"name": "list_stores"}).text
+    coverage = rpc("tools/call", {"name": "source_coverage"}).json()["result"][
+        "structuredContent"
+    ]
+    assert coverage["freshness"] == {"freshDays": 3, "visibleDays": 7}
+    assert [r["store"] for r in coverage["stores"]] == ["open"]
     result = rpc("tools/call", search).json()["result"]["structuredContent"]
     assert [i["id"] for i in result["items"]] == ["open"]
     assert result["items"][0]["product_url"].startswith(ORIGIN)

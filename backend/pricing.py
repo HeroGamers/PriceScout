@@ -1,11 +1,14 @@
 """Small reusable functions for observed prices, evidence and offer terms."""
 
+import json
 import re
 from collections import defaultdict
 from datetime import date, timedelta
+from functools import lru_cache
 from math import ceil, inf
 from statistics import median, quantiles
 
+from paths import SHARED
 from products import MONSTER_WHITE, ore
 from snapshot import changes
 from sources.webshops import SPECIALISTS
@@ -23,6 +26,7 @@ ONLINE = {
     *SPECIALISTS,
 }
 MEASURES = {"kg": ("g", 1000), "g": ("g", 1), "l": ("ml", 1000), "ml": ("ml", 1)}
+PRICE_AGE = json.loads((SHARED / "dk-price-age.json").read_bytes())
 
 
 def channel(row):
@@ -216,6 +220,28 @@ def describe(points, current):
             "low" if current < q1 else "high" if current > q3 else "normal"
         )
     return out
+
+
+@lru_cache(maxsize=32)
+def _cutoffs(day):
+    today = date.fromisoformat(day)
+    return (
+        (today - timedelta(days=PRICE_AGE["freshDays"])).isoformat(),
+        (today - timedelta(days=PRICE_AGE["visibleDays"])).isoformat(),
+    )
+
+
+def price_age(row, day, dates):
+    """Age the last observation, independently of price changes and publication."""
+    # A finite advertised window has its own calendar. Some feeds use 2099
+    # for open-ended shelf prices, which still need regular observations.
+    if row.get("starts") and row.get("ends") and row["ends"] < "2099":
+        return "fresh"
+    stamp = row.get("sourceDay") or dates[row["store"]]
+    fresh, visible = _cutoffs(day)
+    if stamp < visible:
+        return "hidden"
+    return "stale" if stamp < fresh else "fresh"
 
 
 def calendar_status(row, day):

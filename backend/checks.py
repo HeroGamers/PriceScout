@@ -5,13 +5,14 @@ import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing
-from datetime import date, datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import httpx
 
+from pricing import PRICE_AGE, price_age
 from products import enrich, global_code
 from snapshot import changes
 from sources import madpris, rema, salling_scan, supplement
@@ -61,6 +62,7 @@ def eligible(rows, day):
                 "valid_from": r.get("starts"),
             },
             day,
+            max_age=PRICE_AGE["freshDays"],
         )
     ]
 
@@ -447,6 +449,7 @@ def pending_codes(cache=CACHE, now=None):
 
 
 def refresh(client, cache=CACHE):
+    paused = set()
     for code in pending_codes(cache):
         with closing(database(cache)) as db:
             due = {
@@ -457,9 +460,16 @@ def refresh(client, cache=CACHE):
                     (code, time.time(), time.time() - GAP),
                 )
             }
-        state = lookup(code, client, cache=cache, sources=due)["status"]
-        if state in ("busy", "unavailable"):
-            break
+        # Stop on the first failure for that provider, including a partial
+        # failure where a second provider confirmed the same barcode.
+        due -= paused
+        if due:
+            result = lookup(code, client, cache=cache, sources=due)
+            paused.update(
+                name
+                for name, info in result["sources"].items()
+                if info["status"] in ("busy", "unavailable")
+            )
 
 
 def additions(day, cache=CACHE):
@@ -482,15 +492,20 @@ def listing_slots(items):
         for position, item in enumerate(items)
         for code in item["codes"]
     }
-    return present, {item["id"] for item in items}
+    legacy = [i for i, row in enumerate(items) if not row.get("sourceDay")]
+    return present, {item["id"] for item in items}, legacy
 
 
 def extend(items, chains, dates, day, cache=CACHE, *, slots=None):
     extra = additions(day, cache)
     if not extra:
         return
-    cutoff = (date.fromisoformat(day) - timedelta(days=3)).isoformat()
-    present, ids = slots or listing_slots(items)
+    present, ids, legacy = slots or listing_slots(items)
+    # Pin the original date of legacy listings before a single barcode check
+    # can advance the date for the whole store. Never mutate a previous reader.
+    for position in legacy:
+        old = items[position]
+        items[position] = {**old, "sourceDay": dates[old["store"]]}
     inserted = set()
     labels = stores()
     for row in extra:
@@ -502,9 +517,9 @@ def extend(items, chains, dates, day, cache=CACHE, *, slots=None):
             if (
                 len(old["codes"]) != 1
                 or old.get("flyer")
-                or old.get("sourceDay", day) >= cutoff
+                or price_age(old, day, dates) == "fresh"
                 or old.get("future")
-                or (old.get("starts") and old.get("ends"))
+                or (old.get("starts") and old["starts"] > day)
             ):
                 continue
             row = {**row, "id": old["id"]}

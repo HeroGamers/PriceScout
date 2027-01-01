@@ -97,6 +97,7 @@ export function displayOffers(rows) {
       row.qty,
       row.unit,
       row.price,
+      !!row.stale,
       !!row.member,
       channel(row),
       row.upcoming ? row.starts : "",

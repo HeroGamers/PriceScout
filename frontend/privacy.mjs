@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { replayDay } from "./test-local.mjs";
 const base = process.env.TEST_URL || "http://127.0.0.1:8765";
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || "/run/current-system/sw/bin/chromium",
@@ -12,6 +13,7 @@ try {
     hasTouch: true,
   });
   page.setDefaultTimeout(20000);
+  await replayDay(page);
   const external = [],
     requests = [],
     errors = [],

@@ -1,10 +1,14 @@
-// Keep browser scenarios independent of image CDNs, including server-side downloads.
-export async function skipImages(page, locale = "da-DK") {
-  // When replaying a dated snapshot, match the day used by the test API.
+// When replaying a dated snapshot, match the day used by the test API.
+export async function replayDay(page) {
   if (process.env.TEST_DAY)
     await page.clock.setFixedTime(
       new Date(process.env.TEST_DAY + "T12:00:00Z"),
     );
+}
+
+// Keep browser scenarios independent of image CDNs, including server-side downloads.
+export async function skipImages(page, locale = "da-DK") {
+  await replayDay(page);
   if (locale)
     await page.addInitScript((lang) => {
       Object.defineProperty(navigator, "languages", { value: [lang] });

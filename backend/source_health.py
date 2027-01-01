@@ -4,7 +4,7 @@ import json
 from collections import Counter, defaultdict
 
 from market import Scope
-from pricing import evidence
+from pricing import PRICE_AGE, evidence
 
 AGGREGATORS = {
     "etilbudsavis",
@@ -17,9 +17,16 @@ AGGREGATORS = {
 
 
 def coverage(index):
-    feeds = defaultdict(Counter)
-    stores = defaultdict(Counter)
-    totals = Counter()
+    def empty_counts():
+        return Counter(current=0, upcoming=0, stale=0, aged_out=0)
+
+    feeds = defaultdict(empty_counts)
+    stores = defaultdict(empty_counts)
+    totals = empty_counts()
+    for (store, source), count in index.aged_out.items():
+        feeds[source]["aged_out"] += count
+        stores[store]["aged_out"] += count
+        totals["aged_out"] += count
     scope = Scope(channel="store")
     for rows, window in ((index.current, "current"), (index.upcoming, "upcoming")):
         for row in rows:
@@ -46,6 +53,7 @@ def coverage(index):
     return {
         "day": index.day,
         "snapshot_day": index.snapshot_day,
+        "freshness": PRICE_AGE,
         "totals": totals,
         "feeds": sorted(
             [

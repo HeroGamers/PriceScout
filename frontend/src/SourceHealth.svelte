@@ -1,5 +1,6 @@
 <script>
   import { translate, dateLocale } from "./language.svelte.js";
+  import { priceAgeLimits } from "./calendar.js";
   import { weeklyFlyers } from "./filters.js";
   import { money } from "./search.js";
   let { query, stores } = $props();
@@ -24,6 +25,7 @@
   let term = $state("");
   let results = $state(null);
   const number = (value) => (value || 0).toLocaleString(dateLocale());
+  const current = (row) => (row.current || 0) - (row.stale || 0);
   async function read(path) {
     const response = await fetch(path);
     if (!response.ok) throw new Error();
@@ -44,12 +46,26 @@
   {#await report}
     <p>{translate("Loading…")}</p>
   {:then data}
-    <small>{translate("Prices from")} {data.snapshot_day}</small>
+    {const limits = $derived(data.freshness || priceAgeLimits)}
+    <small>
+      {translate("Prices from")}
+      {data.snapshot_day}
+      {#if data.snapshot_day !== data.day}
+        · {translate("Status on")} {data.day}
+      {/if}
+    </small>
     <div class="figures">
-      {#each [["Current prices", data.totals.current], ["Upcoming", data.totals.upcoming], ["Older prices", data.totals.stale], ["Expired offers", data.expired_ads]] as [label, count]}
+      {#each [["Current prices", current(data.totals)], ["Upcoming", data.totals.upcoming], ["Older prices", data.totals.stale], ["Hidden prices", data.totals.aged_out]] as [label, count]}
         <div><strong>{number(count)}</strong>{translate(label)}</div>
       {/each}
     </div>
+    <p>
+      {translate(
+        "After {fresh} days without a price check, we mark the price as older and leave it out of basket totals. After {visible} days, we hide it. Dated offers follow their start and end dates.",
+      )
+        .replace("{fresh}", limits.freshDays)
+        .replace("{visible}", limits.visibleDays)}
+    </p>
     {#if data.collection?.failures.length}
       <p>
         {translate("Errors during the latest refresh")} ({data.collection.day})
@@ -75,9 +91,7 @@
       aria-label={translate("Share from comparison services")}
     ></meter>
     <p>
-      {translate(
-        "Counts are before grouping. Older prices are over three days old with no known end date.",
-      )}
+      {translate("Counts include older prices and are shown before grouping.")}
     </p>
     <p>
       {translate("Prices checked against retailer PDFs")} · {number(
@@ -113,7 +127,12 @@
                       feed(row.source)}{/if}{#if row.date}<small>
                       {row.date}
                     </small>{/if}
-                </td><td>{number(row.current)}</td><td>
+                  {#if row.aged_out}
+                    <small>
+                      {translate("Hidden prices")} · {number(row.aged_out)}
+                    </small>
+                  {/if}
+                </td><td>{number(current(row))}</td><td>
                   {number(row.upcoming)}
                 </td><td>{number(row.stale)}</td>
               </tr>
@@ -123,6 +142,7 @@
       </details>
     {/each}
     <h3>{translate("Flyer archive")}</h3>
+    <small>{translate("Expired offers")} · {number(data.expired_ads)}</small>
     <p>
       {translate(
         "Expired ads can appear more than once. These prices no longer apply.",

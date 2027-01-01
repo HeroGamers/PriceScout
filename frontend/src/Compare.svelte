@@ -9,6 +9,7 @@
   import {
     comparisonPreview,
     lowerPriceLeads,
+    priceOrder,
     upcomingComparisons,
   } from "./comparison.js";
   let {
@@ -31,11 +32,7 @@
     return { more, filter };
   }
   const exact = $derived(filter ?? exactFirst);
-  const all = $derived(
-    [...matches.same, ...matches.related].sort(
-      (a, b) => Number(!!a.stale) - Number(!!b.stale) || a.price - b.price,
-    ),
-  );
+  const all = $derived([...matches.same, ...matches.related].sort(priceOrder));
   const canFilter = $derived(matches.same.length && matches.related.length);
   const leads = $derived(lowerPriceLeads(item, matches));
   const comparisons = $derived(

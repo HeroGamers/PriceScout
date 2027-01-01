@@ -986,6 +986,19 @@ test("older undated prices and reduced caps don't understate baskets", () => {
 });
 
 import { areaStores, eligible, displayOffers } from "./src/filters.js";
+test("older shelf prices cannot outrank current packs or displace a dated offer", () => {
+  const old = { ...can, store: "B", id: "old", stale: true, price: 500 };
+  const fresh = { ...can, store: "C", id: "fresh" };
+  const ad = { ...old, id: "ad", codes: [], groupOffer: true, stale: false };
+  const large = { ...fresh, id: "large", codes: [], qty: 1000 };
+  const cheap = { ...old, id: "cheap", codes: [], qty: 1000 };
+  assert.deepEqual(displayOffers([ad, old]), [ad, old]);
+  const matches = alternatives(can, [old, fresh, ad, cheap, large], ["B", "C"]);
+  assert.deepEqual(matches.same, [fresh, old]);
+  assert.deepEqual(matches.related, [ad]);
+  assert.deepEqual(matches.packs, [large, cheap]);
+});
+
 test("city shopping must not combine outlets from different cities", () => {
   const areas = {
     aarhus: { branches: { a: "A" } },
@@ -1781,7 +1794,7 @@ test("pack alternatives respect counts, drink flavour and individual size", () =
   );
 });
 
-import { readSnapshot, prepare } from "./src/snapshot.js";
+import { mergeDiscoveries, readSnapshot, prepare } from "./src/snapshot.js";
 test("drink titles and requested counts keep individual sizes distinct from totals", () => {
   for (const [q, kind, count, ml] of [
     ["8 Red Bull 250 ml", "red-bull", 8, 250],
@@ -1897,6 +1910,123 @@ test("cola and energy drink searches allow broad comparison but a shared plan us
     pieceRequest({ ...data[0], variantConflict: "caffeine" }, data, null),
     null,
   );
+});
+
+test("age the observation, preserve dated offers and activate published successors", () => {
+  const old = { ...can, sourceDay: "2026-12-24", h: [["20261201", can.price]] };
+  const fixed = {
+    ...old,
+    id: "ad",
+    starts: "2026-12-25",
+    ends: "2027-01-01",
+    limit: 2,
+    member: true,
+  };
+  const data = {
+    day: "2027-01-01",
+    dates: { A: "2027-01-01" },
+    items: [
+      old,
+      fixed,
+      { ...fixed, id: "open", ends: "2099-12-31" },
+      { ...fixed, id: "over", limitEvidence: { through: "2026-12-31" } },
+      {
+        ...old,
+        id: "next",
+        future: [
+          {
+            day: "2027-01-02",
+            price: 500,
+            terms: { ends: "2027-01-04", limit: 1 },
+          },
+        ],
+      },
+    ],
+  };
+  assert.ok(!prepare(data, "2026-12-27").table.byId[old.id].stale);
+  for (const day of ["2026-12-28", "2026-12-31"]) {
+    const { table } = prepare(data, day);
+    assert.ok(table.byId[old.id].stale && !table.byId.ad.stale);
+    assert.ok(table.byId.open.stale);
+    assert.equal(unavailable(table.byId[old.id], 1), "Older price");
+  }
+  const first = prepare(data, "2027-01-01");
+  assert.deepEqual(first.available, [fixed]);
+  assert.equal(first.table.agedOut.length, 3);
+  assert.equal(first.table.byId[old.id], undefined);
+  assert.ok(!first.table.byId.ad.stale && first.table.byId.ad.member);
+  const { available } = prepare(data, "2027-01-02");
+  assert.deepEqual(
+    available.map((r) => [r.id, r.price, r.limit]),
+    [["next", 500, 1]],
+  );
+  assert.deepEqual(prepare(data, "2027-01-05").available, []);
+});
+
+test("both snapshot formats recover the checked ID without renewing a silent store", async () => {
+  const day = "2027-01-01",
+    code = "5741000123676";
+  const first = {
+    id: "original",
+    name: "Flæskesteg",
+    store: "netto",
+    codes: [code],
+    qty: 1000,
+    unit: "g",
+    price: 1590,
+    series: "20261201:1590",
+  };
+  const other = {
+    ...first,
+    id: "other",
+    name: "Ribbenssteg",
+    codes: ["5060337502290"],
+  };
+  const meta = {
+    stores: { netto: "Netto" },
+    day,
+    dates: { netto: "2026-12-24" },
+    itemCount: 2,
+  };
+  const streamed =
+    JSON.stringify(meta).slice(0, -1) +
+    ',"items":[\n' +
+    JSON.stringify(first) +
+    ",\n" +
+    JSON.stringify(other) +
+    "\n]}";
+  for (const raw of [
+    streamed,
+    JSON.stringify({ ...meta, items: [first, other] }),
+  ]) {
+    const { data, ready } = await readSnapshot(new Response(raw), day);
+    assert.equal(ready.available.length, 0);
+    assert.equal(ready.table.byCode.size, 0);
+    assert.equal(ready.table.agedOut.length, 2);
+    const observed = {
+      ...first,
+      id: "checked",
+      codes: ["0" + code],
+      sourceDay: day,
+      h: [["20270101", 1590]],
+    };
+    const expired = { ...observed, sourceDay: "2026-12-28" };
+    assert.equal(mergeDiscoveries(data, { items: [expired] }, ready), ready);
+    const fresh = mergeDiscoveries(data, { items: [observed] }, ready);
+    assert.equal(data.items.length, 2);
+    assert.equal(data.dates.netto, day);
+    assert.equal(data.items[1].sourceDay, "2026-12-24");
+    assert.deepEqual(
+      fresh.available.map((i) => i.id),
+      ["original"],
+    );
+    assert.deepEqual(fresh.available[0].h, [
+      ["20270101", 1590],
+      ["20261201", 1590],
+    ]);
+    assert.equal(fresh.table.agedOut.length, 1);
+    assert.equal(mergeDiscoveries(data, { items: [observed] }, fresh), fresh);
+  }
 });
 
 test("streamed JSON handles split UTF-8, future rows, expired rows and legacy exports", async () => {
@@ -3197,6 +3327,7 @@ test("scans check missing active sellers and keep online and branch offers separ
   const indexed = [
     { store: "bilkatogo", price: 1095 },
     { store: "netto", price: 895, stale: true },
+    { store: "netto", price: 895, sourceDay: "2026-12-27" },
     { store: "netto", price: 895, sizeConflict: true },
     { store: "netto", price: 895, groupOffer: true },
     { store: "netto", price: 895, starts: "2027-01-02" },
@@ -3233,6 +3364,7 @@ test("scan compares exact fresh packs across stores and skips yesterday's shelf 
     row,
     { ...row, member: true, price: 890 },
     { ...row, stale: true, price: 100 },
+    { ...row, sourceDay: "2026-12-27", price: 110 },
     { ...row, codes: ["5741000123676"], price: 120 },
     { ...row, groupOffer: true, price: 150 },
     { ...row, variantConflict: true, price: 200 },
@@ -3407,6 +3539,7 @@ test("push uses saved matches, deduplicates hits and re-arms after a gap", async
     { stale: true },
     { member: true },
     { area: "aarhus" },
+    { sourceDay: "2026-12-27" },
     { sourceDay: "2026-12-01" },
   ])
     assert.equal(Object.keys(alertMatches(device, data(invalid))).length, 0);

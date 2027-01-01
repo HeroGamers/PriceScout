@@ -157,6 +157,8 @@ On HTTPS or localhost, open **Stores → Install and use offline → Keep prices
 
 Search, history, the basket and indexed barcode matching also work in an already loaded tab without the server. On plain HTTP, **Scan** accepts a photo or barcode number. Live video needs a secure browser context. Pictures are decoded on the device. Missing codes can be checked explicitly when connected.
 
+The app checks price dates even offline. Four days after the last observation, a shelf price gets an **Older price** label and stops counting towards your total. From day eight, the price disappears from search. Your basket keeps the item so a new observation can restore the total. Dated offers follow their published period. When connected, use **Find same barcode** on an older listing with a single global barcode, then **Check missing stores** to request prices where supported.
+
 **Check shelf price** on a product lets you compare the shelf label against prices for the same barcode and pack count. You can also save a price when a valid global barcode is missing from the catalogue. Review or delete these private observations under **Saved → My shelf prices**.
 
 For a separate copy use **DK → Download offline copy with my list**. It embeds your language preference, prices, filters, saved searches, favourites, price targets, shelf prices and basket. **Download catalogue only** omits personal state and defaults to English. Open the downloaded HTML in a browser before leaving. Support for local HTML files varies on phones. Changes in a downloaded copy stay separate. Browser storage is specific to the address used. Offline copies omit product images.

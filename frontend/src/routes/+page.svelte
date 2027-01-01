@@ -9,7 +9,7 @@
   import { theme, startTheme, chooseTheme } from "../theme.svelte.js";
   import "@fontsource-variable/inter";
   import { getContext, onMount, tick } from "svelte";
-  import { changes, recentChanges } from "../history.js";
+  import { recentChanges } from "../history.js";
   import SourceHealth from "../SourceHealth.svelte";
   import History from "../History.svelte";
   import { bestOffers, currentDeals, dealBadge } from "../deals.js";
@@ -63,8 +63,8 @@
   import ShelfCheck from "../ShelfCheck.svelte";
   import CheckLog from "../CheckLog.svelte";
   import { cleanChecks } from "../shelf.js";
-  import { marketDay, onDay } from "../calendar.js";
-  import { prepare } from "../snapshot.js";
+  import { marketDay, priceAgeLimits } from "../calendar.js";
+  import { mergeDiscoveries, prepare } from "../snapshot.js";
   import { downloadOffline } from "../offline.js";
   import {
     forgetPrices,
@@ -606,51 +606,7 @@
   }
   function install(d, extra, prepared) {
     let active = prepared?.day === day ? prepared : prepare(d, day);
-    if (extra?.items?.length) {
-      let changed = false;
-      const ids = new Set();
-      for (const row of extra.items) {
-        if (
-          !row.id ||
-          !row.store ||
-          row.codes.length !== 1 ||
-          !onDay(row, day) ||
-          row.starts > day ||
-          ids.has(row.id)
-        )
-          continue;
-        const old = active.table.byCode
-          .get(codeKey(row.codes[0]))
-          ?.find((i) => i.store === row.store);
-        if (old) {
-          if (
-            !old.stale ||
-            old.codes.length !== 1 ||
-            old.flyer ||
-            old.future?.length ||
-            (old.starts && old.ends)
-          )
-            continue;
-          const pos = d.items.findIndex((i) => i.id === old.id);
-          if (pos === -1) continue;
-          const replacement = { ...row, id: old.id };
-          if (row.qty && old.qty === row.qty && old.unit === row.unit) {
-            replacement.h = [...changes(row), ...changes(old)];
-            replacement.dailyRuns = old.dailyRuns;
-          }
-          d.items[pos] = replacement;
-        } else {
-          if (active.table.byId[row.id]) continue;
-          d.items.push(row);
-        }
-        changed = true;
-        ids.add(row.id);
-        d.stores[row.store] ??= extra.stores[row.store];
-        if (!d.dates[row.store] || d.dates[row.store] < row.sourceDay)
-          d.dates[row.store] = row.sourceDay;
-      }
-      if (changed) active = prepare(d, day);
-    }
+    if (extra?.items?.length) active = mergeDiscoveries(d, extra, active);
     table = active.table;
     index = table.byId;
     byCode = table.byCode;
@@ -1489,7 +1445,13 @@
     <p class="notice">
       {translate("Prices from")}
       {date(data.day)}
-      {translate("· Expired offers with known end dates are hidden.")}
+      {#if table.agedOut.length}
+        · {translate(
+          "Prices last checked over {days} days ago are hidden unless the offer has fixed dates.",
+        ).replace("{days}", priceAgeLimits.visibleDays)}
+      {:else}
+        {translate("· Expired offers with known end dates are hidden.")}
+      {/if}
     </p>
   {/if}
   {#if missingOverview}<p role="status">
@@ -2641,7 +2603,9 @@
     />
   {/if}
   {#if modal === "sources" && data && !portable}
-    <SourceHealth query={q} stores={data.stores} />
+    {#key day}
+      <SourceHealth query={q} stores={data.stores} />
+    {/key}
   {:else if modal === "stores" && data}
     {#if !portable}<button class="pill" onclick={() => show("sources")}>
         {translate("Source health and flyer archive")} →
@@ -3020,6 +2984,18 @@
             {date(i.sourceDay)}{translate(
               ". Check in store. Excluded from basket calculations.",
             )}
+            {#if !portable && i.codes.length === 1 && validCode(i.codes[0]) && !localCode(i.codes[0]) && !i.localCodes?.includes(i.codes[0])}
+              <button
+                class="pill"
+                onclick={() => {
+                  const code = i.codes[0];
+                  dismiss();
+                  search(code);
+                }}
+              >
+                {translate("Find same barcode")}
+              </button>
+            {/if}
           </p>{/if}
         {#if i.reportedMeasure && i.sizeConflict}<p class="notice">
             {translate("Wolt reports")}

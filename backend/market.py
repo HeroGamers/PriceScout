@@ -2,7 +2,7 @@
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from math import inf
 from urllib.parse import quote
 
@@ -18,6 +18,7 @@ from pricing import (
     evidence,
     money_rate,
     period,
+    price_age,
     same_code,
     unrestricted,
 )
@@ -42,7 +43,7 @@ class Scope:
         )
 
 
-def distinct(records):
+def distinct(records, *, stale=None):
     """Collapse overlapping flyer evidence without assigning a GTIN to a flyer."""
     result = []
     flyers = {}
@@ -58,6 +59,7 @@ def distinct(records):
             row["qty"],
             row["unit"],
             row["price"],
+            stale(row) if stale else bool(row.get("stale")),
             bool(row.get("member")),
             channel(row),
             row.get("starts") if row.get("upcoming") else "",
@@ -86,9 +88,9 @@ class Market:
         self.areas = data.get("areas", {})
         self.directory = data.get("directory")
         self.dates = data["dates"]
-        self.cutoff = (date.fromisoformat(self.day) - timedelta(days=3)).isoformat()
         self.rows = {}
         self.expired = {}
+        self.aged_out = Counter()
         self.keys = {}
         self.search_keys = {}
         self.current = []
@@ -107,6 +109,12 @@ class Market:
             for source in group:
                 row = active_on(source, self.day) if source.get("future") else source
                 status = calendar_status(row, self.day)
+                if (
+                    status != "expired"
+                    and price_age(row, self.day, self.dates) == "hidden"
+                ):
+                    self.aged_out[row["store"], evidence(row)] += 1
+                    status = "expired"
                 if status == "expired":
                     self.expired[row["id"]] = references.reference(
                         row, self.stores, self.dates
@@ -176,6 +184,7 @@ class Market:
 
         extra.current = append_prices(self.current, extra.current)
         extra.expired = self.expired
+        extra.aged_out = self.aged_out
         extra.upcoming = self.upcoming
         extra.future_counts = self.future_counts
         extra.rows = self.rows | extra.rows
@@ -209,9 +218,10 @@ class Market:
         return row.get("sourceDay") or self.dates[row["store"]]
 
     def stale(self, row):
-        return self.stamp(row) < self.cutoff and not (
-            row.get("starts") and row.get("ends") and row.get("ends") < "2099"
-        )
+        return price_age(row, self.day, self.dates) != "fresh"
+
+    def price_order(self, row):
+        return self.stale(row), row["price"]
 
     def render(self, row, *, history=False):
         result = row.copy()
@@ -308,7 +318,7 @@ class Market:
             )
 
         matches.sort(key=score)
-        return distinct(matches) if collapse else matches
+        return distinct(matches, stale=self.stale) if collapse else matches
 
     def grouped(self, rows):
         """One representative for repeated, confidently identified search hits.
@@ -373,7 +383,7 @@ class Market:
                 for row in src.get(code.zfill(14), ())
                 if not row.get("upcoming") and scope.includes(row)
             ),
-            key=lambda i: i["price"],
+            key=self.price_order,
         )
 
     def barcode_flyers(self, code, scope=Scope()):
@@ -430,7 +440,7 @@ class Market:
             for other in self.barcode(code, scope):
                 if same_code(row, other):
                     options[other["id"]] = other
-        return sorted(options.values(), key=lambda i: i["price"])
+        return sorted(options.values(), key=self.price_order)
 
     def alternatives(self, row, scope=Scope(), *, upcoming=False):
         same = []
@@ -472,16 +482,16 @@ class Market:
                     related.append(other)
                 else:
                     packs.append(other)
-        same.sort(key=lambda i: i["price"])
-        related.sort(key=lambda i: i["price"])
-        packs.sort(key=money_rate)
+        same.sort(key=self.price_order)
+        related.sort(key=self.price_order)
+        packs.sort(key=lambda i: (self.stale(i), money_rate(i)))
         verified = {x["id"] for x in same} | {row["id"]}
-        visible = distinct([row, *same, *related])
+        visible = distinct([row, *same, *related], stale=self.stale)
         return {
             "same_code": same,
             "pack_conflicts": sorted(conflicts, key=lambda i: (i["store"], i["id"])),
             "name_and_size": [i for i in visible if i["id"] not in verified],
-            "other_sizes": distinct(packs),
+            "other_sizes": distinct(packs, stale=self.stale),
         }
 
     def price_leads(self, row, groups, scope=Scope()):
@@ -541,6 +551,7 @@ class Market:
             "store": row["store"],
             "source": evidence(row),
             "sourceDay": self.stamp(row),
+            "stale": self.stale(row),
             "current": row["price"],
             "summary": describe(points, row["price"]),
             "price_drops_365": patterns.insights(row, self.day, details=True),

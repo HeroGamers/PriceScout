@@ -619,7 +619,9 @@ def search(params: Annotated[SearchOptions, Query()]):
         unit=params.unit,
         collapse=False,
     )
-    rows = distinct(shelves.select(rows, params.department, params.label))
+    rows = distinct(
+        shelves.select(rows, params.department, params.label), stale=index.stale
+    )
     # Report individual conditional listings before grouping and pagination.
     # The public result set and its order stay independent of opt-in prices.
     member_count = sum(bool(r.get("member")) for r in rows)
@@ -1021,7 +1023,9 @@ def check_barcode(payload: BarcodeRequest, request: Request, response: Response)
         raise HTTPException(422, "Invalid barcode")
     index = current()
     known = [
-        r for r in index.codes.get(payload.code.zfill(14), ()) if not r.get("upcoming")
+        r
+        for r in index.codes.get(payload.code.zfill(14), ())
+        if not r.get("upcoming") and not index.stale(r)
     ]
     if known and not payload.refresh and payload.stores is None:
         return {

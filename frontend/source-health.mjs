@@ -17,15 +17,33 @@ try {
     await page.goto(base + "/?q=pepsi");
     await page.locator("footer button").first().click();
     const modal = page.locator("dialog[open]");
+    const report = page.waitForResponse((response) =>
+      response.url().endsWith("/api/v1/sources"),
+    );
     await modal
       .getByText(
         english
           ? /Source health and flyer archive/
           : /Kildestatus og tilbudsarkiv/,
       )
-      .click();
+      .press("Enter");
     const archive = modal.getByRole("searchbox");
     await archive.waitFor();
+    const { totals } = await (await report).json();
+    const counts = await modal.locator(".figures strong").allTextContents();
+    assert.deepEqual(
+      counts.map((s) => Number(s.replace(/\D/g, ""))),
+      [
+        totals.current - totals.stale,
+        totals.upcoming,
+        totals.stale,
+        totals.aged_out,
+      ],
+    );
+    assert.match(
+      await modal.innerText(),
+      english ? /Hidden prices/ : /Skjulte priser/,
+    );
     assert.equal(await modal.locator("meter").count(), 1);
     const fits = () =>
       modal.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);

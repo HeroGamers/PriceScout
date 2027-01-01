@@ -37,13 +37,25 @@ curl -fsSG "$api/upcoming" --data-urlencode 'q=Pepsi Max'
 | `GET /items/{id}/packs` | Supply `pieces=1` through `48` for a drink with a known variant and per-piece volume. Returns exact mixes and single-size alternatives per seller, with deposits separately. |
 | `GET /upcoming` | Dated future offers ordered by start day. The `future` field on a current REMA listing can also describe its next regular price. |
 | `GET /catalog` | Gzip JSON export with raw seller rows and upcoming offers. Use the ETag for conditional requests. The phone uses `?compact=true`. |
-| `GET /discoveries` | Recent accepted barcode observations. Skip rows already present in the export for the same seller and GTIN. |
+| `GET /discoveries` | Recent accepted barcode observations. A verified seller and GTIN can refresh an older single-code shelf listing under its existing ID. Preserve dated offers and scheduled changes. |
 | `GET /info` | Local network origin for the host's share and QR buttons and `catalogueETag` for the compact export |
 | `GET /community/prices` | Independent Danish [Open Prices](https://prices.openfoodfacts.org/) observations, with [ODbL attribution](https://opendatacommons.org/licenses/odbl/1-0/). Use `?code=...` for a single GTIN. Both support conditional GET. Each entry has a date, an amount in øre and a shop name. Display separately from current offers. |
 
 The default filters include nationwide physical and online listings, excluding member-only prices. `channel=store` and `channel=online` narrow the channel. Repeat `stores` to select up to 128 sellers, use `member=true` to include membership prices and `only_offers=true` to require a marked sale. Read the `areas` map in `GET /stores` for the currently stocked cities and branch IDs. Set one key, such as `area=kobenhavn` or `area=herning`, to include that area's local online prices alongside nationwide listings. Delivery and collection depend on the shop and address. Direct item links can identify a listing outside the selected area.
 
 The search endpoint and `search_prices` report `hidden_member_count` before grouping and pagination. The count respects the other filters. A positive count with `total=0` means that matching prices require membership. Include those prices with `member=true` or MCP `filters.member=true` only when applicable. Counts describe offers, so two offers can represent one product.
+
+### When a source stops updating
+
+Use the listing's `sourceDay` to count calendar days since the last price observation in Copenhagen. Legacy rows fall back to the store date in the original snapshot. A price can be observed daily without changing. Rebuilding the catalogue, a failed lookup and a successful check of a different item do not renew it.
+
+| Days since observation | Search, API and MCP | Basket |
+| --- | --- | --- |
+| 0–3 | Listed with `stale: false` | Eligible subject to normal purchase terms |
+| 4–7 | Listed with `stale: true` and the observation date | Excluded from totals |
+| 8 or more | Hidden from normal results. A saved ID can still resolve via `/items/{id}/last-seen` without quoting the price. | No current price |
+
+Fixed offers with both `starts` and `ends` follow their inclusive dates. End years from 2099 onward indicate open-ended prices. Earlier expirations, purchase-limit evidence and stricter collector freshness rules still apply. The raw `/catalog` exports retain observations. Reapply these rules when the day changes, even if the ETag stays the same. A new observation makes the listing eligible again even if the price is unchanged.
 
 ### Stores and flyer matches
 
@@ -214,7 +226,7 @@ The web app stores only complete catalogue responses with the explicit `X-PriceS
 
 `GET /api/v1/previous?q=blossa%20gl%C3%B6gg&stores=fotex,bilkatogo` searches dated barcode observations. Omit stores for all chains. Each result includes a code, store, name, price in øre and observation date. These prices cannot confirm availability. Use the separate flyer archive for expired adverts without barcodes.
 
-Only `POST /api/v1/checks` can start an external barcode price lookup from a shopper request. `GET /api/v1/checks/sources` returns the supported stores, source coverage and reference branches without a product query. Send `{"code":"5741000119020","stores":["bilka","fotex","netto","rema1000"]}` to check just the missing selected stores. A fresh exact listing in a different store does not suppress these checks. With only `code`, an indexed barcode returns immediately. Set `refresh` to true to check all missing sellers. Local and invalid codes cannot trigger external checks.
+Only `POST /api/v1/checks` can start an external barcode price lookup from a shopper request. `GET /api/v1/checks/sources` returns the supported stores, source coverage and reference branches without a product query. Send `{"code":"5741000119020","stores":["bilka","fotex","netto","rema1000"]}` to check just the missing selected stores. A fresh exact listing in a different store does not suppress these checks. With only `code`, fresh indexed matches return immediately. If all matches are stale or hidden, the usual rate-limited lookup can run. Set `refresh` to true to check all missing sellers. Local and invalid codes cannot trigger external checks.
 
 The scanner uses the full supported store list independently of saved shopping filters. It skips fresh exact public listings both in the browser and on the server. A member-only price, an ambiguous pack or a local delivery listing cannot answer an unrestricted store lookup. Local prices from the downloaded catalogue appear separately, with the area and shop. Simultaneous scans share a per-source lease. Successful branch checks are reused for up to one hour and expire at local midnight. The shopper can turn off automatic checks. Opening a link and ordinary searches stay local.
 
@@ -337,7 +349,9 @@ curl -fsS "$api/sources"
 curl -fsSG "$api/flyers/history" --data-urlencode 'q=Pepsi Max' -d 'store=netto&limit=10'
 ```
 
-`GET /sources` counts primary price evidence before grouping, including overlapping listings. The in-store subtotal excludes membership, local delivery and online shops. Its aggregator count covers Daglige Priser, eTilbudsavis, Hverdag, Madpris, MineTilbud and Tilbudsugen. Other providers include shopping platforms. A smaller aggregator share alone does not establish independence. Barcode and historical enrichment can have different origins.
+`GET /sources` counts primary price evidence before grouping, including overlapping listings. In the totals and each store and feed, `current` includes visible `stale` prices. The panel subtracts these to show current and older prices separately. `aged_out` counts observations hidden for age in the loaded snapshot. Ended offers are separate. Missing counts mean zero. The API and MCP `source_coverage` report the inclusive age limits in `freshness.freshDays` and `freshness.visibleDays`.
+
+The in-store subtotal excludes membership, local delivery and online shops. Its aggregator count covers Daglige Priser, eTilbudsavis, Hverdag, Madpris, MineTilbud and Tilbudsugen. Other providers include shopping platforms. A smaller aggregator share alone does not establish independence. Barcode and historical enrichment can have different origins.
 
 `collection` describes the latest attempted run, which can differ from the published snapshot. A successful collector may have reused its cache. Check the store dates and older-price counts. The optional `review` compares consecutive publications. It flags feeds losing more than half of at least 50 listings and shows up to 50 same-name, same-source SKU changes in metric quantity or price by a factor of three. Treat these as review candidates. Promotions and measurement corrections can explain them.
 
@@ -345,10 +359,10 @@ curl -fsSG "$api/flyers/history" --data-urlencode 'q=Pepsi Max' -d 'store=netto&
 
 The daily collector refreshes the current Hverdag archive at most weekly after a successful download. Each normal build retains dated flyer facts in `data/flyers.sqlite`. A cached build also imports available `data/benchmark/tilbud-YYYY.json` files. Preview builds leave this database untouched. Only offers ending before the Danish calendar day appear in archive search.
 
-See the [mobile view in English](images/sources-mobile.png) and the [desktop view in Danish](images/sources-desktop.png).
+The [mobile view in English](images/sources-mobile.png) and [desktop view in Danish](images/sources-desktop.png) simulate five days without a refresh using the 29 December 2026 snapshot. Prices already several days old at publication disappear first.
 
 Current Coop flyer offers also link to each chain’s weekly publication. See [365discount on mobile](images/coop-flyer-mobile.png) and [SuperBrugsen on desktop](images/coop-flyer-desktop.png). These links change with the weekly edition.
 
 ## Previous prices in the app
 
-When a name has no current results, choose **Search previous prices** to query the local archive for the selected stores. Each barcode has its own **Check price** button. A normal search never triggers an external check. See the [mobile example](images/previous-mobile.png) and [desktop example](images/previous-desktop.png). Run `node previous.mjs` from `frontend/` with the December Blossa observations available to verify the history view and simulated price responses.
+On an older listing with one verified global barcode, choose **Find same barcode** to see other prices. Use **Check missing stores** to request a lookup at supported stores. When a name has no current results, choose **Search previous prices** to query the local archive for the selected stores. Each barcode has its own **Check price** button. A normal search never triggers an external check. See the [mobile example](images/previous-mobile.png) and [desktop example](images/previous-desktop.png). Run `node previous.mjs` from `frontend/` with the December Blossa observations available to verify the history view and simulated price responses.

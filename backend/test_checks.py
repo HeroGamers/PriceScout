@@ -212,7 +212,7 @@ def test_scan_correction_reuses_id_but_replaces_search_terms_and_history(monkeyp
     old = dict(
         found,
         name="Old name",
-        sourceDay="2026-12-10",
+        sourceDay="2026-12-21",
         h=[["20261210", 900]],
         price=900,
     )
@@ -233,6 +233,68 @@ def test_scan_correction_reuses_id_but_replaces_search_terms_and_history(monkeyp
     assert updated.rows[old["id"]]["h"] == found["h"] + old["h"]
     assert catalogue.market(2) is updated
     assert catalogue.market(0).barcode(GTIN) == [old]
+
+
+def test_recheck_restores_only_the_matching_hidden_price(monkeypatch):
+    import main
+
+    day = "2026-12-27"
+    [found] = checks.parse_response({"stores": [product()]}, GTIN, day)
+    old = dict(found, id="original", sourceDay="2026-12-15", h=[["20261215", 1400]])
+    other = dict(old, id="other", codes=["5741000123676"])
+    del other["sourceDay"]
+    data = {
+        "day": day,
+        "items": [old, other],
+        "stores": {"bilkatogo": "BilkaToGo"},
+        "dates": {"bilkatogo": "2026-12-15"},
+    }
+    catalogue = main.PublishedCatalogue(data, day)
+    initial = catalogue.market(0)
+    assert not initial.current
+    monkeypatch.setattr(checks, "additions", lambda *args: [found])
+    updated = catalogue.market(1)
+    assert list(updated.rows) == ["original"]
+    assert updated.rows["original"]["h"] == found["h"] + old["h"]
+    assert updated.dates["bilkatogo"] == found["sourceDay"]
+    assert updated.expired["other"]["last_seen"] == "2026-12-15"
+    assert not initial.current and "sourceDay" not in other
+    assert not catalogue.market(0).current
+
+
+def test_one_silent_provider_does_not_stop_independent_rechecks(tmp_path, monkeypatch):
+    second = "5741000123676"
+    requested = []
+
+    def observe(source, code, client, day, cache):
+        requested.append((source, code))
+        if source == "madpris" and day != "2026-12-27":
+            raise httpx.ReadTimeout("too slow")
+        return [
+            {
+                "sourceDay": day,
+                "price": 1400,
+                "store": "rema1000",
+                "codes": [code],
+                "source": source,
+            }
+        ], True
+
+    monkeypatch.setattr(checks, "fetch_source", observe)
+    for offset, code in enumerate([GTIN, second]):
+        checks.lookup(code, None, cache=tmp_path, now=NOW + offset, sources={"madpris"})
+    checks.lookup(second, None, cache=tmp_path, now=NOW + 2, sources={"rema1000"})
+    requested.clear()
+    monkeypatch.setattr(checks.time, "time", lambda: NOW + 86400)
+    checks.refresh(None, tmp_path)
+    assert requested == [("madpris", GTIN), ("rema1000", second)]
+    stamps = {
+        r["codes"][0]: r["sourceDay"] for r in checks.additions("2026-12-28", tmp_path)
+    }
+    assert stamps == {GTIN: "2026-12-27", second: "2026-12-28"}
+    [still_fresh] = checks.additions("2026-12-31", tmp_path)
+    assert still_fresh["codes"] == [second]
+    assert not checks.additions("2027-01-01", tmp_path)
 
 
 def test_incremental_discoveries_match_full_index_in_every_bucket(monkeypatch):
@@ -409,6 +471,42 @@ def test_http_date_backoff_never_shortens_an_existing_pause(tmp_path, monkeypatc
     madpris.pause(tmp_path, httpx.Response(429, headers={"Retry-After": "60"}))
     with pytest.raises(madpris.QuotaReached):
         madpris.reserve(tmp_path, "barcode", NOW + 7000, 1)
+
+
+def test_code_only_check_does_not_treat_stale_prices_as_verified(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import main
+    from market import Market
+
+    day = "2026-12-27"
+    [found] = checks.parse_response({"stores": [product()]}, GTIN, day)
+    rows = [dict(found, id="old", sourceDay="2026-12-23")]
+    data = {
+        "day": day,
+        "items": rows,
+        "stores": checks.stores(),
+        "dates": {"bilkatogo": day},
+    }
+    monkeypatch.setattr(main, "current", lambda: Market(data))
+    calls = []
+
+    def recheck(index, code, stores, client):
+        calls.append(code)
+        return {"status": "unavailable", "items": []}
+
+    monkeypatch.setattr(checks, "missing", recheck)
+    client = TestClient(main.app)
+    assert client.get("/api/v1/search", params={"q": GTIN}).json()["items"][0]["stale"]
+    assert calls == []
+    assert (
+        client.post("/api/v1/checks", json={"code": GTIN}).json()["status"]
+        == "unavailable"
+    )
+    rows.append(found)
+    result = client.post("/api/v1/checks", json={"code": GTIN}).json()
+    assert result["status"] == "indexed" and len(result["items"]) == 1
+    assert not result["items"][0]["stale"] and calls == [GTIN]
 
 
 def test_checks_api_handles_missing_selected_stores_without_contacting_others(

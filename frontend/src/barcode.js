@@ -1,4 +1,5 @@
 import { lines } from "./snapshot.js";
+import { priceAge } from "./calendar.js";
 import { hasCode } from "./search.js";
 import { channel } from "./filters.js";
 
@@ -21,8 +22,9 @@ export function localCode(code) {
 function currentPack(row, day) {
   return (
     !row.stale &&
+    priceAge(row, day) === "fresh" &&
     !row.upcoming &&
-    !(row.starts > day || row.ends < day) &&
+    !(row.starts > day || row.ends < day || row.limitEvidence?.through < day) &&
     (!row.branchId || row.sourceDay === day) &&
     !row.groupOffer &&
     !row.variants &&

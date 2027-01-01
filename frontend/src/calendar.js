@@ -1,3 +1,7 @@
+import priceAgeLimits from "../../shared/dk-price-age.json" with { type: "json" };
+
+export { priceAgeLimits };
+
 const marketTime = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Europe/Copenhagen",
 });
@@ -27,24 +31,41 @@ export function onDay(item, day) {
   return !!row.upcoming === upcoming ? row : { ...row, upcoming };
 }
 
+// ISO dates are Copenhagen calendar days. Subtract whole dates, including
+// across the clock changes in March and October.
+let cutoffs;
+export function priceAge(row, day) {
+  if (row.starts && row.ends && row.ends < "2099") return "fresh";
+  if (cutoffs?.day !== day) {
+    const since = (days) =>
+      new Date(Date.parse(day) - days * 86400000).toISOString().slice(0, 10);
+    cutoffs = {
+      day,
+      fresh: since(priceAgeLimits.freshDays),
+      visible: since(priceAgeLimits.visibleDays),
+    };
+  }
+  if (row.sourceDay < cutoffs.visible) return "hidden";
+  return row.sourceDay < cutoffs.fresh ? "stale" : "fresh";
+}
+
 export function asOf(items, upcoming, day) {
-  const cutoff = new Date(Date.parse(day) - 3 * 86400000)
-    .toISOString()
-    .slice(0, 10);
   const available = [],
-    later = [];
+    later = [],
+    agedOut = [];
   for (const rows of [items, upcoming]) {
     for (const i of rows) {
       const current = onDay(i, day);
       if (!current) continue;
-      const stale =
-        current.sourceDay &&
-        current.sourceDay < cutoff &&
-        !(current.starts && current.ends && current.ends < "2099");
+      const age = priceAge(current, day);
+      if (age === "hidden") {
+        agedOut.push(current);
+        continue;
+      }
       (current.upcoming ? later : available).push(
-        stale ? { ...current, stale: true } : current,
+        age === "stale" ? { ...current, stale: true } : current,
       );
     }
   }
-  return { available, later };
+  return { available, later, agedOut };
 }
