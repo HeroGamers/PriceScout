@@ -1,6 +1,6 @@
 # Run PriceScout locally
 
-Tested with Python 3.13, uv, Node 24 and npm. From the project root, build the interface and create the initial snapshot. The first collection uses public sources and can take over an hour with all shops enabled. The optional SPARtid and Min Købmand reader uses the frontend's Playwright dependency and system Chromium. Set `CHROMIUM` to the browser executable if needed. Skip the collection command if you already have `data/dk.gz`.
+Tested with Python 3.13, uv, Node 24 and npm. From the project root, build the interface and create the initial snapshot. The first collection uses public sources and can take over an hour with all shops enabled. The optional BilkaToGo price and stock checks and the SPARtid and Min Købmand reader use the frontend's Playwright dependency and system Chromium. Set `CHROMIUM` to the browser executable if needed. The BilkaToGo collector uses an anonymous browser with `--password-store=basic` and no desktop session bus. It requires no keyring access or store login. Skip the collection command if you already have `data/dk.gz`.
 
 ```sh
 (cd frontend && npm ci && npm run build)

@@ -160,6 +160,8 @@ def download(sources=None):
             raise ValueError("No current or future promotions")
         save(DATA / "hverdag.json", doc)
 
+    bilkatogo_skus = set()
+
     def daglige(key, path):
         feed = json_get(
             f"https://dagligepriser.dk/data/latest-canonical.{key}.compressed.json"
@@ -172,10 +174,18 @@ def download(sources=None):
                 raise ValueError("Older or substantially incomplete feed")
             del old
         # Consume the complete stream before publishing a new variable-length layout.
-        count = sum(1 for _ in entries(feed, include_missing=key == "nemlig"))
+        rows = entries(feed, include_missing=key == "nemlig")
+        # Reuse the validation pass for the secondary-only stock check.
+        if key == "bilkatogo":
+            present = {sku for sku, _, _ in rows}
+            count = len(present)
+        else:
+            count = sum(1 for _ in rows)
         if count < 100:
             raise ValueError("Too few usable prices")
         save(path, feed)
+        if key == "bilkatogo":
+            bilkatogo_skus.update(present)
 
     def rema():
         rows = []
@@ -208,6 +218,17 @@ def download(sources=None):
     def product_codes(session):
         nemlig_codes.collect(session, extra.online(stamp), stamp)
 
+    def online_stock():
+        feed = DATA / "bilkatogo.json"
+        if not feed.exists() or bilkatogo.recent(bilkatogo.STOCK):
+            return
+        if not bilkatogo_skus:
+            bilkatogo_skus.update(
+                sku for sku, _, _ in entries(json.loads(feed.read_bytes()))
+            )
+        skus = supplement.bilkatogo_candidates(stamp, bilkatogo_skus)
+        bilkatogo.collect_stock(stamp, skus)
+
     # These three long shelf passes can wait on their own crawl delays at
     # the same time. Never split the Nemlig origin across jobs. All writers
     # finish before the catalogue reads the cache or publishes a generation.
@@ -236,7 +257,6 @@ def download(sources=None):
         if not covered.issuperset(extra.FLYERS.values()):
             attempt("hverdag", flyers)
         attempt("flyer-history", flyer_history.collect, client, stamp, DATA)
-        attempt("bilkatogo-live", bilkatogo.collect, client, stamp)
         for key in print_flyers.SITES:
             attempt("print-" + key, print_flyers.collect, client, key, stamp)
         for collector in selection.sources(sources.values()):
@@ -292,6 +312,10 @@ def download(sources=None):
             attempt("drinks-" + shop, drinks.collect, client, shop)
         for source in members.URLS:
             attempt(source, members.collect, client, source)
+        # Both BilkaToGo passes share a browser cooldown. Check secondary
+        # listings only after today's catalogue and Madpris update attempts.
+        attempt("bilkatogo-stock", online_stock)
+        attempt("bilkatogo-live", bilkatogo.collect, client, stamp)
         for job in jobs:
             job.result()
     progress("complete")
@@ -466,9 +490,10 @@ def build(sources=None, rules=None):
                 chains[row["store"]] = collector.label
                 dates[row["store"]] = row["sourceDay"]
                 items.append(row)
+    sold_out = {}
     for k, label, more in [
         ("lidl", "Lidl", extra.lidl(day)),
-        ("nemlig", "Nemlig", extra.online(day)),
+        ("nemlig", "Nemlig", extra.online(day, sold_out=sold_out)),
     ]:
         if not more:
             continue
@@ -511,8 +536,9 @@ def build(sources=None, rules=None):
     nemlig_codes.attach(items, day)
     supplement.additional(items, chains, dates, day)
     members.attach(items, chains, dates, day)
-    bilkatogo.attach(items, chains, dates, day)
+    stock = bilkatogo.attach(items, chains, dates, day)
     supplement.attach_salling(items, day)
+    bilkatogo.apply_stock(items, stock, sold_out)
     wolt.attach(items, chains, dates, day)
     areas = wolt.areas(chains)
     spar.attach(items, chains, dates, areas, day)
@@ -545,7 +571,7 @@ def build(sources=None, rules=None):
             dates[shop] = max(dates.get(shop, ""), row["sourceDay"])
             row["qty"], row["unit"] = measure(row["name"])
             items.append(row)
-    checks.extend(items, chains, dates, day)
+    checks.extend(items, chains, dates, day, sold_out=sold_out)
     enrich(items)
     enrich(upcoming)
     flyer_limits(items, day)
@@ -594,6 +620,7 @@ def build(sources=None, rules=None):
         "day": day,
         "items": items,
         "upcoming": upcoming,
+        "soldOut": sold_out,
     }
     if "--preview" not in sys.argv:
         previous.remember(DATA, items)

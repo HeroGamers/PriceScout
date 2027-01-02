@@ -8,6 +8,7 @@
   import Check from "@lucide/svelte/icons/check";
   let {
     rows,
+    soldOut,
     stores,
     picture,
     step,
@@ -104,7 +105,11 @@
               <small>
                 {changed
                   ? translate("Pack or item changed.")
-                  : translate("No longer listed.")}
+                  : soldOut?.[id]
+                    ? translate("Sold out online") +
+                      " · " +
+                      shortDate(soldOut[id])
+                    : translate("No longer listed.")}
               </small>
             </div>
           {/if}

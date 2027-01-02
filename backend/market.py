@@ -88,6 +88,7 @@ class Market:
         self.areas = data.get("areas", {})
         self.directory = data.get("directory")
         self.dates = data["dates"]
+        self.sold_out = data.get("soldOut", {})
         self.rows = {}
         self.expired = {}
         self.aged_out = Counter()

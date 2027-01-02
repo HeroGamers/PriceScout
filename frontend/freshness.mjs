@@ -43,20 +43,45 @@ try {
   await p.route("**/api/v1/discoveries", (r) =>
     r.fulfill({ json: { items: [], stores: {} } }),
   );
+  const online = {
+    id: "bilkatogo-123",
+    store: "bilkatogo",
+    name: "Æbleskiver",
+    codes: ["5741000119037"],
+    qty: 500,
+    unit: "g",
+  };
+  await p.route("**/api/v1/items/bilkatogo-123/last-seen", (r) =>
+    r.fulfill({
+      json: { status: "retired", listing: { ...online, seller: "BilkaToGo" } },
+    }),
+  );
   await p.route("**/api/v1/catalog?compact=true", (r) => {
     loads++;
     if (broken) return r.abort();
     const price = Math.min(version, 2) * 1000;
-    const observed = version === 3 ? "2027-01-04" : "2026-12-27";
+    const observed = version >= 3 ? "2027-01-04" : "2026-12-27";
     return r.fulfill({
       headers: { etag: '"v' + version + '"' },
       json: {
         day: observed,
-        stores: { rema1000: "REMA 1000" },
-        dates: { rema1000: observed },
+        stores: { rema1000: "REMA 1000", bilkatogo: "BilkaToGo" },
+        dates: { rema1000: observed, bilkatogo: observed },
+        soldOut: version === 4 ? { [online.id]: observed } : {},
         areas: {},
         upcoming: [],
         items: [
+          ...(version === 3
+            ? [
+                {
+                  ...online,
+                  source: "madpris",
+                  price: 500,
+                  sale: true,
+                  stock: { day: observed, inStock: 1, checked: 18 },
+                },
+              ]
+            : []),
           {
             id: "rema1000-test",
             name: "Testvare",
@@ -131,9 +156,36 @@ try {
   assert.match(await p.locator(".total").innerText(), /20,00/);
   assert.equal(loads, 4);
   assert.equal(lookups.length, 1);
+  await p.locator("nav button").first().click();
+  await p.getByLabel("Søg efter varer").fill(online.name);
+  await p
+    .locator("article")
+    .getByText(/På lager 1 ud af 18/)
+    .waitFor();
+  await p.locator("article a.product").first().click();
+  await dialog.getByText(/På lager 1 ud af 18/).waitFor();
+  await dialog.getByLabel("Gem vare").click();
+  await dialog.getByLabel("Tilføj til kurv").click();
+  version = 4;
+  await p.clock.fastForward(11 * 60000);
+  await update.click();
+  await dialog.waitFor({ state: "hidden" });
+  await p.getByRole("status").filter({ hasText: "Udsolgt online" }).waitFor();
+  await p.getByRole("button", { name: "Gemte", exact: true }).click();
+  await p
+    .locator(".saved-list")
+    .getByText(/Udsolgt online/)
+    .waitFor();
+  await p.locator("nav button").last().click();
+  await p
+    .locator("main .line")
+    .getByText(/Udsolgt online/)
+    .waitFor();
+  assert.match(await p.locator(".total").innerText(), /20,00/);
+  assert.equal(lookups.length, 1);
   assert.deepEqual(errors, []);
   console.log(
-    "A silent source ages out across midnight. A confirmed unchanged price restores the basket.",
+    "Price ageing, recovery and online stock changes across catalogue updates passed",
   );
 } finally {
   await browser.close();

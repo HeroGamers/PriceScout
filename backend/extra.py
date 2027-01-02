@@ -120,8 +120,10 @@ def short_date(part, day):
     )
 
 
-def online(day=None):
+def online(day=None, *, sold_out=None):
     rows = {}
+    latest = {}
+    cutoff = (date.fromisoformat(day) - timedelta(days=2)).isoformat() if day else ""
     for path in sorted(
         DATA.glob("nemlig-*.html"),
         key=lambda p: (
@@ -133,20 +135,23 @@ def online(day=None):
         stamp = source_day(path)
         if path.name == "nemlig-kiosk.html":
             continue
-        if day and stamp < (date.fromisoformat(day) - timedelta(days=2)).isoformat():
+        if day and not cutoff <= stamp <= day:
             continue
         doc = state(path.read_text())
         if doc is None:
             continue
+        observed_at = path.stat().st_mtime_ns
         for i in walk(doc):
             sku = str(i.get("id"))
-            if (
-                not NEMLIG_SKU.fullmatch(sku)
-                or (i.get("availability") or {}).get("type") != "Available"
-                or i.get("currency") != "DKK"
-                or not i["title"]
-                or not i["price"]
-            ):
+            if not NEMLIG_SKU.fullmatch(sku) or i.get("currency") != "DKK":
+                continue
+            status = (i.get("availability") or {}).get("type")
+            # The offer shelf has price priority. Stock follows the most
+            # recent explicit observation across all shelves for this SKU.
+            if status in ("Available", "SoldOut"):
+                observation = (observed_at, status, stamp)
+                latest[sku] = max(latest.get(sku, observation), observation)
+            if status != "Available" or not i["title"] or not i["price"]:
                 continue
             name = i["title"] + " · " + (i.get("description") or "")
             offer = bundle(i.get("campaignLines"), i["price"])
@@ -168,6 +173,11 @@ def online(day=None):
                 if isinstance(i.get("quantityLimit"), int)
                 else None,
             }
+    for sku, (_, status, stamp) in latest.items():
+        if status == "SoldOut":
+            rows.pop(sku, None)
+            if sold_out is not None:
+                sold_out["nemlig-" + sku] = stamp
     return list(rows.values())
 
 

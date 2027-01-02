@@ -378,10 +378,19 @@ def summarize(day, wanted, relevant, completed):
 
 
 def priority(states):
-    for status in ("pending", "found", "busy", "unavailable", "no_match"):
+    for status in ("pending", "found", "busy", "unavailable", "sold_out", "no_match"):
         if status in states:
             return status
     return "unsupported"
+
+
+def sold_out_at_shop(row, sold_out):
+    """A secondary price check cannot reinstate a withdrawn online listing."""
+    store = row["store"]
+    if not sold_out or store not in {"bilkatogo", "nemlig"}:
+        return False
+    uid = supplement.retailer_id(store, row.get("link")) or row["id"]
+    return sold_out.get(uid, "") >= row["sourceDay"]
 
 
 def missing(index, code, selected, client, *, cache=CACHE, now=None):
@@ -426,6 +435,15 @@ def missing_updates(index, code, selected, client, *, cache=CACHE, now=None, liv
     for result in lookup_updates(
         code, client, cache=cache, now=now, wanted=selected - covered, live=live
     ):
+        blocked = {
+            row["store"]
+            for row in result["items"]
+            if sold_out_at_shop(row, index.sold_out)
+        }
+        if blocked:
+            result["items"] = [r for r in result["items"] if r["store"] not in blocked]
+            result["coverage"].update(dict.fromkeys(blocked, "sold_out"))
+            result["status"] = priority(result["coverage"].values())
         result["items"].extend(existing)
         result["scheduled"] = bool(result["items"])
         result["coverage"].update(indexed)
@@ -496,7 +514,7 @@ def listing_slots(items):
     return present, {item["id"] for item in items}, legacy
 
 
-def extend(items, chains, dates, day, cache=CACHE, *, slots=None):
+def extend(items, chains, dates, day, cache=CACHE, *, slots=None, sold_out=None):
     extra = additions(day, cache)
     if not extra:
         return
@@ -509,6 +527,8 @@ def extend(items, chains, dates, day, cache=CACHE, *, slots=None):
     inserted = set()
     labels = stores()
     for row in extra:
+        if sold_out_at_shop(row, sold_out):
+            continue
         store = row["store"]
         key = store, row["codes"][0].zfill(14)
         position = present.get(key)

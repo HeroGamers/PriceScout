@@ -36,6 +36,17 @@ export function prepare(data, day) {
   return ready;
 }
 
+// A portable copy can carry checked prices from before the latest stock report.
+function soldOutAtShop(row, soldOut) {
+  if (!soldOut || !["bilkatogo", "nemlig"].includes(row.store)) return false;
+  const host =
+    row.store === "bilkatogo" ? "www.bilkatogo.dk" : "www.nemlig.com";
+  const url = URL.canParse(row.link) ? new URL(row.link) : null;
+  const sku = url?.hostname === host && url.pathname.match(/\/(\d+)\/?$/)?.[1];
+  const id = sku ? row.store + "-" + sku : row.id;
+  return soldOut[id] >= row.sourceDay;
+}
+
 // Keep hidden prices out of every search index, but let a verified lookup
 // recover the original listing ID and compatible history.
 export function mergeDiscoveries(data, extra, active) {
@@ -49,6 +60,7 @@ export function mergeDiscoveries(data, extra, active) {
       !onDay(row, day) ||
       row.starts > day ||
       priceAge(row, day) !== "fresh" ||
+      soldOutAtShop(row, data.soldOut) ||
       ids.has(row.id)
     )
       continue;

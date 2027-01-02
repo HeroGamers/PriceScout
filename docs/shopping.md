@@ -35,6 +35,14 @@ For each observed date we take the lowest recorded price across matching listing
 
 [Mobile example](images/offers-mobile.png) · [Desktop example](images/offers-desktop.png)
 
+## Online stock
+
+On a BilkaToGo product, **In stock at 12 of 18 locations** means 12 online locations reported stock on the date shown. Availability can change. Check your pickup location before ordering. A price from a secondary source can still appear in search when stock is unknown. PriceScout requires a recent positive check to promote those BilkaToGo prices in **Best offers** or **All offers**.
+
+When BilkaToGo reports no stock at any checked location or Nemlig reports a sellout, PriceScout removes that listing from current prices. Saved items, shared links and old basket lines can show **Sold out online** with the check date. The item stays out of the total. You can still look for the same barcode at other shops. Physical store prices are separate.
+
+[Mobile example](images/stock-mobile.png) · [Desktop example](images/stock-desktop.png)
+
 ## Watch a price across stores
 
 Search **hakket oksekød**, set a maximum fat percentage and choose **Watch search**. Enter **80** and choose **Per kg**. Under **Saved**, the card shows the cheapest current match, the pack cost and any cheaper announced match within your target. Leave the target empty to watch for a listing at any price. A listing does not guarantee local stock.

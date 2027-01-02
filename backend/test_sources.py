@@ -39,6 +39,43 @@ def test_nemlig_multibuy():
     assert bundle([{"text": "3 stk. 50,-"}], 1000) is None
 
 
+def test_nemlig_later_sold_out_shelf_wins_and_restock_recovers(tmp_path, monkeypatch):
+    import os
+    from datetime import UTC, datetime
+
+    import extra
+
+    monkeypatch.setattr(extra, "DATA", tmp_path)
+    day = "2026-12-27"
+    stamp = datetime(2026, 12, 27, 8, tzinfo=UTC).timestamp()
+
+    def shelf(name, when, status):
+        state = {
+            "id": "123456",
+            "currency": "DKK",
+            "title": "Æbleskiver",
+            "price": 500,
+            "priceOriginal": 2000,
+            "availability": {"type": status},
+        }
+        path = tmp_path / f"nemlig-{name}.html"
+        path.write_text(f'<script id="ng-state">{json.dumps(state)}</script>')
+        os.utime(path, (when, when))
+
+    shelf("tilbud", stamp, "Available")
+    (before,) = extra.online(day)
+    assert before["sale"]
+    shelf("frost", stamp + 60, "SoldOut")
+    sold_out = {}
+    assert not extra.online(day, sold_out=sold_out)
+    assert sold_out == {"nemlig-123456": day}
+    shelf("kager", stamp + 120, "Available")
+    shelf("future", stamp + 86400, "SoldOut")
+    current = {}
+    assert extra.online(day, sold_out=current) == [before]
+    assert current == {}
+
+
 def test_specialist_history(tmp_path):
     path = tmp_path / "history.sqlite"
 

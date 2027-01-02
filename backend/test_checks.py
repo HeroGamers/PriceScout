@@ -338,6 +338,59 @@ def test_incremental_discoveries_match_full_index_in_every_bucket(monkeypatch):
         assert vars(delta) == vars(complete)
 
 
+def test_sold_out_price_cannot_return_through_scan_or_cached_discovery(
+    monkeypatch, tmp_path
+):
+    import main
+    import snapshot
+
+    day = "2026-12-27"
+    offer = product(url="https://www.bilkatogo.dk/produkt/energy/123/")
+    monkeypatch.setattr(madpris, "get", lambda *a, **k: {"stores": [offer]})
+    data = {
+        "day": day,
+        "items": [],
+        "stores": {"bilkatogo": "BilkaToGo"},
+        "dates": {"bilkatogo": day},
+        "soldOut": {"bilkatogo-123": day},
+    }
+    catalogue = main.PublishedCatalogue(data, day)
+    result = checks.missing(
+        catalogue.market(0), GTIN, {"bilkatogo"}, None, cache=tmp_path, now=NOW
+    )
+    assert result["coverage"] == {"bilkatogo": "sold_out"}
+    assert (
+        result["status"] == "sold_out"
+        and not result["items"]
+        and not result["scheduled"]
+    )
+    (row,) = checks.additions(day, tmp_path)
+    assert checks.sold_out_at_shop(row, data["soldOut"])
+    assert not checks.sold_out_at_shop(
+        dict(row, sourceDay="2026-12-28"), data["soldOut"]
+    )
+    assert not checks.sold_out_at_shop(dict(row, store="bilka"), data["soldOut"])
+    assert checks.sold_out_at_shop(dict(row, link=None), {row["id"]: day})
+    assert not checks.sold_out_at_shop(row, {row["id"]: day, "bilkatogo-456": day})
+    monkeypatch.setattr(checks, "additions", lambda *_: [row])
+    index = catalogue.market(1)
+    assert not index.barcode(GTIN)
+    monkeypatch.setattr(main, "file", tmp_path / "dk.gz")
+    snapshot.publish(main.file, data)
+    assert main.discoveries() == {"items": [], "stores": {}}
+    snapshot.publish(main.file, {**data, "soldOut": {}})
+    assert main.discoveries()["items"] == [row]
+    monkeypatch.setattr(main, "current", lambda: index)
+    old = {"id": "bilkatogo-123", "codes": [GTIN], "store": "bilkatogo"}
+    monkeypatch.setattr(main.references, "retired", lambda *_: old)
+    assert main.last_seen(old["id"]) == {
+        "status": "retired",
+        "listing": old,
+        "sold_out_on": day,
+        "barcode_candidates": [],
+    }
+
+
 def test_scanner_checks_only_uncovered_selected_sellers(monkeypatch, tmp_path):
     from market import Market
 

@@ -274,21 +274,20 @@ def attach(row, entry, kind):
         }
 
 
-def attach_salling(items, day, cache=madpris.CACHE):
-    """Match Føtex/BilkaToGo by retailer SKU, never by merged group ID.
-    For Netto only suggest a code if the name and amount are unique on both sides.
-    """
-    exact = {}
-    netto = defaultdict(list)
-    for row in items:
-        if row.get("flyer"):
-            continue
-        if row["store"] in ("fotex", "bilkatogo"):
-            exact[row["id"]] = row
-        elif row["store"] == "netto" and row["qty"]:
-            netto[(fold(row["name"].split(" · ")[-1]), row["qty"], row["unit"])].append(
-                row
-            )
+def retailer_id(store, link):
+    """Only take a retailer SKU from its own product URL."""
+    host = {
+        "fotex": "www.foetex.dk",
+        "bilkatogo": "www.bilkatogo.dk",
+        "nemlig": "www.nemlig.com",
+    }.get(store)
+    url = urlparse(link or "")
+    if host and url.hostname == host and (m := re.search(r"/([0-9]+)/?$", url.path)):
+        return store + "-" + m[1]
+    return None
+
+
+def salling_records(day, cache):
     variants = defaultdict(dict)
     skus = defaultdict(dict)
     for path in sorted(cache.glob("salling-*.json")):
@@ -304,12 +303,43 @@ def attach_salling(items, day, cache=madpris.CACHE):
                 key = (fold(record["name"]), *measure(record["size"] or ""))
                 variants[key][record["ean"]] = record
                 continue
-            url = urlparse(record.get("url") or "")
-            host = {"fotex": "www.foetex.dk", "bilkatogo": "www.bilkatogo.dk"}[store]
-            if url.hostname != host or not (m := re.search(r"/(\d+)/?$", url.path)):
-                continue
-            uid = store + "-" + m[1]
-            skus[uid][record["ean"]] = record
+            if uid := retailer_id(store, record.get("url")):
+                skus[uid][record["ean"]] = record
+    return skus, variants
+
+
+def bilkatogo_candidates(day, present, cache=madpris.CACHE):
+    """Prioritise advertised reductions among the secondary-only online prices."""
+    skus, _ = salling_records(day, cache)
+    candidates = []
+    for uid, choices in skus.items():
+        if not uid.startswith("bilkatogo-") or len(choices) != 1:
+            continue
+        sku = uid.removeprefix("bilkatogo-")
+        if sku in present:
+            continue
+        entry = next(iter(choices.values()))
+        if row := make_row(entry, day, "bilkatogo"):
+            candidates.append((not row["sale"], sku))
+    return [sku for _, sku in sorted(candidates)]
+
+
+def attach_salling(items, day, cache=madpris.CACHE):
+    """Match Føtex/BilkaToGo by retailer SKU, never by merged group ID.
+    For Netto only suggest a code if the name and amount are unique on both sides.
+    """
+    exact = {}
+    netto = defaultdict(list)
+    for row in items:
+        if row.get("flyer"):
+            continue
+        if row["store"] in ("fotex", "bilkatogo"):
+            exact[row["id"]] = row
+        elif row["store"] == "netto" and row["qty"]:
+            netto[(fold(row["name"].split(" · ")[-1]), row["qty"], row["unit"])].append(
+                row
+            )
+    skus, variants = salling_records(day, cache)
     for uid, choices in skus.items():
         if len(choices) == 1:
             source = next(iter(choices.values()))

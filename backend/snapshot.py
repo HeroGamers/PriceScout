@@ -3,6 +3,7 @@
 import gzip
 import json
 import os
+from functools import lru_cache
 from pathlib import Path
 
 
@@ -78,3 +79,14 @@ def lite(path: Path) -> Path:
     except FileNotFoundError:
         pass
     return path
+
+
+@lru_cache(maxsize=1)
+def stock_exclusions(path: Path, version: str):
+    """Keep /discoveries inexpensive on page load, even before the first search."""
+    with gzip.open(lite(path), "rb") as stream:
+        header = stream.readline().rstrip()
+        if header.endswith(b',"items":['):
+            return json.loads(header + b"]}").get("soldOut", {})
+        # Older publications and the full export have no separate header.
+        return json.loads(header + stream.read()).get("soldOut", {})

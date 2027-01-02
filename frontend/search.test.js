@@ -2029,6 +2029,31 @@ test("both snapshot formats recover the checked ID without renewing a silent sto
   }
 });
 
+test("offline barcode lookups respect online sellouts by listing and day", () => {
+  const day = "2027-01-02";
+  const row = {
+    id: "bilkatogo-ean-05741000123676",
+    store: "bilkatogo",
+    sourceDay: day,
+    link: "https://www.bilkatogo.dk/produkt/bleskiver/123/",
+    name: "Æbleskiver",
+    codes: ["5741000123676"],
+    price: 500,
+    qty: 500,
+    unit: "g",
+  };
+  function merge(soldOut, item = row) {
+    const data = { stores: {}, dates: {}, soldOut, items: [] };
+    const extra = { stores: { bilkatogo: "BilkaToGo" }, items: [item] };
+    return mergeDiscoveries(data, extra, prepare(data, day)).available.length;
+  }
+  assert.equal(merge({ "bilkatogo-123": day }), 0);
+  assert.equal(merge({ [row.id]: day }, { ...row, link: null }), 0);
+  assert.equal(merge({ "bilkatogo-123": "2027-01-01" }), 1);
+  assert.equal(merge({ "bilkatogo-456": day, [row.id]: day }), 1);
+  assert.equal(merge({ "bilka-123": day }), 1);
+});
+
 test("streamed JSON handles split UTF-8, future rows, expired rows and legacy exports", async () => {
   const day = "2026-12-27";
   const first = {
@@ -3059,6 +3084,55 @@ test("unit targets preserve fat filters and avoid false matches from rounding", 
 });
 
 import { bestOffers } from "./src/deals.js";
+
+test("both offer feeds require recent stock for secondary BilkaToGo prices", () => {
+  const day = "2027-01-02";
+  const row = {
+    name: "Æbleskiver",
+    id: "bilkatogo-123",
+    store: "bilkatogo",
+    source: "madpris",
+    sourceDay: "2026-12-31",
+    online: true,
+    price: 500,
+    qty: 500,
+    unit: "g",
+    codes: ["5741000123676"],
+    sale: true,
+    h: [
+      ["20261222", 2000],
+      ["20261221", 1900],
+      ["20261215", 2200],
+    ],
+  };
+  const rival = { ...row, store: "b", id: "b", price: 1700, sale: false };
+  const shops = new Set(["bilkatogo", "bilka", "b"]);
+  const check = (candidate, expected) => {
+    const { available, table } = prepare({ items: [candidate, rival] }, day);
+    const best = bestOffers(
+      available,
+      table.byCode,
+      shops,
+      { channel: "all" },
+      day,
+    );
+    assert.equal(best.size, expected);
+    assert.equal(currentDeals(available, shops, day).length, expected);
+    assert.equal(available.length, 2);
+  };
+  check(row, 0);
+  const stock = { day, inStock: 1, checked: 18 };
+  check({ ...row, stock }, 1);
+  check({ ...row, stock: { ...stock, day: "2027-01-01" } }, 1);
+  check({ ...row, stock: { ...stock, day: "2026-12-31" } }, 0);
+  check({ ...row, stock: { ...stock, day: "2027-01-03" } }, 0);
+  check({ ...row, stock: { ...stock, inStock: 0 } }, 0);
+  check({ ...row, stock: { ...stock, inStock: -1 } }, 0);
+  check({ ...row, stock: { ...stock, checked: undefined } }, 0);
+  check({ ...row, stock: { ...stock, inStock: 19 } }, 0);
+  check({ ...row, sourceDay: day, stock: { ...stock, day: "2027-01-01" } }, 0);
+  check({ ...row, id: "bilka-123", store: "bilka", online: false }, 1);
+});
 
 test("best offers require a clear lead over another selected store for the same pack", () => {
   const day = "2026-12-28";

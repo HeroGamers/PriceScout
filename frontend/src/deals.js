@@ -42,10 +42,36 @@ const preferred = (a, b) =>
   rate(a) - rate(b) ||
   a.price - b.price;
 
-export function currentDeals(items, stores) {
+// A secondary price can survive on an empty BilkaToGo shelf. Keep it
+// searchable, but require a recent retailer stock check to feature it.
+export function recentStock(row, day) {
+  const stock = row.stock;
+  if (
+    !Number.isInteger(stock?.inStock) ||
+    !Number.isInteger(stock.checked) ||
+    stock.inStock < 1 ||
+    stock.inStock > stock.checked
+  )
+    return false;
+  const age = Date.parse(day) - Date.parse(stock.day);
+  return age >= 0 && age <= 86400000 && !(stock.day < row.sourceDay);
+}
+
+function canFeature(row, day) {
+  return row.stock || (row.store === "bilkatogo" && row.source === "madpris")
+    ? recentStock(row, day)
+    : true;
+}
+
+export function currentDeals(items, stores, day) {
   const valid = displayOffers(
     items.filter(
-      (row) => row.sale && !row.stale && !row.upcoming && stores.has(row.store),
+      (row) =>
+        row.sale &&
+        !row.stale &&
+        !row.upcoming &&
+        stores.has(row.store) &&
+        canFeature(row, day),
     ),
   );
   const byCategory = new Map();
@@ -105,6 +131,7 @@ function comparable(row, stores, filters, day) {
   return (
     stores.has(row.store) &&
     eligible(row, filters) &&
+    canFeature(row, day) &&
     specific(row) &&
     !row.upcoming &&
     !row.stale &&

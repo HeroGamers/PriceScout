@@ -71,6 +71,14 @@ For BilkaToGo, `source: "bilkatogo-live"` identifies an online price. When the s
 
 The `image` URL alone cannot establish pack size, availability or price. The website requests thumbnails from the same origin at `/api/v1/photos/{item_id}`. A missing photo has no effect on a barcode match.
 
+### Online stock
+
+For selected BilkaToGo listings, `stock.day` is the Danish observation date, `stock.checked` counts the online locations reporting a stock flag, and `stock.inStock` counts those reporting availability. A response with 12 of 18 locations says nothing about a particular pickup point. A missing `stock` field means there is no verified count. A stock check leaves the price, `sourceDay`, deposit and purchase terms unchanged.
+
+The importer removes a BilkaToGo listing if every location in a complete stock report says it is sold out and the report is at least as recent as the price. It also honours the latest explicit Nemlig shelf status. Current search, barcode results, baskets and both MCP transports use this filtered catalogue. The two home feeds and `GET /deals` require a positive check today or yesterday to feature secondary BilkaToGo prices from Madpris. An unchecked secondary price can still appear in search. Physical store offers are independent.
+
+Both catalogue exports include a `soldOut` map from listing ID to check date for observed online sellouts. It can include barcode lookup IDs. A retired `GET /items/{id}/last-seen` or MCP `resolve_listing` response can include `sold_out_on`. A saved ID can keep its label without contributing a price to a basket. These reports describe the last check and can change on the next import.
+
 ### Monthly price drops
 
 `GET /items/{id}/history` includes `monthly_price_drops` for eligible series even at a shorter chart zoom. The interval covers 24 completed months with a full 35-day follow-up. For each calendar month, `records` counts dated observations and `starts` lists completed drops by start day and lowest recorded price. `repeated_months` lists calendar month numbers (January is 1) with a qualifying drop in both periods. A null result means insufficient evidence. The MCP summary returns `counts` oldest first and uses null for months without observations. Do not promise a future price from this pattern.
@@ -236,7 +244,7 @@ The response separates nationwide `items` from reference-store `branches`, with 
 
 The scanner shows each reference price under the chain name and warns that local prices may vary. If both lists contain the same seller, pack, channel and purchase terms, the scanner shows the direct shelf observation first, with the catalogue price underneath if it differs. Branch results never enter the national snapshot, discovery feed, basket planner or recheck queue. The server sends only the code and fixed lookup parameters to Madpris, REMA 1000 or the relevant Salling shop. It sends no scanner image or device, location or account details.
 
-A pending lookup may return 202 with `Retry-After`. The result reports `indexed`, `found`, `no_match`, `pending`, `busy`, `unsupported` or `unavailable`. There is no client-supplied source URL or forced refresh. See [the collection notes](local-beta.md) for the budgets. A verified miss says nothing about unindexed sellers.
+A pending lookup may return 202 with `Retry-After`. The result reports `indexed`, `found`, `sold_out`, `no_match`, `pending`, `busy`, `unsupported` or `unavailable`. Per-store `sold_out` means a dated retailer report rules out a secondary price for that online listing. The seller contributes no current item. There is no client-supplied source URL or forced refresh. See [the collection notes](local-beta.md) for the budgets. A verified miss says nothing about unindexed sellers.
 
 ## Receipt privacy
 

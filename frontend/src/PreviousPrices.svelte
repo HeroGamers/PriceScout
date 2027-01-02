@@ -35,7 +35,8 @@
           ? "found"
           : "missing";
         onfound(result);
-      } else results[code] = result.status === "no_match" ? "missing" : "error";
+      } else if (result.status === "sold_out") results[code] = "sold_out";
+      else results[code] = result.status === "no_match" ? "missing" : "error";
     } catch {
       results[code] = "error";
     } finally {
@@ -68,6 +69,8 @@
             <button class="pill" onclick={() => search(code)}>
               {translate("Show current prices")}
             </button>
+          {:else if results[code] === "sold_out"}
+            <p>{translate("Sold out online at the last stock check.")}</p>
           {:else if results[code] === "missing"}
             <p>{translate("No new price found at your stores.")}</p>
           {:else}

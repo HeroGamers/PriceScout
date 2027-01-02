@@ -57,7 +57,7 @@ from market import Market, distinct
 from paths import ROOT
 from planner import Basket, Batch, Filters
 from products import global_code, valid_gtin
-from snapshot import lite
+from snapshot import lite, stock_exclusions
 from sources import branches, open_prices
 
 
@@ -128,7 +128,8 @@ app = FastAPI(
     description=(
         "Local Danish grocery data. Prices and deposits use øre (100 per DKK), quantities use g or ml. "
         "Legacy rate uses DKK per kg or litre. All day boundaries are Europe/Copenhagen. "
-        "Search, product and shopping-plan endpoints read a single local snapshot. Stock and delivery are unknown."
+        "Search, product and shopping-plan endpoints read a single local snapshot. "
+        "Dated online stock counts do not guarantee local availability or delivery."
     ),
 )
 file = DATA / "dk.gz"
@@ -258,7 +259,12 @@ class PublishedCatalogue:
                 "dates": data["dates"].copy(),
             }
             checks.extend(
-                data["items"], data["stores"], data["dates"], self.day, slots=self.slots
+                data["items"],
+                data["stores"],
+                data["dates"],
+                self.day,
+                slots=self.slots,
+                sold_out=data.get("soldOut"),
             )
         # A multi-store reply often contains only prices we already have.
         if (
@@ -735,6 +741,7 @@ def last_seen(item_id: str):
     return {
         "status": "retired",
         "listing": old,
+        **({"sold_out_on": stamp} if (stamp := index.sold_out.get(item_id)) else {}),
         "barcode_candidates": [
             insights.summary(index, r) for r in list(candidates.values())[:10]
         ],
@@ -1005,6 +1012,9 @@ def barcode_sources():
 def discoveries():
     """Recent verified lookups. Merge on seller and code with the downloaded export."""
     rows = checks.additions(today().isoformat())
+    if rows and file.exists():
+        sold_out = stock_exclusions(file, catalog_tag(file))
+        rows = [r for r in rows if not checks.sold_out_at_shop(r, sold_out)]
     labels = checks.stores()
     return {
         "items": rows,

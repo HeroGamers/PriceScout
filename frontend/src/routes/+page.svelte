@@ -12,7 +12,12 @@
   import { recentChanges } from "../history.js";
   import SourceHealth from "../SourceHealth.svelte";
   import History from "../History.svelte";
-  import { bestOffers, currentDeals, dealBadge } from "../deals.js";
+  import {
+    bestOffers,
+    currentDeals,
+    dealBadge,
+    recentStock,
+  } from "../deals.js";
   import {
     indexProducts,
     groupProducts,
@@ -503,6 +508,11 @@
       month: "short",
       year: "numeric",
     });
+  function stockLabel(stock) {
+    return translate("In stock at {count} of {total} locations")
+      .replace("{count}", stock.inStock)
+      .replace("{total}", stock.checked);
+  }
   const prefs = portable ? window.portablePrefs : null;
   const prefix = portable
     ? "ps-offline-" + (prefs?.stamp || "base") + "-"
@@ -940,7 +950,7 @@
     home && !showUpcoming && offerView === "best" && storeCount >= 2,
   );
   const deals = $derived(
-    showBest ? [...ranked.keys()] : currentDeals(allowed, sellerSet),
+    showBest ? [...ranked.keys()] : currentDeals(allowed, sellerSet, day),
   );
   function chooseOffers(view) {
     mode = "now";
@@ -950,6 +960,8 @@
   const reserved = $derived(listingReservations(cart, index));
   function basketIssue(k) {
     const row = index[k];
+    if (!row && data?.soldOut?.[k])
+      return translate("Sold out online") + " · " + date(data.soldOut[k]);
     return (
       unavailable(row, cart[k], settings.area, translate) ||
       (row && repeatsListing(row, reserved)
@@ -1461,6 +1473,9 @@
     {#key missingProduct}
       <LastSeen
         id={missingProduct}
+        soldOut={Object.hasOwn(data.soldOut || {}, missingProduct)
+          ? data.soldOut[missingProduct]
+          : null}
         datestamp={date}
         {day}
         {search}
@@ -2174,6 +2189,7 @@
         {/if}
         <Saved
           rows={watchRows}
+          soldOut={data.soldOut}
           stores={data.stores}
           {picture}
           {step}
@@ -2308,6 +2324,11 @@
                       {shortDate(i.starts)}
                     </small>{/if}
                   <strong>{key ? productName(i) : lineTitle(i)}</strong>
+                  {#if recentStock(i, day) && i.stock.inStock < i.stock.checked}
+                    <small class="bundle">
+                      {stockLabel(i.stock)} · {shortDate(i.stock.day)}
+                    </small>
+                  {/if}
                   {#if browsing && productLabel}
                     <small class="bundle">
                       {translate(shelfLabels[productLabel].title)} · {translate(
@@ -3093,6 +3114,13 @@
           </small>{/if}
         {#if i.online || onlineStores.includes(i.store)}<p>
             {translate("Online price before delivery and fees.")}
+            {#if recentStock(i, day)}
+              <br /><span class="bundle">{stockLabel(i.stock)}</span> · {date(
+                i.stock.day,
+              )}
+            {:else if i.store === "bilkatogo"}
+              {translate("Check stock at your pickup location.")}
+            {/if}
           </p>{/if}
         {#if i.preorder}<p class="notice">
             {translate("Preorder. Arrange pickup or delivery with the store.")}

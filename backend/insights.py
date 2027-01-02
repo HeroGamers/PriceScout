@@ -37,6 +37,7 @@ def summary(index, row):
             "product_path",
             "sourceDay",
             "source",
+            "stock",
             "member",
             "starts",
             "ends",
@@ -162,6 +163,18 @@ def browse(index, scope, kind, limit, offset, *, department="", label=""):
     }
 
 
+def can_feature(row, day):
+    """Keep the same BilkaToGo stock requirement as both front-page feeds."""
+    stock = row.get("stock")
+    if not stock:
+        return not (row["store"] == "bilkatogo" and row.get("source") == "madpris")
+    return (
+        0 < stock["inStock"] <= stock["checked"]
+        and stock["day"] >= row.get("sourceDay", "")
+        and 0 <= (date.fromisoformat(day) - date.fromisoformat(stock["day"])).days <= 1
+    )
+
+
 def deals(index, scope, q, kind, days, percent, limit, offset):
     rows = index.search(q, scope) if q else index.current
     ranked = []
@@ -171,6 +184,7 @@ def deals(index, scope, q, kind, days, percent, limit, offset):
         if (
             (kind and category(row) != kind)
             or not scope.includes(row)
+            or not can_feature(row, index.day)
             or not specific(row)
             or index.stale(row)
         ):
