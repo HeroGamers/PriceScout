@@ -1,4 +1,4 @@
-# PriceScout
+# [![PriceScout](frontend/static/social.png)](https://pricescout.herogamers.dev/)
 
 [Open PriceScout](https://pricescout.herogamers.dev/) · [Shopping guide](docs/shopping.md) · [API](https://pricescout.herogamers.dev/docs) · [MCP](#connect-an-ai-assistant) · [Contribute](CONTRIBUTING.md)
 
@@ -6,9 +6,11 @@ PriceScout compares grocery prices across stores in Denmark. Find the cheapest p
 
 Free to use, with no paid rankings or account required for public prices. The interface opens in English. Choose **Dansk** beside **DK** to switch to Danish on your phone or desktop.
 
-<p>
-  <img src="docs/images/theme-mobile.png" width="22%" alt="Mobile search grouping Pepsi Max listings by pack size">
-  <img src="docs/images/theme-desktop.png" width="76%" alt="PriceScout on desktop">
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/theme-mobile.png">
+    <img src="docs/images/theme-desktop.png" alt="Pepsi Max search results grouped by pack size with prices from different stores">
+  </picture>
 </p>
 
 ## Try it
@@ -23,6 +25,15 @@ Free to use, with no paid rankings or account required for public prices. The in
 | Should I wait for a sale? | Check [upcoming offers and historical lows](docs/shopping.md#best-offers-right-now), or [watch a search](docs/shopping.md#watch-a-price-across-stores) for your target price. |
 | Is a second stop worth it? | [Compare stores in your basket](docs/shopping.md#compare-stores) to see how much two stops or the cheapest combination would save against your preferred shop. Review missing items and approve any substitutes. |
 | Where should I buy the whole list? | [Paste a shopping list](docs/shopping.md#from-a-shopping-list-to-a-basket) in English or Danish. Compare store totals or [plan trips](docs/shopping.md#plan-shopping-across-dates) for a date range including published single-pack offers. |
+
+In this [basket comparison](docs/shopping.md#compare-stores), a second stop saves 20 kr. Visiting two more stores saves another 10 kr.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/basket-stores-mobile.png">
+    <img src="docs/images/basket-stores-desktop.png" alt="The same basket costs 116 kr. at one store, 96 kr. across two stores and 86 kr. across four stores before deposits.">
+  </picture>
+</p>
 
 Prices come from retailer catalogues, flyers and other published sources. Coverage and update times vary by store. Check the [source dates](https://pricescout.herogamers.dev/api/v1/sources), membership requirements and purchase limits before travelling. A listed price does not guarantee local stock.
 
@@ -78,5 +89,20 @@ You can test a retailer parser offline without building the site or collecting a
 ```
 
 The [contributor guide](CONTRIBUTING.md) covers collector fixes, frontend changes and pull requests. The [collector package](backend/packages/collectors/README.md) also supports [external modules](backend/packages/collectors/README.md#external-collectors) from a separate checkout.
+
+<details>
+<summary>Download PriceScout logos (PNG)</summary>
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.png">
+    <img src="docs/images/logo.png" width="220" alt="PriceScout">
+  </picture>
+</p>
+
+- Light mode · [Full logo](docs/images/logo.png) · [Compass](docs/images/logo-mark.png)
+- Dark mode · [Full logo](docs/images/logo-dark.png) · [Compass](docs/images/logo-mark-dark.png)
+
+</details>
 
 [Documentation index](docs/README.md) · [Source research](research/README.md) · [Architecture](docs/architecture.md)
